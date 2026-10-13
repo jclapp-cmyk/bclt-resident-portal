@@ -171,39 +171,41 @@ let LIVE_COMPLIANCE_DOCS = [];
 // ── DESIGN TOKENS (Light Theme) ──────────────────────────────
 
 const THEMES = {
-  // Warm paper and ink with a eucalyptus green accent, for Bolinas.
+  // Neutral and flat: white content, a quiet grey sidebar, hairline borders,
+  // and one green accent for actions and the current page.
   light: {
-    bg: "#F5F1EA", surface: "#FFFFFF", surfaceHover: "#F0EBE2", card: "#FFFFFF",
-    border: "#E4DDD1", borderLight: "#EEE9E0", accent: "#2F5D50", accentDim: "rgba(47,93,80,0.09)",
-    accentLight: "#E4EEEA",
-    success: "#2E7346", successDim: "rgba(46,115,70,0.10)", successLight: "#E6F1E9",
-    warn: "#A8620F", warnDim: "rgba(196,122,28,0.12)", warnLight: "#FBF0DE",
-    danger: "#B23A30", dangerDim: "rgba(178,58,48,0.09)", dangerLight: "#F8E6E3",
-    info: "#2C6585", infoDim: "rgba(44,101,133,0.10)", infoLight: "#E3EEF4",
-    text: "#1F2420", muted: "#646A63", dim: "#959A92", dimLight: "rgba(120,125,115,0.12)",
-    white: "#FFFFFF", successBorder: "rgba(46,115,70,0.22)",
-    shadow: "0 1px 2px rgba(40,35,25,0.04), 0 2px 8px rgba(40,35,25,0.04)",
+    bg: "#F7F7F6", surface: "#FFFFFF", surfaceHover: "#F2F2F0", card: "#FFFFFF",
+    border: "#E6E6E3", borderLight: "#EFEFEC", accent: "#1E6B56", accentDim: "rgba(30,107,86,0.08)",
+    accentLight: "#E8F2EE",
+    success: "#1A7F4B", successDim: "rgba(26,127,75,0.09)", successLight: "#E7F4EC",
+    warn: "#B25E09", warnDim: "rgba(178,94,9,0.09)", warnLight: "#FBF1E4",
+    danger: "#C2362B", dangerDim: "rgba(194,54,43,0.08)", dangerLight: "#FBEAE8",
+    info: "#2563A8", infoDim: "rgba(37,99,168,0.08)", infoLight: "#E9F0F8",
+    text: "#18181B", muted: "#6B6B70", dim: "#9E9EA4", dimLight: "rgba(120,120,128,0.10)",
+    white: "#FFFFFF", successBorder: "rgba(26,127,75,0.22)",
+    shadow: "none",
   },
   dark: {
-    bg: "#151816", surface: "#1D211E", surfaceHover: "#262B27", card: "#1D211E",
-    border: "#323832", borderLight: "#2A2F2B", accent: "#7FB5A2", accentDim: "rgba(127,181,162,0.13)",
-    accentLight: "#1F302A",
-    success: "#6DBE85", successDim: "rgba(109,190,133,0.13)", successLight: "#1C3024",
-    warn: "#E2A85A", warnDim: "rgba(226,168,90,0.13)", warnLight: "#33281A",
-    danger: "#E27A6F", dangerDim: "rgba(226,122,111,0.12)", dangerLight: "#3A201D",
-    info: "#77B0D3", infoDim: "rgba(119,176,211,0.13)", infoLight: "#1B2B36",
-    text: "#E9E7E1", muted: "#A3A69F", dim: "#73776F", dimLight: "rgba(115,119,111,0.20)",
-    white: "#FFFFFF", successBorder: "rgba(109,190,133,0.22)",
-    shadow: "0 1px 3px rgba(0,0,0,0.3)",
+    bg: "#111113", surface: "#18181B", surfaceHover: "#222226", card: "#18181B",
+    border: "#2A2A2F", borderLight: "#232327", accent: "#5FBF9F", accentDim: "rgba(95,191,159,0.12)",
+    accentLight: "#1A2C26",
+    success: "#4ADE80", successDim: "rgba(74,222,128,0.12)", successLight: "#16291D",
+    warn: "#F5A524", warnDim: "rgba(245,165,36,0.12)", warnLight: "#2E2414",
+    danger: "#F87171", dangerDim: "rgba(248,113,113,0.12)", dangerLight: "#311A1A",
+    info: "#60A5FA", infoDim: "rgba(96,165,250,0.12)", infoLight: "#172434",
+    text: "#EDEDEF", muted: "#A1A1AA", dim: "#71717A", dimLight: "rgba(113,113,122,0.20)",
+    white: "#FFFFFF", successBorder: "rgba(74,222,128,0.22)",
+    shadow: "none",
   },
 };
 
 const T = Object.fromEntries(Object.keys(THEMES.light).map(k => [k, `var(--t-${k})`]));
-T.radius = 14;
-T.radiusSm = 9;
+T.radius = 12;
+T.radiusSm = 8;
 
-const FONT_BODY = "'DM Sans', 'Inter', -apple-system, system-ui, sans-serif";
-const FONT_DISPLAY = "'Fraunces', Georgia, 'Times New Roman', serif";
+const FONT_BODY = "'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif";
+// Headings and figures use the body face; kept separate so they can diverge.
+const FONT_DISPLAY = FONT_BODY;
 
 // Maintenance status helpers — recognise both legacy ("submitted"/"completed")
 // and new pipeline ("new"/"needs-info"/"todo"/"in-progress"/"done"/"rejected").
@@ -298,11 +300,11 @@ const EmojiIcon = ({ emoji, size = 20 }) => {
 // ── REUSABLE COMPONENTS ────────────────────────────────────
 
 const s = {
-  page: { minHeight: "100vh", background: T.bg, color: T.text, fontFamily: FONT_BODY, fontSize: 15, lineHeight: 1.5, WebkitFontSmoothing: "antialiased" },
-  sidebar: { width: 256, background: T.surface, borderRight: `1px solid ${T.border}`, display: "flex", flexDirection: "column", flexShrink: 0, height: "100vh", position: "sticky", top: 0 },
+  page: { minHeight: "100vh", background: T.surface, color: T.text, fontFamily: FONT_BODY, fontSize: 15, lineHeight: 1.5, WebkitFontSmoothing: "antialiased", fontFeatureSettings: "'cv11', 'ss01'" },
+  sidebar: { width: 256, background: T.bg, borderRight: `1px solid ${T.border}`, display: "flex", flexDirection: "column", flexShrink: 0, height: "100vh", position: "sticky", top: 0 },
   main: { flex: 1, padding: 40, overflowY: "auto", maxHeight: "100vh" },
   card: { background: T.card, border: `1px solid ${T.border}`, borderRadius: T.radius, padding: 24, marginBottom: 20, boxShadow: T.shadow },
-  badge: (bg, color) => ({ display: "inline-block", padding: "3px 10px", borderRadius: 20, fontSize: 13, fontWeight: 600, background: bg, color, whiteSpace: "nowrap" }),
+  badge: (bg, color) => ({ display: "inline-block", padding: "2px 8px", borderRadius: 6, fontSize: 13, fontWeight: 500, background: bg, color, whiteSpace: "nowrap" }),
   btn: (variant = "primary") => ({
     padding: "9px 18px", borderRadius: T.radiusSm, border: "none", cursor: "pointer", fontWeight: 600, fontSize: 14, fontFamily: "inherit", transition: "all 0.15s",
     ...(variant === "primary" ? { background: T.accent, color: T.white } :
@@ -311,12 +313,12 @@ const s = {
   }),
   input: { width: "100%", padding: "10px 13px", borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontSize: 15, fontFamily: "inherit", outline: "none", boxSizing: "border-box" },
   select: { padding: "10px 13px", borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontSize: 15, fontFamily: "inherit", outline: "none" },
-  th: { padding: "12px 16px", textAlign: "left", fontSize: 13, fontWeight: 600, color: T.muted, textTransform: "uppercase", letterSpacing: "0.6px", borderBottom: `1px solid ${T.border}`, background: T.bg },
+  th: { padding: "10px 16px", textAlign: "left", fontSize: 13, fontWeight: 500, color: T.muted, borderBottom: `1px solid ${T.border}`, background: "transparent", whiteSpace: "nowrap" },
   td: { padding: "14px 16px", borderBottom: `1px solid ${T.borderLight}`, fontSize: 14 },
   table: { width: "100%", borderCollapse: "collapse" },
-  sectionTitle: { fontFamily: FONT_DISPLAY, fontSize: 30, fontWeight: 600, letterSpacing: "-0.4px", lineHeight: 1.2, marginBottom: 6, color: T.text },
+  sectionTitle: { fontFamily: FONT_DISPLAY, fontSize: 26, fontWeight: 600, letterSpacing: "-0.025em", lineHeight: 1.2, marginBottom: 4, color: T.text },
   sectionSub: { fontSize: 15, color: T.muted, marginBottom: 28 },
-  label: { display: "block", fontSize: 13, fontWeight: 600, color: T.muted, marginBottom: 7, textTransform: "uppercase", letterSpacing: "0.5px" },
+  label: { display: "block", fontSize: 14, fontWeight: 500, color: T.text, marginBottom: 6 },
   statCard: (accent, mobile) => ({ background: T.card, border: `1px solid ${T.border}`, borderRadius: T.radius, padding: mobile ? 16 : 22, flex: mobile ? "1 1 100%" : 1, minWidth: mobile ? undefined : 150, boxShadow: T.shadow }),
   grid: (cols, mobile) => ({ display: "grid", gridTemplateColumns: mobile ? "1fr" : cols, gap: mobile ? 12 : 18 }),
   mBtn: (variant, mobile) => {
@@ -346,7 +348,7 @@ const StatCard = ({ label, value, accent = T.accent, mobile, onClick }) => (
     onMouseLeave={onClick ? (e) => { e.currentTarget.style.transform = ""; e.currentTarget.style.boxShadow = ""; } : undefined}
   >
     <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13, color: T.muted, marginBottom: 8 }}><span style={{ width: 7, height: 7, borderRadius: 4, background: accent, flexShrink: 0 }} />{label}</div>
-    <div style={{ fontFamily: FONT_DISPLAY, fontSize: mobile ? 26 : 32, fontWeight: 600, lineHeight: 1.1 }}>{value}</div>
+    <div style={{ fontSize: mobile ? 24 : 28, fontWeight: 600, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", lineHeight: 1.15 }}>{value}</div>
   </div>
 );
 
@@ -681,7 +683,7 @@ const SearchResults = ({ groups, onSelect, mobile }) => {
     <div style={{ maxHeight: mobile ? "60vh" : 400, overflowY: "auto" }}>
       {groups.map(g => (
         <div key={g.cat}>
-          <div style={{ padding: "8px 14px", fontSize: 13, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", background: T.bg }}>
+          <div style={{ padding: "8px 14px", fontSize: 13, fontWeight: 700, color: T.dim, background: T.bg }}>
             {g.cat}
           </div>
           {g.items.map(item => (
@@ -835,11 +837,11 @@ const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitIn
   const Tile = ({ icon, label, value, sub, accent, onClick }) => (
     <div onClick={onClick} style={tileWrapStyle(accent, onClick)} {...tileHover(onClick)}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ width: 42, height: 42, borderRadius: 12, background: T.accentDim, color: T.accent, display: "flex", alignItems: "center", justifyContent: "center" }}><EmojiIcon emoji={icon} size={22} /></div>
+        <div style={{ width: 40, height: 40, borderRadius: 10, background: T.bg, border: `1px solid ${T.borderLight}`, color: T.text, display: "flex", alignItems: "center", justifyContent: "center" }}><EmojiIcon emoji={icon} size={22} /></div>
         {onClick && <div style={{ fontSize: 18, color: T.dim, fontWeight: 600 }}>→</div>}
       </div>
-      <div style={{ fontSize: 14, color: T.muted, fontWeight: 500, marginTop: 14 }}>{label}</div>
-      <div style={{ fontFamily: FONT_DISPLAY, fontSize: mobile ? 24 : 27, fontWeight: 600, color: accent, marginTop: 2, lineHeight: 1.1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 14, color: T.muted, fontWeight: 500, marginTop: 14 }}><span style={{ width: 7, height: 7, borderRadius: 4, background: accent, flexShrink: 0 }} />{label}</div>
+      <div style={{ fontSize: mobile ? 22 : 24, fontWeight: 600, letterSpacing: "-0.02em", color: T.text, marginTop: 2, lineHeight: 1.1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</div>
       {sub && <div style={{ fontSize: 13, color: T.muted, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</div>}
     </div>
   );
@@ -866,7 +868,7 @@ const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitIn
 
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>{t("dash_welcome", { name: rc?.firstName || "Resident" })}</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>{t("dash_welcome", { name: rc?.firstName || "Resident" })}</h1>
       <p style={s.sectionSub}>{t("dash_unit_at", { unit: rc?.unit || "—", property: propName })}</p>
       {/* 6 uniform tiles, 2 columns × 3 rows on desktop, stacked on mobile */}
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
@@ -967,19 +969,19 @@ const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitIn
           </div>
           <div style={{ display: "flex", gap: mobile ? 12 : 20, flexWrap: "wrap" }}>
             <div style={{ flex: 1, minWidth: 150 }}>
-              <div style={{ fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("contact_phone")}</div>
+              <div style={{ fontSize: 13, color: T.dim, marginBottom: 4 }}>{t("contact_phone")}</div>
               <div style={{ fontWeight: 600, fontSize: 14 }}>{myRes.phone || t("contact_not_set")}</div>
             </div>
             <div style={{ flex: 1, minWidth: 150 }}>
-              <div style={{ fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("contact_email")}</div>
+              <div style={{ fontSize: 13, color: T.dim, marginBottom: 4 }}>{t("contact_email")}</div>
               <div style={{ fontWeight: 600, fontSize: 14 }}>{myRes.email || t("contact_not_set")}</div>
             </div>
             <div style={{ flex: 1, minWidth: 150 }}>
-              <div style={{ fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("contact_preferred")}</div>
+              <div style={{ fontSize: 13, color: T.dim, marginBottom: 4 }}>{t("contact_preferred")}</div>
               <div style={{ fontWeight: 600, fontSize: 14 }}>{(myRes.preferredChannel || "email").toUpperCase()}</div>
             </div>
             <div style={{ flex: 1, minWidth: 150 }}>
-              <div style={{ fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("contact_sms_consent")}</div>
+              <div style={{ fontSize: 13, color: T.dim, marginBottom: 4 }}>{t("contact_sms_consent")}</div>
               <div style={{ fontWeight: 600, fontSize: 14, color: myRes.smsConsent ? T.success : T.warn }}>{myRes.smsConsent ? t("contact_opted_in") : t("contact_not_opted_in")}</div>
             </div>
           </div>
@@ -1028,7 +1030,7 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
 
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Admin Dashboard</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Admin Dashboard</h1>
       <p style={s.sectionSub}>{propLabel} — {totalUnits} Units</p>
 
       {/* Financials roll-up */}
@@ -1097,7 +1099,7 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
                       { label: "Collection", value: `${pRate}%`, color: pRate >= 95 ? T.success : pRate >= 80 ? T.warn : T.danger },
                     ].map(st => (
                       <div key={st.label} style={{ flex: 1, minWidth: 70, padding: "12px 10px", background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
-                        <div style={{ fontFamily: FONT_DISPLAY, fontSize: 22, fontWeight: 600, color: st.color, lineHeight: 1.1 }}>{st.value}</div>
+                        <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.01em", fontVariantNumeric: "tabular-nums", color: st.color, lineHeight: 1.1 }}>{st.value}</div>
                         <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{st.label}</div>
                       </div>
                     ))}
@@ -1246,7 +1248,7 @@ const MaintenanceDashboard = ({ mobile, maintenance, notifications, profile, sta
   const myOrders = maintenance.filter(m => matchesMe(m.assignedTo) && MAINT_OPEN(m));
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>My Dashboard</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>My Dashboard</h1>
       <p style={s.sectionSub}>{staffName} — Maintenance Staff</p>
       <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap", marginBottom: 24 }}>
         <StatCard label="My Open Orders" value={myOrders.length} accent={T.warn} mobile={mobile} onClick={onNavigateTo ? () => onNavigateTo("work-orders") : undefined} />
@@ -1421,7 +1423,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
 
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30, marginBottom: 4 }}>{t("maint_title")}</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26, marginBottom: 4 }}>{t("maint_title")}</h1>
       <p style={s.sectionSub}>{t("maint_subtitle")}</p>
 
       {/* Emergency call-out — always visible at the top */}
@@ -1839,7 +1841,7 @@ const WorkOrders = ({ mobile, maintenance, onUpdate, onAdd, profile, vendors = [
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10 }}>
-        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Work Orders</h1><p style={s.sectionSub}>Manage and update assigned maintenance requests</p></div>
+        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Work Orders</h1><p style={s.sectionSub}>Manage and update assigned maintenance requests</p></div>
         <div style={{ display: "flex", gap: 8 }}>
           {onAdd && <button onClick={() => setShowCreate(v => !v)} style={{ ...s.btn(showCreate ? "ghost" : "primary"), fontSize: 15, padding: "10px 18px", fontWeight: 600 }}>{showCreate ? "Cancel" : "New Request"}</button>}
           <ExportButton mobile={mobile} onClick={() => generateCSV([
@@ -2047,7 +2049,7 @@ const RentPayments = ({ mobile, rc }) => {
 
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>{t("rent_title")}</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>{t("rent_title")}</h1>
       <p style={s.sectionSub}>{t("rent_subtitle")}</p>
       <SuccessMessage message={success} />
 
@@ -2510,7 +2512,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
           <button onClick={() => { saveCertTotals(); setActiveCert(null); }} style={s.btn("ghost")}>{isResident ? t("cert_back") : "← Back to Certifications"}</button>
           <button onClick={printCertification} style={{ ...s.btn("ghost"), fontSize: 13 }}>{isResident ? t("cert_print") : "Print"}</button>
         </div>
-        <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>{isResident ? t("cert_page_title_with_name", { name: activeCert.residentName }) : `Income Certification — ${activeCert.residentName}`}</h1>
+        <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>{isResident ? t("cert_page_title_with_name", { name: activeCert.residentName }) : `Income Certification — ${activeCert.residentName}`}</h1>
         <p style={s.sectionSub}>{isResident ? `${t("word_unit")} ${activeCert.unit} · ${activeCert.certType === "annual" ? t("cert_recert_annual") : activeCert.certType} · ${activeCert.status}` : `Unit ${activeCert.unit} · ${activeCert.certType === "annual" ? "Annual Recertification" : activeCert.certType} · ${activeCert.status}`}</p>
 
         {/* Step indicator — only shows the steps relevant to the current role */}
@@ -2991,7 +2993,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
         <div>
-          <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>{isResident ? t("cert_page_title") : "Income Certification"}</h1>
+          <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>{isResident ? t("cert_page_title") : "Income Certification"}</h1>
           <p style={s.sectionSub}>{isResident ? t("cert_subtitle") : "LIHTC / Section 8 tenant income certifications"}</p>
         </div>
       </div>
@@ -3450,7 +3452,7 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
 
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>{t("profile_title")}</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>{t("profile_title")}</h1>
       <p style={s.sectionSub}>{rc?.name || "Resident"} — {t("word_unit")} {rc?.unit || "—"}</p>
       <SuccessMessage message={success} />
       <TabBar tabs={tabs} active={tab} onChange={setTab} mobile={mobile} />
@@ -3841,7 +3843,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
             {selectedResident.name.split(" ").map(n => n[0]).join("")}
           </div>
           <div>
-            <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30, marginBottom: 2 }}>{selectedResident.name}</h1>
+            <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26, marginBottom: 2 }}>{selectedResident.name}</h1>
             <p style={{ ...s.sectionSub, marginBottom: 0 }}>Unit {selectedResident.unit} — {ext.status === "inactive" ? "Inactive" : "Active Resident"}</p>
           </div>
         </div>
@@ -4065,7 +4067,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                 </p>
                 {householdMembers.length > 0 && (
                   <div style={{ marginBottom: 14, padding: 10, background: T.bg, borderRadius: T.radiusSm, border: `1px solid ${T.border}` }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: T.muted, marginBottom: 8 }}>
                       Household Members on File — click to quick-fill
                     </div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -4642,7 +4644,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4, flexWrap: "wrap", gap: 8 }}>
-        <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30, marginBottom: 0 }}>Primary Residents</h1>
+        <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26, marginBottom: 0 }}>Primary Residents</h1>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={() => setShowAddForm(v => !v)} style={{ ...s.btn(showAddForm ? "ghost" : "primary"), fontSize: 13 }}>
             {showAddForm ? "Cancel" : "Add Resident"}
@@ -4801,7 +4803,7 @@ const PropertyCard = ({ p, mobile, onSelect, maintenance = [] }) => {
           { label: "Open W/O", value: openMaint, color: openMaint > 0 ? T.warn : T.success },
         ].map(stat => (
           <div key={stat.label} style={{ flex: 1, minWidth: 70, padding: "12px 10px", background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
-            <div style={{ fontFamily: FONT_DISPLAY, fontSize: 22, fontWeight: 600, color: stat.color, lineHeight: 1.1 }}>{stat.value}</div>
+            <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.01em", fontVariantNumeric: "tabular-nums", color: stat.color, lineHeight: 1.1 }}>{stat.value}</div>
             <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{stat.label}</div>
           </div>
         ))}
@@ -4909,7 +4911,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
           <div>
-            <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Property Portfolio</h1>
+            <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Property Portfolio</h1>
             <p style={s.sectionSub}>BCLT — {LIVE_PROPERTIES.length} Properties · {totalUnits} Units · {totalSF.toLocaleString()} SF</p>
           </div>
           <button onClick={() => setShowAddProp(v => !v)} style={{ ...s.btn(showAddProp ? "ghost" : "primary"), fontSize: 13 }}>
@@ -4987,7 +4989,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
       {onSelectProperty && <button onClick={() => onSelectProperty("all", "property")} style={{ ...s.btn("ghost"), marginBottom: 12, fontSize: 13 }}>← All Properties</button>}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
         <div>
-          <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>{p.name}</h1>
+          <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>{p.name}</h1>
           <p style={s.sectionSub}>{p.address}</p>
         </div>
         {onSelectProperty && (
@@ -5766,7 +5768,7 @@ const AdminDocuments = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty }) =
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 8 }}>
         <div>
-          <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Document Center</h1>
+          <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Document Center</h1>
           <p style={s.sectionSub}>Manage all property and resident documents</p>
         </div>
       </div>
@@ -5872,7 +5874,7 @@ const AdminReports = ({ mobile, maintenance, vendors, unitInspections, selectedP
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
-        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Reports & Analytics</h1><p style={s.sectionSub}>{propLabel} — reporting and data exports</p></div>
+        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Reports & Analytics</h1><p style={s.sectionSub}>{propLabel} — reporting and data exports</p></div>
         <PrintButton mobile={mobile} />
       </div>
       <div style={{ marginBottom: 14 }}><DateRangeFilter value={dateRange} onChange={setDateRange} mobile={mobile} /></div>
@@ -6641,7 +6643,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
 
                 {/* Available templates */}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "20px 0 10px" }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "1px" }}>Available Templates ({ALL_PROCEDURES.length})</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: T.muted }}>Available Templates ({ALL_PROCEDURES.length})</div>
                   {isAdmin && onSaveTemplate && (
                     <button style={{ ...s.btn(), fontSize: 13 }} onClick={() => setTemplateEditor({ code: null, name: "", description: "", frequency: "Annual", scoring: "yesNoNa", sections: [{ name: "Items", items: [{ text: "", type: "yesNoNa" }] }] })}>+ Create Template</button>
                   )}
@@ -7744,7 +7746,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 const g = groupKey(t);
                 if (g !== null && g !== lastGroup) {
                   items.push(
-                    <div key={`hdr-${g}`} style={{ padding: "10px 16px", background: T.bg, borderBottom: `1px solid ${T.border}`, fontSize: 13, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "0.5px" }}>{g}</div>
+                    <div key={`hdr-${g}`} style={{ padding: "10px 16px", background: T.bg, borderBottom: `1px solid ${T.border}`, fontSize: 13, fontWeight: 700, color: T.muted }}>{g}</div>
                   );
                   lastGroup = g;
                 }
@@ -8318,11 +8320,11 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
             {/* Read-only display of contact info pulled from My Profile → Contact */}
             <div style={{ ...s.grid("1fr 1fr", mobile), marginBottom: 6, padding: 12, background: T.bg, borderRadius: T.radiusSm }}>
               <div>
-                <div style={{ fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("prefs_phone_on_file")}</div>
+                <div style={{ fontSize: 13, color: T.dim, marginBottom: 4 }}>{t("prefs_phone_on_file")}</div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>{myRes.phone || t("prefs_not_set")}</div>
               </div>
               <div>
-                <div style={{ fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("prefs_email_on_file")}</div>
+                <div style={{ fontSize: 13, color: T.dim, marginBottom: 4 }}>{t("prefs_email_on_file")}</div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>{myRes.email || t("prefs_not_set")}</div>
               </div>
             </div>
@@ -8748,7 +8750,7 @@ const AdminMaintenance = ({ mobile, maintenance, onUpdate, onAdd, staffMembers =
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10 }}>
-        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Maintenance</h1><p style={s.sectionSub}>Triage intake requests and manage work orders</p></div>
+        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Maintenance</h1><p style={s.sectionSub}>Triage intake requests and manage work orders</p></div>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={() => setShowCreate(v => !v)} style={{ ...s.btn(showCreate ? "ghost" : "primary"), fontSize: 13 }}>{showCreate ? "Cancel" : "New Work Order"}</button>
           <ExportButton mobile={mobile} onClick={csvExport} />
@@ -8996,7 +8998,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
 
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Settings & Configuration</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Settings & Configuration</h1>
       <p style={s.sectionSub}>Manage property, notifications, and system preferences</p>
       <SuccessMessage message={success} />
       <TabBar tabs={tabs} active={tab} onChange={setTab} mobile={mobile} />
@@ -9850,7 +9852,7 @@ const CalendarView = ({ mobile, maintenance, vendors, unitInspections, onNavigat
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
-        <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30, marginBottom: 0 }}>Calendar</h1>
+        <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26, marginBottom: 0 }}>Calendar</h1>
         <ExportButton onClick={() => generateCSV([{ label: "Date", key: "date" }, { label: "Type", key: "type" }, { label: "Event", key: "label" }, { label: "Details", key: "description" }], eventsThisMonth, "calendar_events")} label="Export Events" mobile={mobile} />
       </div>
       <p style={s.sectionSub}>All scheduled events across the property</p>
@@ -9874,7 +9876,7 @@ const CalendarView = ({ mobile, maintenance, vendors, unitInspections, onNavigat
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 1, background: T.border, borderRadius: T.radius, overflow: "hidden", marginBottom: 16 }}>
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
-              <div key={d} style={{ background: T.surface, padding: mobile ? "6px 2px" : "8px", textAlign: "center", fontSize: 13, fontWeight: 600, color: T.muted, textTransform: "uppercase" }}>{mobile ? d[0] : d}</div>
+              <div key={d} style={{ background: T.surface, padding: mobile ? "6px 2px" : "8px", textAlign: "center", fontSize: 13, fontWeight: 600, color: T.muted }}>{mobile ? d[0] : d}</div>
             ))}
             {cells.map((dayNum, i) => {
               const dayEvts = dayNum ? (eventsByDay[dayNum] || []) : [];
@@ -9917,7 +9919,7 @@ const CalendarView = ({ mobile, maintenance, vendors, unitInspections, onNavigat
           {Object.keys(upcomingGrouped).length === 0 && <div style={{ ...s.card, textAlign: "center", color: T.muted }}>No events in the next 30 days</div>}
           {Object.entries(upcomingGrouped).map(([date, evts]) => (
             <div key={date} style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: T.muted, marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.3px" }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: T.muted, marginBottom: 8 }}>
                 {new Date(date + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
               </div>
               <div style={s.card}>{evts.map((ev, i) => <EventRow key={i} ev={ev} />)}</div>
@@ -9991,7 +9993,7 @@ const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty }) => {
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
-        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Financial Overview</h1><p style={s.sectionSub}>{propLabel} — Rent roll, revenue, and payment tracking</p></div>
+        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Financial Overview</h1><p style={s.sectionSub}>{propLabel} — Rent roll, revenue, and payment tracking</p></div>
         <PrintButton mobile={mobile} />
       </div>
       <div style={{ marginBottom: 14 }}><DateRangeFilter value={dateRange} onChange={setDateRange} mobile={mobile} /></div>
@@ -10287,7 +10289,7 @@ const MaintenanceProfile = ({ mobile, profile, staffMembers = [] }) => {
   const initials = name.split(" ").map(w => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "?";
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>My Profile</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>My Profile</h1>
       <p style={s.sectionSub}>Staff information and availability</p>
       <div style={s.card}>
         <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
@@ -10462,7 +10464,7 @@ const OnboardingChecklist = ({ mobile, selectedProperty, initialRecords }) => {
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
-        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Onboarding Checklist</h1><p style={s.sectionSub}>Track move-in and move-out workflows</p></div>
+        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Onboarding Checklist</h1><p style={s.sectionSub}>Track move-in and move-out workflows</p></div>
         <PrintButton mobile={mobile} />
       </div>
       <TabBar tabs={tabs} active={tab} onChange={setTab} mobile={mobile} />
@@ -10583,8 +10585,9 @@ const LoginPage = ({ accessNotice }) => {
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: T.bg, padding: 20 }}>
-      <div style={{ ...s.card, maxWidth: 440, width: "100%", padding: "44px 40px 36px", textAlign: "center", boxShadow: "0 1px 2px rgba(40,35,25,0.04), 0 12px 40px rgba(40,35,25,0.08)" }}>
-        <div style={{ fontFamily: FONT_DISPLAY, fontSize: 38, fontWeight: 600, color: T.accent, letterSpacing: "-0.6px", lineHeight: 1.1, marginBottom: 8 }}>HomeBase</div>
+      <div style={{ ...s.card, maxWidth: 440, width: "100%", padding: "44px 40px 36px", textAlign: "center", boxShadow: "0 1px 2px rgba(0,0,0,0.04), 0 8px 32px rgba(0,0,0,0.06)" }}>
+        <div style={{ width: 44, height: 44, borderRadius: 12, background: T.accent, color: T.white, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 18px" }}><Icon name="home" size={24} strokeWidth={2} /></div>
+        <div style={{ fontSize: 26, fontWeight: 600, color: T.text, letterSpacing: "-0.025em", lineHeight: 1.2, marginBottom: 6 }}>Sign in to HomeBase</div>
         <div style={{ fontSize: 15, color: T.muted, marginBottom: 36 }}>Bolinas Community Land Trust</div>
         {accessNotice && (
           <div style={{ background: T.warnLight, border: `1px solid ${T.warn}`, borderRadius: 8, padding: "14px 16px", marginBottom: 20, textAlign: "left" }}>
@@ -10700,7 +10703,7 @@ const PublicMaintenanceForm = ({ unitId, mobile, themeVars }) => {
 
   const cardStyle = { background: "#fff", borderRadius: 12, padding: mobile ? 20 : 28, boxShadow: "0 2px 12px rgba(0,0,0,0.08)", marginBottom: 16 };
   const inputStyle = { width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid #ddd", fontSize: 14, boxSizing: "border-box" };
-  const labelStyle = { display: "block", fontSize: 13, fontWeight: 600, color: "#666", marginBottom: 4, textTransform: "uppercase", letterSpacing: "0.5px" };
+  const labelStyle = { display: "block", fontSize: 13, fontWeight: 600, color: "#666", marginBottom: 4 };
 
   if (submitted) {
     return (
@@ -11461,19 +11464,19 @@ export default function App() {
     <>
       <div style={{ padding: "20px 14px 18px 20px", borderBottom: `1px solid ${T.border}` }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontFamily: FONT_DISPLAY, fontSize: 23, fontWeight: 600, color: T.accent, letterSpacing: "-0.3px", lineHeight: 1.1 }}>HomeBase</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 17, fontWeight: 600, color: T.text, letterSpacing: "-0.02em" }}><span style={{ width: 26, height: 26, borderRadius: 7, background: T.accent, color: T.white, display: "flex", alignItems: "center", justifyContent: "center" }}><Icon name="home" size={15} strokeWidth={2.2} /></span>HomeBase</div>
           <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
             <button onClick={() => setDarkMode(d => !d)} style={{ background: "none", border: "none", cursor: "pointer", padding: 6, color: T.muted, display: "flex" }} title={darkMode ? "Light mode" : "Dark mode"}><Icon name={darkMode ? "sun" : "moon"} size={19} /></button>
             <NotificationBell count={unreadCount} onClick={() => setShowNotifPanel(!showNotifPanel)} mobile={mobile} />
             {mobile && <button onClick={() => setSidebarOpen(false)} style={{ background: "none", border: "none", color: T.muted, cursor: "pointer", padding: 6, display: "flex" }} title="Close menu"><Icon name="close" size={22} /></button>}
           </div>
         </div>
-        <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>Bolinas Community Land Trust</div>
+        <div style={{ fontSize: 13, color: T.muted, marginTop: 6 }}>Bolinas Community Land Trust</div>
       </div>
       {/* View As switcher — only visible to actual admins */}
       {actualRole === "admin" && (
         <div style={{ padding: "10px 12px 0" }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.8px", padding: "0 8px", marginBottom: 7 }}>View As</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: T.dim, padding: "0 8px", marginBottom: 7 }}>View As</div>
           <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
             {[["admin", "Admin"], ["maintenance", "Maint"], ["resident", "Resident"]].map(([k, label]) => {
               const active = (k === "admin" && !viewAsRole) || viewAsRole === k;
@@ -11495,7 +11498,7 @@ export default function App() {
       )}
       {role === "admin" && (
         <div style={{ padding: "10px 12px 0" }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.8px", padding: "0 8px", marginBottom: 7 }}>Property</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: T.dim, padding: "0 8px", marginBottom: 7 }}>Property</div>
           <PropertySelector value={selectedProperty} onChange={setSelectedProperty} mobile={mobile} properties={sbProperties} />
         </div>
       )}
@@ -11536,18 +11539,18 @@ export default function App() {
             }}>ES</button>
           </div>
         )}
-        <div style={{ fontSize: 13, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.8px", padding: "0 8px", marginBottom: 8 }}>Navigation</div>
         {nav.map(item => (
           <button key={item.id} onClick={() => handleNav(item.id)} style={{
             display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left",
             padding: mobile ? "12px 12px" : "10px 12px", marginBottom: 3, borderRadius: T.radiusSm,
-            background: page === item.id ? T.accentDim : "transparent",
-            color: page === item.id ? T.accent : T.text,
-            border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 15,
+            background: page === item.id ? T.surface : "transparent",
+            boxShadow: page === item.id ? `0 0 0 1px ${T.border}` : "none",
+            color: page === item.id ? T.text : T.muted,
+            border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 14.5,
             fontWeight: page === item.id ? 600 : 500,
             minHeight: mobile ? 48 : undefined,
           }}>
-            <Icon name={NAV_ICONS[item.id]} size={mobile ? 21 : 19} strokeWidth={page === item.id ? 2 : 1.75} />
+            <span style={{ color: page === item.id ? T.accent : "inherit", display: "flex" }}><Icon name={NAV_ICONS[item.id]} size={mobile ? 20 : 18} strokeWidth={page === item.id ? 2 : 1.75} /></span>
             <span style={{ flex: 1 }}>{labelFor(item)}</span>
             {navBadges[item.id] > 0 && <span style={{ minWidth: 20, height: 20, borderRadius: 10, background: T.danger, color: T.white, fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 5px" }}>{navBadges[item.id]}</span>}
           </button>
@@ -11587,7 +11590,7 @@ export default function App() {
       {/* MOBILE TOP BAR */}
       {mobile && (
         <div data-print-hide style={{ position: "sticky", top: 0, zIndex: 900, background: T.surface, borderBottom: `1px solid ${T.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 16px", height: 56, flexShrink: 0 }}>
-          <div style={{ fontFamily: FONT_DISPLAY, fontWeight: 600, color: T.accent, fontSize: 19 }}>HomeBase</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, color: T.text, fontSize: 17, letterSpacing: "-0.02em" }}><span style={{ width: 26, height: 26, borderRadius: 7, background: T.accent, color: T.white, display: "flex", alignItems: "center", justifyContent: "center" }}><Icon name="home" size={15} strokeWidth={2.2} /></span>HomeBase</div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button onClick={() => setDarkMode(d => !d)} style={{ background: "none", border: "none", cursor: "pointer", padding: 4, color: T.muted, minHeight: 44, minWidth: 44, display: "flex", alignItems: "center", justifyContent: "center" }} title={darkMode ? "Light mode" : "Dark mode"}><Icon name={darkMode ? "sun" : "moon"} size={22} /></button>
             <NotificationBell count={unreadCount} onClick={() => setShowNotifPanel(!showNotifPanel)} mobile={mobile} />
