@@ -171,35 +171,39 @@ let LIVE_COMPLIANCE_DOCS = [];
 // ── DESIGN TOKENS (Light Theme) ──────────────────────────────
 
 const THEMES = {
+  // Warm paper and ink with a eucalyptus green accent, for Bolinas.
   light: {
-    bg: "#F8F6F3", surface: "#FFFFFF", surfaceHover: "#F0ECE6", card: "#FFFFFF",
-    border: "#E8E4DE", borderLight: "#F0ECE6", accent: "#2E5090", accentDim: "rgba(46,80,144,0.08)",
-    accentLight: "#E3F2FD",
-    success: "#2E7D32", successDim: "rgba(46,125,50,0.08)", successLight: "#E8F5E9",
-    warn: "#F57F17", warnDim: "rgba(245,127,23,0.08)", warnLight: "#FFF8E1",
-    danger: "#C62828", dangerDim: "rgba(198,40,40,0.06)", dangerLight: "#FFEBEE",
-    info: "#1565C0", infoDim: "rgba(21,101,192,0.08)", infoLight: "#E3F2FD",
-    text: "#1A1A1A", muted: "#888888", dim: "#AAAAAA", dimLight: "rgba(170,170,170,0.13)",
-    white: "#FFFFFF", successBorder: "rgba(46,125,50,0.20)",
-    shadow: "0 1px 3px rgba(0,0,0,0.06)",
+    bg: "#F5F1EA", surface: "#FFFFFF", surfaceHover: "#F0EBE2", card: "#FFFFFF",
+    border: "#E4DDD1", borderLight: "#EEE9E0", accent: "#2F5D50", accentDim: "rgba(47,93,80,0.09)",
+    accentLight: "#E4EEEA",
+    success: "#2E7346", successDim: "rgba(46,115,70,0.10)", successLight: "#E6F1E9",
+    warn: "#A8620F", warnDim: "rgba(196,122,28,0.12)", warnLight: "#FBF0DE",
+    danger: "#B23A30", dangerDim: "rgba(178,58,48,0.09)", dangerLight: "#F8E6E3",
+    info: "#2C6585", infoDim: "rgba(44,101,133,0.10)", infoLight: "#E3EEF4",
+    text: "#1F2420", muted: "#646A63", dim: "#959A92", dimLight: "rgba(120,125,115,0.12)",
+    white: "#FFFFFF", successBorder: "rgba(46,115,70,0.22)",
+    shadow: "0 1px 2px rgba(40,35,25,0.04), 0 2px 8px rgba(40,35,25,0.04)",
   },
   dark: {
-    bg: "#121212", surface: "#1E1E1E", surfaceHover: "#2A2A2A", card: "#1E1E1E",
-    border: "#333333", borderLight: "#2A2A2A", accent: "#5B8DEF", accentDim: "rgba(91,141,239,0.12)",
-    accentLight: "#1A2744",
-    success: "#4CAF50", successDim: "rgba(76,175,80,0.12)", successLight: "#1B3A1D",
-    warn: "#FFB74D", warnDim: "rgba(255,183,77,0.12)", warnLight: "#3A2E1B",
-    danger: "#EF5350", dangerDim: "rgba(239,83,80,0.10)", dangerLight: "#3A1B1B",
-    info: "#42A5F5", infoDim: "rgba(66,165,245,0.12)", infoLight: "#1A2744",
-    text: "#E8E8E8", muted: "#999999", dim: "#666666", dimLight: "rgba(102,102,102,0.20)",
-    white: "#FFFFFF", successBorder: "rgba(76,175,80,0.20)",
+    bg: "#151816", surface: "#1D211E", surfaceHover: "#262B27", card: "#1D211E",
+    border: "#323832", borderLight: "#2A2F2B", accent: "#7FB5A2", accentDim: "rgba(127,181,162,0.13)",
+    accentLight: "#1F302A",
+    success: "#6DBE85", successDim: "rgba(109,190,133,0.13)", successLight: "#1C3024",
+    warn: "#E2A85A", warnDim: "rgba(226,168,90,0.13)", warnLight: "#33281A",
+    danger: "#E27A6F", dangerDim: "rgba(226,122,111,0.12)", dangerLight: "#3A201D",
+    info: "#77B0D3", infoDim: "rgba(119,176,211,0.13)", infoLight: "#1B2B36",
+    text: "#E9E7E1", muted: "#A3A69F", dim: "#73776F", dimLight: "rgba(115,119,111,0.20)",
+    white: "#FFFFFF", successBorder: "rgba(109,190,133,0.22)",
     shadow: "0 1px 3px rgba(0,0,0,0.3)",
   },
 };
 
 const T = Object.fromEntries(Object.keys(THEMES.light).map(k => [k, `var(--t-${k})`]));
-T.radius = 12;
-T.radiusSm = 8;
+T.radius = 14;
+T.radiusSm = 9;
+
+const FONT_BODY = "'DM Sans', 'Inter', -apple-system, system-ui, sans-serif";
+const FONT_DISPLAY = "'Fraunces', Georgia, 'Times New Roman', serif";
 
 // Maintenance status helpers — recognise both legacy ("submitted"/"completed")
 // and new pipeline ("new"/"needs-info"/"todo"/"in-progress"/"done"/"rejected").
@@ -242,33 +246,33 @@ const useIsMobile = (breakpoint = 768) => {
 // ── REUSABLE COMPONENTS ────────────────────────────────────
 
 const s = {
-  page: { minHeight: "100vh", background: T.bg, color: T.text, fontFamily: "'DM Sans', 'Inter', -apple-system, system-ui, sans-serif", fontSize: 14 },
-  sidebar: { width: 240, background: T.surface, borderRight: `1px solid ${T.border}`, display: "flex", flexDirection: "column", flexShrink: 0, height: "100vh", position: "sticky", top: 0 },
-  main: { flex: 1, padding: 28, overflowY: "auto", maxHeight: "100vh" },
-  card: { background: T.card, border: `1px solid ${T.border}`, borderRadius: T.radius, padding: 20, marginBottom: 16, boxShadow: T.shadow },
+  page: { minHeight: "100vh", background: T.bg, color: T.text, fontFamily: FONT_BODY, fontSize: 15, lineHeight: 1.5, WebkitFontSmoothing: "antialiased" },
+  sidebar: { width: 256, background: T.surface, borderRight: `1px solid ${T.border}`, display: "flex", flexDirection: "column", flexShrink: 0, height: "100vh", position: "sticky", top: 0 },
+  main: { flex: 1, padding: 40, overflowY: "auto", maxHeight: "100vh" },
+  card: { background: T.card, border: `1px solid ${T.border}`, borderRadius: T.radius, padding: 24, marginBottom: 20, boxShadow: T.shadow },
   badge: (bg, color) => ({ display: "inline-block", padding: "3px 10px", borderRadius: 20, fontSize: 12, fontWeight: 600, background: bg, color, whiteSpace: "nowrap" }),
   btn: (variant = "primary") => ({
-    padding: "8px 18px", borderRadius: T.radiusSm, border: "none", cursor: "pointer", fontWeight: 600, fontSize: 13, transition: "all 0.15s",
+    padding: "9px 18px", borderRadius: T.radiusSm, border: "none", cursor: "pointer", fontWeight: 600, fontSize: 14, fontFamily: "inherit", transition: "all 0.15s",
     ...(variant === "primary" ? { background: T.accent, color: T.white } :
       variant === "danger" ? { background: T.danger, color: T.white } :
-      { background: T.surfaceHover, color: T.muted, border: `1px solid ${T.border}` }),
+      { background: T.surface, color: T.text, border: `1px solid ${T.border}` }),
   }),
-  input: { width: "100%", padding: "9px 12px", borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontSize: 14, outline: "none", boxSizing: "border-box" },
-  select: { padding: "9px 12px", borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontSize: 14, outline: "none" },
-  th: { padding: "10px 14px", textAlign: "left", fontSize: 12, fontWeight: 600, color: T.muted, textTransform: "uppercase", letterSpacing: "0.5px", borderBottom: `1px solid ${T.border}`, background: T.bg },
-  td: { padding: "12px 14px", borderBottom: `1px solid ${T.border}`, fontSize: 13 },
+  input: { width: "100%", padding: "10px 13px", borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontSize: 15, fontFamily: "inherit", outline: "none", boxSizing: "border-box" },
+  select: { padding: "10px 13px", borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontSize: 15, fontFamily: "inherit", outline: "none" },
+  th: { padding: "12px 16px", textAlign: "left", fontSize: 12, fontWeight: 600, color: T.muted, textTransform: "uppercase", letterSpacing: "0.6px", borderBottom: `1px solid ${T.border}`, background: T.bg },
+  td: { padding: "14px 16px", borderBottom: `1px solid ${T.borderLight}`, fontSize: 14 },
   table: { width: "100%", borderCollapse: "collapse" },
-  sectionTitle: { fontSize: 22, fontWeight: 700, marginBottom: 6, color: T.text },
-  sectionSub: { fontSize: 14, color: T.muted, marginBottom: 24 },
-  label: { display: "block", fontSize: 12, fontWeight: 600, color: T.muted, marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.3px" },
-  statCard: (accent, mobile) => ({ background: T.card, border: `1px solid ${T.border}`, borderRadius: T.radius, padding: mobile ? 14 : 18, flex: mobile ? "1 1 100%" : 1, minWidth: mobile ? undefined : 140, borderLeft: `3px solid ${accent}`, boxShadow: T.shadow }),
-  grid: (cols, mobile) => ({ display: "grid", gridTemplateColumns: mobile ? "1fr" : cols, gap: mobile ? 10 : 14 }),
+  sectionTitle: { fontFamily: FONT_DISPLAY, fontSize: 30, fontWeight: 600, letterSpacing: "-0.4px", lineHeight: 1.2, marginBottom: 6, color: T.text },
+  sectionSub: { fontSize: 15, color: T.muted, marginBottom: 28 },
+  label: { display: "block", fontSize: 12, fontWeight: 600, color: T.muted, marginBottom: 7, textTransform: "uppercase", letterSpacing: "0.5px" },
+  statCard: (accent, mobile) => ({ background: T.card, border: `1px solid ${T.border}`, borderRadius: T.radius, padding: mobile ? 16 : 22, flex: mobile ? "1 1 100%" : 1, minWidth: mobile ? undefined : 150, borderTop: `3px solid ${accent}`, boxShadow: T.shadow }),
+  grid: (cols, mobile) => ({ display: "grid", gridTemplateColumns: mobile ? "1fr" : cols, gap: mobile ? 12 : 18 }),
   mBtn: (variant, mobile) => {
     const base = s.btn(variant);
-    return mobile ? { ...base, minHeight: 44, padding: "12px 20px", fontSize: 14 } : base;
+    return mobile ? { ...base, minHeight: 44, padding: "12px 20px", fontSize: 15 } : base;
   },
-  mInput: (mobile) => mobile ? { ...s.input, minHeight: 44, padding: "12px", fontSize: 15 } : s.input,
-  mSelect: (mobile) => mobile ? { ...s.select, minHeight: 44, padding: "12px", fontSize: 15 } : s.select,
+  mInput: (mobile) => mobile ? { ...s.input, minHeight: 44, padding: "12px", fontSize: 16 } : s.input,
+  mSelect: (mobile) => mobile ? { ...s.select, minHeight: 44, padding: "12px", fontSize: 16 } : s.select,
 };
 
 const Badge = ({ status, type = "status" }) => {
@@ -289,21 +293,21 @@ const StatCard = ({ label, value, accent = T.accent, mobile, onClick }) => (
     onMouseEnter={onClick ? (e) => { e.currentTarget.style.transform = "translateY(-1px)"; e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.08)"; } : undefined}
     onMouseLeave={onClick ? (e) => { e.currentTarget.style.transform = ""; e.currentTarget.style.boxShadow = ""; } : undefined}
   >
-    <div style={{ fontSize: 12, color: T.muted, marginBottom: 4 }}>{label}</div>
-    <div style={{ fontSize: mobile ? 22 : 26, fontWeight: 700 }}>{value}</div>
+    <div style={{ fontSize: 13, color: T.muted, marginBottom: 6 }}>{label}</div>
+    <div style={{ fontFamily: FONT_DISPLAY, fontSize: mobile ? 26 : 32, fontWeight: 600, lineHeight: 1.1 }}>{value}</div>
   </div>
 );
 
 const TabBar = ({ tabs, active, onChange, mobile }) => (
-  <div style={{ display: "flex", gap: mobile ? 0 : 4, marginBottom: 24, borderBottom: `1px solid ${T.border}`, paddingBottom: 0, overflowX: mobile ? "auto" : "visible", WebkitOverflowScrolling: "touch" }}>
+  <div style={{ display: "flex", gap: mobile ? 0 : 6, marginBottom: 28, borderBottom: `1px solid ${T.border}`, paddingBottom: 0, overflowX: mobile ? "auto" : "visible", WebkitOverflowScrolling: "touch" }}>
     {tabs.map(tab => {
       // Tab item can be a string (used as both id and label) or { id, label }
       const tid = typeof tab === "string" ? tab : tab.id;
       const tlabel = typeof tab === "string" ? tab : tab.label;
       return (
       <button key={tid} onClick={() => onChange(tid)} style={{
-        padding: mobile ? "12px 14px" : "10px 18px", background: "none", border: "none", color: active === tid ? T.accent : T.muted,
-        fontWeight: active === tid ? 700 : 500, fontSize: mobile ? 13 : 14, cursor: "pointer", whiteSpace: "nowrap",
+        padding: mobile ? "12px 14px" : "12px 18px", background: "none", border: "none", fontFamily: "inherit", color: active === tid ? T.accent : T.muted,
+        fontWeight: active === tid ? 700 : 500, fontSize: mobile ? 14 : 15, cursor: "pointer", whiteSpace: "nowrap",
         borderBottom: active === tid ? `2px solid ${T.accent}` : "2px solid transparent", marginBottom: -1,
         minHeight: mobile ? 44 : undefined, flexShrink: 0,
       }}>{tlabel}</button>);
@@ -312,9 +316,9 @@ const TabBar = ({ tabs, active, onChange, mobile }) => (
 );
 
 const DetailRow = ({ label, value, accent }) => (
-  <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: `1px solid ${T.borderLight}` }}>
-    <span style={{ color: T.muted, fontSize: 13 }}>{label}</span>
-    <span style={{ fontWeight: 500, color: accent || T.text, fontSize: 13 }}>{value}</span>
+  <div style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "11px 0", borderBottom: `1px solid ${T.borderLight}` }}>
+    <span style={{ color: T.muted, fontSize: 14 }}>{label}</span>
+    <span style={{ fontWeight: 500, color: accent || T.text, fontSize: 14, textAlign: "right" }}>{value}</span>
   </div>
 );
 
@@ -10525,9 +10529,9 @@ const LoginPage = ({ accessNotice }) => {
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: T.bg, padding: 20 }}>
-      <div style={{ ...s.card, maxWidth: 420, width: "100%", padding: 32, textAlign: "center" }}>
-        <div style={{ fontSize: 28, fontWeight: 800, color: T.accent, marginBottom: 4 }}>BCLT HomeBase</div>
-        <div style={{ fontSize: 13, color: T.muted, marginBottom: 28 }}>Bolinas Community Land Trust</div>
+      <div style={{ ...s.card, maxWidth: 440, width: "100%", padding: "44px 40px 36px", textAlign: "center", boxShadow: "0 1px 2px rgba(40,35,25,0.04), 0 12px 40px rgba(40,35,25,0.08)" }}>
+        <div style={{ fontFamily: FONT_DISPLAY, fontSize: 38, fontWeight: 600, color: T.accent, letterSpacing: "-0.6px", lineHeight: 1.1, marginBottom: 8 }}>HomeBase</div>
+        <div style={{ fontSize: 15, color: T.muted, marginBottom: 36 }}>Bolinas Community Land Trust</div>
         {accessNotice && (
           <div style={{ background: T.warnLight, border: `1px solid ${T.warn}`, borderRadius: 8, padding: "14px 16px", marginBottom: 20, textAlign: "left" }}>
             <div style={{ fontWeight: 700, fontSize: 13, color: T.warn, marginBottom: 6 }}>Your link worked — but this address has no access yet</div>
@@ -10553,14 +10557,14 @@ const LoginPage = ({ accessNotice }) => {
               <input
                 type="email" value={email} onChange={e => setEmail(e.target.value)}
                 placeholder="you@example.com" required autoFocus
-                style={{ ...s.input, width: "100%", padding: "12px 14px", fontSize: 14 }}
+                style={{ ...s.input, width: "100%", padding: "13px 15px", fontSize: 16 }}
               />
             </div>
             {error && <div style={{ color: T.danger, fontSize: 13, marginBottom: 12 }}>{error}</div>}
-            <button type="submit" disabled={loading} style={{ ...s.btn("primary"), width: "100%", padding: "12px", fontSize: 14, marginBottom: 16 }}>
+            <button type="submit" disabled={loading} style={{ ...s.btn("primary"), width: "100%", padding: "13px", fontSize: 15, marginBottom: 20 }}>
               {loading ? "Sending..." : "Send Login Link"}
             </button>
-            <div style={{ color: T.dim, fontSize: 12 }}>Don't have an account? Contact your property manager.</div>
+            <div style={{ color: T.muted, fontSize: 13 }}>Don't have an account? Contact your property manager.</div>
           </form>
         )}
       </div>
@@ -11377,10 +11381,10 @@ export default function App() {
 
   const sidebarContent = (
     <>
-      <div style={{ padding: "20px 18px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div style={{ padding: "24px 20px 20px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
-          <div style={{ fontSize: 16, fontWeight: 800, color: T.accent, letterSpacing: "-0.3px" }}>BCLT HomeBase</div>
-          <div style={{ fontSize: 11, color: T.dim, marginTop: 2 }}>Bolinas Community Land Trust</div>
+          <div style={{ fontFamily: FONT_DISPLAY, fontSize: 21, fontWeight: 600, color: T.accent, letterSpacing: "-0.3px", lineHeight: 1.1 }}>HomeBase</div>
+          <div style={{ fontSize: 12, color: T.muted, marginTop: 3 }}>Bolinas Community Land Trust</div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
           <button onClick={() => setDarkMode(d => !d)} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: 4, color: T.muted }} title={darkMode ? "Light mode" : "Dark mode"}>{darkMode ? "☀️" : "🌙"}</button>
@@ -11391,7 +11395,7 @@ export default function App() {
       {/* View As switcher — only visible to actual admins */}
       {actualRole === "admin" && (
         <div style={{ padding: "10px 12px 0" }}>
-          <div style={{ fontSize: 10, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "1px", padding: "0 6px", marginBottom: 6 }}>View As</div>
+          <div style={{ fontSize: 11, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.8px", padding: "0 8px", marginBottom: 7 }}>View As</div>
           <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
             {[["admin", "Admin"], ["maintenance", "Maint"], ["resident", "Resident"]].map(([k, label]) => {
               const active = (k === "admin" && !viewAsRole) || viewAsRole === k;
@@ -11413,7 +11417,7 @@ export default function App() {
       )}
       {role === "admin" && (
         <div style={{ padding: "10px 12px 0" }}>
-          <div style={{ fontSize: 10, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "1px", padding: "0 6px", marginBottom: 6 }}>Property</div>
+          <div style={{ fontSize: 11, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.8px", padding: "0 8px", marginBottom: 7 }}>Property</div>
           <PropertySelector value={selectedProperty} onChange={setSelectedProperty} mobile={mobile} properties={sbProperties} />
         </div>
       )}
@@ -11434,7 +11438,7 @@ export default function App() {
           </div>
         )}
       </div>
-      <div style={{ padding: "16px 12px", flex: 1 }}>
+      <div style={{ padding: "20px 12px", flex: 1 }}>
         {/* Resident-only language toggle */}
         {role === "resident" && (
           <div style={{ display: "flex", gap: 4, marginBottom: 14, padding: "0 6px" }}>
@@ -11454,15 +11458,15 @@ export default function App() {
             }}>ES</button>
           </div>
         )}
-        <div style={{ fontSize: 10, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "1px", padding: "0 6px", marginBottom: 8 }}>Navigation</div>
+        <div style={{ fontSize: 11, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.8px", padding: "0 8px", marginBottom: 8 }}>Navigation</div>
         {nav.map(item => (
           <button key={item.id} onClick={() => handleNav(item.id)} style={{
             display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left",
-            padding: mobile ? "11px 12px" : "9px 12px", marginBottom: 2, borderRadius: T.radiusSm,
+            padding: mobile ? "12px 12px" : "10px 12px", marginBottom: 3, borderRadius: T.radiusSm,
             background: page === item.id ? T.accentDim : "transparent",
-            color: page === item.id ? T.accent : T.muted,
-            border: "none", cursor: "pointer", fontSize: mobile ? 14 : 13,
-            fontWeight: page === item.id ? 700 : 500,
+            color: page === item.id ? T.accent : T.text,
+            border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 15,
+            fontWeight: page === item.id ? 600 : 500,
             minHeight: mobile ? 48 : undefined,
           }}>
             <span style={{ fontSize: mobile ? 18 : 15, width: 22, textAlign: "center" }}>{item.icon}</span>
@@ -11471,15 +11475,15 @@ export default function App() {
           </button>
         ))}
       </div>
-      <div style={{ padding: "14px 18px", borderTop: `1px solid ${T.border}`, display: "flex", alignItems: "center", gap: 10 }}>
-        <div style={{ width: 32, height: 32, borderRadius: "50%", background: T.accent, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13, color: T.white }}>
+      <div style={{ padding: "16px 20px", borderTop: `1px solid ${T.border}`, display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ width: 36, height: 36, borderRadius: "50%", background: T.accent, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13, color: T.white }}>
           {(profile?.displayName || profile?.email || "?").slice(0, 2).toUpperCase()}
         </div>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 13, fontWeight: 600 }}>{profile?.displayName || profile?.email?.split("@")[0] || "User"}</div>
-          <div style={{ fontSize: 11, color: T.dim }}>{profile?.role === "resident" ? `Unit ${profile.unit}` : profile?.role === "admin" ? "Management" : "Maintenance"}</div>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>{profile?.displayName || profile?.email?.split("@")[0] || "User"}</div>
+          <div style={{ fontSize: 12, color: T.muted }}>{profile?.role === "resident" ? `Unit ${profile.unit}` : profile?.role === "admin" ? "Management" : "Maintenance"}</div>
         </div>
-        <button onClick={() => signOut()} style={{ ...s.btn("ghost"), fontSize: 11, padding: "4px 8px" }}>Sign Out</button>
+        <button onClick={() => signOut()} style={{ ...s.btn("ghost"), fontSize: 12, padding: "5px 10px" }}>Sign Out</button>
       </div>
     </>
   );
@@ -11505,7 +11509,7 @@ export default function App() {
       {/* MOBILE TOP BAR */}
       {mobile && (
         <div data-print-hide style={{ position: "sticky", top: 0, zIndex: 900, background: T.surface, borderBottom: `1px solid ${T.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 16px", height: 56, flexShrink: 0 }}>
-          <div style={{ fontWeight: 800, color: T.accent, fontSize: 15 }}>BCLT HomeBase</div>
+          <div style={{ fontFamily: FONT_DISPLAY, fontWeight: 600, color: T.accent, fontSize: 19 }}>HomeBase</div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button onClick={() => setDarkMode(d => !d)} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: 4, minHeight: 44, minWidth: 44, display: "flex", alignItems: "center", justifyContent: "center" }} title={darkMode ? "Light mode" : "Dark mode"}>{darkMode ? "☀️" : "🌙"}</button>
             <NotificationBell count={unreadCount} onClick={() => setShowNotifPanel(!showNotifPanel)} mobile={mobile} />
@@ -11559,8 +11563,10 @@ export default function App() {
         </>
       )}
       {/* MAIN CONTENT */}
-      <div style={{ ...s.main, padding: mobile ? 16 : 28, paddingBottom: mobile ? 100 : 28 }}>
-        {renderPage()}
+      <div style={{ ...s.main, padding: mobile ? 16 : "36px 48px", paddingBottom: mobile ? 100 : 48 }}>
+        <div style={{ maxWidth: 1280, margin: "0 auto" }}>
+          {renderPage()}
+        </div>
       </div>
       {/* MOBILE BOTTOM TAB BAR */}
       {mobile && <MobileTabBar role={role} activePage={page} onNavigate={handleNav} navBadges={navBadges} onMoreClick={() => setSidebarOpen(true)} />}
