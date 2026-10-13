@@ -11459,15 +11459,16 @@ export default function App() {
 
   const sidebarContent = (
     <>
-      <div style={{ padding: "22px 20px 18px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-        <div>
+      <div style={{ padding: "20px 14px 18px 20px", borderBottom: `1px solid ${T.border}` }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontFamily: FONT_DISPLAY, fontSize: 23, fontWeight: 600, color: T.accent, letterSpacing: "-0.3px", lineHeight: 1.1 }}>HomeBase</div>
-          <div style={{ fontSize: 13, color: T.muted, marginTop: 4, whiteSpace: "nowrap" }}>Bolinas Community Land Trust</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+            <button onClick={() => setDarkMode(d => !d)} style={{ background: "none", border: "none", cursor: "pointer", padding: 6, color: T.muted, display: "flex" }} title={darkMode ? "Light mode" : "Dark mode"}><Icon name={darkMode ? "sun" : "moon"} size={19} /></button>
+            <NotificationBell count={unreadCount} onClick={() => setShowNotifPanel(!showNotifPanel)} mobile={mobile} />
+            {mobile && <button onClick={() => setSidebarOpen(false)} style={{ background: "none", border: "none", color: T.muted, cursor: "pointer", padding: 6, display: "flex" }} title="Close menu"><Icon name="close" size={22} /></button>}
+          </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          <NotificationBell count={unreadCount} onClick={() => setShowNotifPanel(!showNotifPanel)} mobile={mobile} />
-          {mobile && <button onClick={() => setSidebarOpen(false)} style={{ background: "none", border: "none", fontSize: 22, color: T.muted, cursor: "pointer", padding: 4 }}>✕</button>}
-        </div>
+        <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>Bolinas Community Land Trust</div>
       </div>
       {/* View As switcher — only visible to actual admins */}
       {actualRole === "admin" && (
@@ -11560,7 +11561,6 @@ export default function App() {
           <div style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{profile?.displayName || profile?.email?.split("@")[0] || "User"}</div>
           <div style={{ fontSize: 13, color: T.muted }}>{profile?.role === "resident" ? `Unit ${profile.unit}` : profile?.role === "admin" ? "Management" : "Maintenance"}</div>
         </div>
-        <button onClick={() => setDarkMode(d => !d)} style={{ background: "none", border: "none", cursor: "pointer", padding: 6, color: T.muted, display: "flex" }} title={darkMode ? "Light mode" : "Dark mode"}><Icon name={darkMode ? "sun" : "moon"} size={19} /></button>
         <button onClick={() => signOut()} style={{ ...s.btn("ghost"), fontSize: 13, padding: "5px 10px", whiteSpace: "nowrap", flexShrink: 0 }}>Sign Out</button>
       </div>
     </>
