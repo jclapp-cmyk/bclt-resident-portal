@@ -243,6 +243,58 @@ const useIsMobile = (breakpoint = 768) => {
   return mobile;
 };
 
+// ── ICONS ─────────────────────────────────────────────────
+// Line icons drawn in the current text color, replacing emoji in navigation.
+const ICON_PATHS = {
+  home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9" /></>,
+  building: <><rect x="4" y="3" width="16" height="18" rx="1.5" /><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3" /></>,
+  wrench: <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3.6 17.4a1.4 1.4 0 0 0 0 2l1 1a1.4 1.4 0 0 0 2 0l5.7-5.7a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.3-.4-.4-2.3z" />,
+  message: <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l.9-4.4A8 8 0 1 1 20 12z" />,
+  users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20v-.5A4.5 4.5 0 0 1 7 15h4a4.5 4.5 0 0 1 4.5 4.5v.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 15.2a4.5 4.5 0 0 1 3 4.3v.5" /></>,
+  finance: <><path d="M12 3v18" /><path d="M16.5 7.5c-.7-1.2-2.3-2-4.5-2-2.5 0-4 1.2-4 3s1.5 2.6 4 3.2 4 1.4 4 3.3-1.6 3-4 3c-2.3 0-3.9-.9-4.6-2.2" /></>,
+  card: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h3" /></>,
+  clipboard: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3" /></>,
+  search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
+  chart: <path d="M4 20V11M10 20V5M16 20v-6M3 20h18" />,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  briefcase: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18" /></>,
+  settings: <><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  door: <><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18" /><path d="M14 12h.01" strokeWidth="2.5" /></>,
+  bell: <><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9z" /><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0" /></>,
+  moon: <path d="M20 13.5A8 8 0 1 1 10.5 4a6.5 6.5 0 0 0 9.5 9.5z" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
+  more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+};
+
+const Icon = ({ name, size = 20, strokeWidth = 1.75, style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, display: "block", ...style }}>
+    {ICON_PATHS[name] || ICON_PATHS.more}
+  </svg>
+);
+
+// Nav ids → icon names, shared by the sidebar and the mobile tab bar.
+const NAV_ICONS = {
+  dashboard: "home", property: "building", maintenance: "wrench", "work-orders": "wrench",
+  communications: "message", messages: "message", residents: "users", financial: "finance",
+  rent: "card", recert: "clipboard", inspections: "search", reports: "chart", calendar: "calendar",
+  schedule: "calendar", vendors: "briefcase", settings: "settings", profile: "user", unit: "door",
+};
+
+// Data still tags tiles, empty states and notifications with emoji; draw the
+// matching line icon instead. Unmapped emoji render nothing.
+const EMOJI_ICONS = {
+  "🔧": "wrench", "🛠": "wrench", "💳": "card", "💰": "finance", "💵": "finance", "💬": "message", "📧": "message",
+  "🔍": "search", "🔎": "search", "📋": "clipboard", "📄": "clipboard", "📝": "clipboard", "🏠": "door", "🏢": "building",
+  "👥": "users", "👤": "user", "📅": "calendar", "📆": "calendar", "📇": "briefcase", "📊": "chart", "⚙️": "settings",
+  "🔔": "bell", "🔑": "door", "✅": "clipboard",
+};
+const EmojiIcon = ({ emoji, size = 20 }) => {
+  const name = EMOJI_ICONS[emoji] || EMOJI_ICONS[(emoji || "").replace(/\uFE0F/g, "")];
+  return name ? <Icon name={name} size={size} /> : null;
+};
+
 // ── REUSABLE COMPONENTS ────────────────────────────────────
 
 const s = {
@@ -250,7 +302,7 @@ const s = {
   sidebar: { width: 256, background: T.surface, borderRight: `1px solid ${T.border}`, display: "flex", flexDirection: "column", flexShrink: 0, height: "100vh", position: "sticky", top: 0 },
   main: { flex: 1, padding: 40, overflowY: "auto", maxHeight: "100vh" },
   card: { background: T.card, border: `1px solid ${T.border}`, borderRadius: T.radius, padding: 24, marginBottom: 20, boxShadow: T.shadow },
-  badge: (bg, color) => ({ display: "inline-block", padding: "3px 10px", borderRadius: 20, fontSize: 12, fontWeight: 600, background: bg, color, whiteSpace: "nowrap" }),
+  badge: (bg, color) => ({ display: "inline-block", padding: "3px 10px", borderRadius: 20, fontSize: 13, fontWeight: 600, background: bg, color, whiteSpace: "nowrap" }),
   btn: (variant = "primary") => ({
     padding: "9px 18px", borderRadius: T.radiusSm, border: "none", cursor: "pointer", fontWeight: 600, fontSize: 14, fontFamily: "inherit", transition: "all 0.15s",
     ...(variant === "primary" ? { background: T.accent, color: T.white } :
@@ -259,13 +311,13 @@ const s = {
   }),
   input: { width: "100%", padding: "10px 13px", borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontSize: 15, fontFamily: "inherit", outline: "none", boxSizing: "border-box" },
   select: { padding: "10px 13px", borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontSize: 15, fontFamily: "inherit", outline: "none" },
-  th: { padding: "12px 16px", textAlign: "left", fontSize: 12, fontWeight: 600, color: T.muted, textTransform: "uppercase", letterSpacing: "0.6px", borderBottom: `1px solid ${T.border}`, background: T.bg },
+  th: { padding: "12px 16px", textAlign: "left", fontSize: 13, fontWeight: 600, color: T.muted, textTransform: "uppercase", letterSpacing: "0.6px", borderBottom: `1px solid ${T.border}`, background: T.bg },
   td: { padding: "14px 16px", borderBottom: `1px solid ${T.borderLight}`, fontSize: 14 },
   table: { width: "100%", borderCollapse: "collapse" },
   sectionTitle: { fontFamily: FONT_DISPLAY, fontSize: 30, fontWeight: 600, letterSpacing: "-0.4px", lineHeight: 1.2, marginBottom: 6, color: T.text },
   sectionSub: { fontSize: 15, color: T.muted, marginBottom: 28 },
-  label: { display: "block", fontSize: 12, fontWeight: 600, color: T.muted, marginBottom: 7, textTransform: "uppercase", letterSpacing: "0.5px" },
-  statCard: (accent, mobile) => ({ background: T.card, border: `1px solid ${T.border}`, borderRadius: T.radius, padding: mobile ? 16 : 22, flex: mobile ? "1 1 100%" : 1, minWidth: mobile ? undefined : 150, borderTop: `3px solid ${accent}`, boxShadow: T.shadow }),
+  label: { display: "block", fontSize: 13, fontWeight: 600, color: T.muted, marginBottom: 7, textTransform: "uppercase", letterSpacing: "0.5px" },
+  statCard: (accent, mobile) => ({ background: T.card, border: `1px solid ${T.border}`, borderRadius: T.radius, padding: mobile ? 16 : 22, flex: mobile ? "1 1 100%" : 1, minWidth: mobile ? undefined : 150, boxShadow: T.shadow }),
   grid: (cols, mobile) => ({ display: "grid", gridTemplateColumns: mobile ? "1fr" : cols, gap: mobile ? 12 : 18 }),
   mBtn: (variant, mobile) => {
     const base = s.btn(variant);
@@ -293,7 +345,7 @@ const StatCard = ({ label, value, accent = T.accent, mobile, onClick }) => (
     onMouseEnter={onClick ? (e) => { e.currentTarget.style.transform = "translateY(-1px)"; e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.08)"; } : undefined}
     onMouseLeave={onClick ? (e) => { e.currentTarget.style.transform = ""; e.currentTarget.style.boxShadow = ""; } : undefined}
   >
-    <div style={{ fontSize: 13, color: T.muted, marginBottom: 6 }}>{label}</div>
+    <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13, color: T.muted, marginBottom: 8 }}><span style={{ width: 7, height: 7, borderRadius: 4, background: accent, flexShrink: 0 }} />{label}</div>
     <div style={{ fontFamily: FONT_DISPLAY, fontSize: mobile ? 26 : 32, fontWeight: 600, lineHeight: 1.1 }}>{value}</div>
   </div>
 );
@@ -323,9 +375,13 @@ const DetailRow = ({ label, value, accent }) => (
 );
 
 const EmptyState = ({ icon, text }) => (
-  <div style={{ textAlign: "center", padding: 48, color: T.dim }}>
-    <div style={{ fontSize: 36, marginBottom: 12 }}>{icon}</div>
-    <div>{text}</div>
+  <div style={{ textAlign: "center", padding: "48px 24px", color: T.muted }}>
+    {EMOJI_ICONS[icon] && (
+      <div style={{ width: 52, height: 52, borderRadius: "50%", background: T.accentDim, color: T.accent, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px" }}>
+        <EmojiIcon emoji={icon} size={24} />
+      </div>
+    )}
+    <div style={{ maxWidth: 420, margin: "0 auto", fontSize: 15 }}>{text}</div>
   </div>
 );
 
@@ -333,7 +389,7 @@ const Toggle = ({ label, checked, onChange, description }) => (
   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 0", borderBottom: `1px solid ${T.borderLight}` }}>
     <div>
       <div style={{ fontSize: 14, fontWeight: 500 }}>{label}</div>
-      {description && <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>{description}</div>}
+      {description && <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{description}</div>}
     </div>
     <div onClick={onChange} style={{ width: 44, height: 24, borderRadius: 12, background: checked ? T.accent : T.border, cursor: "pointer", position: "relative", transition: "background 0.2s" }}>
       <div style={{ width: 18, height: 18, borderRadius: "50%", background: T.white, position: "absolute", top: 3, left: checked ? 23 : 3, transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.2)" }} />
@@ -372,10 +428,10 @@ const timeAgo = (ts) => {
 };
 
 const NotificationBell = ({ count, onClick, mobile }) => (
-  <button onClick={onClick} style={{ position: "relative", background: "none", border: "none", cursor: "pointer", padding: 4, fontSize: mobile ? 20 : 17, lineHeight: 1, minHeight: mobile ? 44 : undefined, minWidth: mobile ? 44 : undefined, display: "flex", alignItems: "center", justifyContent: "center" }}>
-    🔔
+  <button onClick={onClick} title="Notifications" style={{ position: "relative", background: "none", border: "none", cursor: "pointer", padding: 6, color: T.muted, lineHeight: 1, minHeight: mobile ? 44 : undefined, minWidth: mobile ? 44 : undefined, display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <Icon name="bell" size={mobile ? 22 : 20} />
     {count > 0 && (
-      <span style={{ position: "absolute", top: mobile ? 4 : -2, right: mobile ? 4 : -6, minWidth: 18, height: 18, borderRadius: 9, background: T.danger, color: T.white, fontSize: 10, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px" }}>
+      <span style={{ position: "absolute", top: mobile ? 4 : -2, right: mobile ? 4 : -6, minWidth: 18, height: 18, borderRadius: 9, background: T.danger, color: T.white, fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px" }}>
         {count > 9 ? "9+" : count}
       </span>
     )}
@@ -389,10 +445,10 @@ const ActivityFeed = ({ items, mobile }) => (
       <div style={{ textAlign: "center", padding: 20, color: T.dim, fontSize: 13 }}>No recent activity</div>
     ) : items.slice(0, 5).map(n => (
       <div key={n.id} style={{ display: "flex", gap: 10, padding: "8px 0", borderBottom: `1px solid ${T.borderLight}` }}>
-        <span style={{ fontSize: 15, width: 24, textAlign: "center", flexShrink: 0, marginTop: 1 }}>{n.icon}</span>
+        <span style={{ width: 24, color: T.muted, flexShrink: 0, marginTop: 1 }}><EmojiIcon emoji={n.icon} size={18} /></span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13 }}>{n.message}</div>
-          <div style={{ fontSize: 11, color: T.dim, marginTop: 2 }}>{timeAgo(n.timestamp)}</div>
+          <div style={{ fontSize: 13, color: T.dim, marginTop: 2 }}>{timeAgo(n.timestamp)}</div>
         </div>
       </div>
     ))}
@@ -417,15 +473,15 @@ const DonutChart = ({ segments, size = 120, thickness = 20, centerValue, centerL
       <div style={{ width: sz, height: sz, borderRadius: "50%", background: `conic-gradient(${stops.join(", ")})`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
         <div style={{ width: inner, height: inner, borderRadius: "50%", background: T.card, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
           {centerValue && <div style={{ fontSize: mobile ? 18 : 22, fontWeight: 700 }}>{centerValue}</div>}
-          {centerLabel && <div style={{ fontSize: 11, color: T.muted }}>{centerLabel}</div>}
+          {centerLabel && <div style={{ fontSize: 13, color: T.muted }}>{centerLabel}</div>}
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         {segments.map((seg, i) => (
           <div key={i} style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <div style={{ width: 10, height: 10, borderRadius: 3, background: seg.color, flexShrink: 0 }} />
-            <span style={{ fontSize: 12, color: T.muted }}>{seg.label}</span>
-            <span style={{ fontSize: 12, fontWeight: 600, marginLeft: "auto" }}>{seg.value}</span>
+            <span style={{ fontSize: 13, color: T.muted }}>{seg.label}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, marginLeft: "auto" }}>{seg.value}</span>
           </div>
         ))}
       </div>
@@ -439,11 +495,11 @@ const MiniBarChart = ({ bars, mobile }) => {
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       {bars.map((bar, i) => (
         <div key={i} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ width: mobile ? 70 : 90, fontSize: 12, color: T.muted, textAlign: "right", flexShrink: 0 }}>{bar.label}</div>
+          <div style={{ width: mobile ? 70 : 90, fontSize: 13, color: T.muted, textAlign: "right", flexShrink: 0 }}>{bar.label}</div>
           <div style={{ flex: 1, maxWidth: mobile ? 140 : 200, height: 18, background: T.borderLight, borderRadius: 4, overflow: "hidden" }}>
             <div style={{ width: `${(bar.value / max) * 100}%`, height: "100%", background: bar.color, borderRadius: 4, minWidth: bar.value > 0 ? 4 : 0 }} />
           </div>
-          <div style={{ fontSize: 12, fontWeight: 600, width: 24, flexShrink: 0 }}>{bar.value}</div>
+          <div style={{ fontSize: 13, fontWeight: 600, width: 24, flexShrink: 0 }}>{bar.value}</div>
         </div>
       ))}
     </div>
@@ -489,7 +545,7 @@ const ProgressRing = ({ value, max = 100, color = T.accent, size = 90, strokeWid
           {Math.round(pct * 100)}%
         </div>
       </div>
-      {label && <div style={{ fontSize: 11, color: T.muted, marginTop: 4 }}>{label}</div>}
+      {label && <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>{label}</div>}
     </div>
   );
 };
@@ -528,7 +584,7 @@ const SortableTable = ({ columns, data, keyField = "id", rowStyle, mobile, onRow
   }
 
   const hasAnyFilter = columns.some(c => c.filterable !== false);
-  const thStyle = mobile ? { ...s.th, padding: "8px 10px", fontSize: 11 } : s.th;
+  const thStyle = mobile ? { ...s.th, padding: "8px 10px", fontSize: 13 } : s.th;
   const tdStyle = mobile ? { ...s.td, padding: "10px" } : s.td;
 
   return (
@@ -538,7 +594,7 @@ const SortableTable = ({ columns, data, keyField = "id", rowStyle, mobile, onRow
         <tr>
           {columns.map(col => (
             <th key={col.key} onClick={() => col.sortable !== false && toggleSort(col.key)} style={{ ...thStyle, cursor: col.sortable !== false ? "pointer" : "default", userSelect: "none", whiteSpace: "nowrap" }}>
-              {col.label}{sortKey === col.key ? <span style={{ marginLeft: 4, fontSize: 10 }}>{sortAsc ? "▲" : "▼"}</span> : ""}
+              {col.label}{sortKey === col.key ? <span style={{ marginLeft: 4, fontSize: 13 }}>{sortAsc ? "▲" : "▼"}</span> : ""}
             </th>
           ))}
         </tr>
@@ -548,12 +604,12 @@ const SortableTable = ({ columns, data, keyField = "id", rowStyle, mobile, onRow
               <td key={col.key} style={{ padding: "4px 6px", background: T.surface, borderBottom: `1px solid ${T.border}` }}>
                 {col.filterable !== false ? (
                   col.filterOptions ? (
-                    <select style={{ ...s.select, padding: "3px 4px", fontSize: 11, width: "100%" }} value={filters[col.key] || ""} onChange={e => updateFilter(col.key, e.target.value)}>
+                    <select style={{ ...s.select, padding: "3px 4px", fontSize: 13, width: "100%" }} value={filters[col.key] || ""} onChange={e => updateFilter(col.key, e.target.value)}>
                       <option value="">{t("filter_all")}</option>
                       {col.filterOptions.map(o => <option key={o} value={o}>{o}</option>)}
                     </select>
                   ) : (
-                    <input style={{ ...s.input, padding: "3px 6px", fontSize: 11 }} placeholder={t("filter_placeholder")} value={filters[col.key] || ""} onChange={e => updateFilter(col.key, e.target.value)} />
+                    <input style={{ ...s.input, padding: "3px 6px", fontSize: 13 }} placeholder={t("filter_placeholder")} value={filters[col.key] || ""} onChange={e => updateFilter(col.key, e.target.value)} />
                   )
                 ) : null}
               </td>
@@ -625,15 +681,15 @@ const SearchResults = ({ groups, onSelect, mobile }) => {
     <div style={{ maxHeight: mobile ? "60vh" : 400, overflowY: "auto" }}>
       {groups.map(g => (
         <div key={g.cat}>
-          <div style={{ padding: "8px 14px", fontSize: 10, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", background: T.bg }}>
-            {g.icon} {g.cat}
+          <div style={{ padding: "8px 14px", fontSize: 13, fontWeight: 700, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", background: T.bg }}>
+            {g.cat}
           </div>
           {g.items.map(item => (
             <div key={item.id} onClick={() => onSelect(item.page)} style={{ padding: "10px 14px", cursor: "pointer", borderBottom: `1px solid ${T.borderLight}`, transition: "background 0.1s" }}
               onMouseEnter={e => e.currentTarget.style.background = T.surfaceHover}
               onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
               <div style={{ fontSize: 13, fontWeight: 500, color: T.text, lineHeight: 1.3 }}>{item.label}</div>
-              <div style={{ fontSize: 11, color: T.muted, marginTop: 2 }}>{item.sub}</div>
+              <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{item.sub}</div>
             </div>
           ))}
         </div>
@@ -666,9 +722,9 @@ const generateCSV = (columns, data, filename = "export") => {
 
 const ExportButton = ({ onClick, label = "Export CSV", mobile }) => (
   <button onClick={onClick} style={{
-    ...s.btn("ghost"), fontSize: 12, padding: mobile ? "10px 14px" : "6px 12px",
+    ...s.btn("ghost"), fontSize: 13, padding: mobile ? "10px 14px" : "6px 12px",
     display: "inline-flex", alignItems: "center", gap: 6, minHeight: mobile ? 44 : undefined,
-  }}>{"📥"} {label}</button>
+  }}>{label}</button>
 );
 
 const NAV = {
@@ -760,31 +816,31 @@ const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitIn
   const tileWrapStyle = (accent, onClick) => ({
     flex: `1 1 ${mobile ? "100%" : "calc(50% - 8px)"}`,
     minWidth: mobile ? "100%" : 240,
-    padding: mobile ? 18 : 22,
-    borderRadius: 12,
+    padding: mobile ? 20 : 24,
+    borderRadius: T.radius,
     background: T.surface,
     border: `1px solid ${T.border}`,
-    borderLeft: `4px solid ${accent}`,
+    boxShadow: T.shadow,
     cursor: onClick ? "pointer" : "default",
     transition: "transform 0.12s, box-shadow 0.12s",
     display: "flex",
     flexDirection: "column",
   });
   const tileHover = (onClick) => onClick ? {
-    onMouseEnter: (e) => { e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.boxShadow = "0 6px 18px rgba(0,0,0,0.08)"; },
-    onMouseLeave: (e) => { e.currentTarget.style.transform = ""; e.currentTarget.style.boxShadow = ""; },
+    onMouseEnter: (e) => { e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.boxShadow = "0 8px 24px rgba(40,35,25,0.08)"; },
+    onMouseLeave: (e) => { e.currentTarget.style.transform = ""; e.currentTarget.style.boxShadow = T.shadow; },
   } : {};
 
   // Standard status tile
   const Tile = ({ icon, label, value, sub, accent, onClick }) => (
     <div onClick={onClick} style={tileWrapStyle(accent, onClick)} {...tileHover(onClick)}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ fontSize: 30, lineHeight: 1 }}>{icon}</div>
+        <div style={{ width: 42, height: 42, borderRadius: 12, background: T.accentDim, color: T.accent, display: "flex", alignItems: "center", justifyContent: "center" }}><EmojiIcon emoji={icon} size={22} /></div>
         {onClick && <div style={{ fontSize: 18, color: T.dim, fontWeight: 600 }}>→</div>}
       </div>
-      <div style={{ fontSize: 13, color: T.muted, fontWeight: 500, marginTop: 8 }}>{label}</div>
-      <div style={{ fontSize: mobile ? 22 : 24, fontWeight: 700, color: accent, lineHeight: 1.1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</div>
-      {sub && <div style={{ fontSize: 12, color: T.muted, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</div>}
+      <div style={{ fontSize: 14, color: T.muted, fontWeight: 500, marginTop: 14 }}>{label}</div>
+      <div style={{ fontFamily: FONT_DISPLAY, fontSize: mobile ? 24 : 27, fontWeight: 600, color: accent, marginTop: 2, lineHeight: 1.1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</div>
+      {sub && <div style={{ fontSize: 13, color: T.muted, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</div>}
     </div>
   );
 
@@ -810,7 +866,7 @@ const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitIn
 
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>{t("dash_welcome", { name: rc?.firstName || "Resident" })}</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>{t("dash_welcome", { name: rc?.firstName || "Resident" })}</h1>
       <p style={s.sectionSub}>{t("dash_unit_at", { unit: rc?.unit || "—", property: propName })}</p>
       {/* 6 uniform tiles, 2 columns × 3 rows on desktop, stacked on mobile */}
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
@@ -907,23 +963,23 @@ const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitIn
         <div style={s.card}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <div style={{ fontWeight: 700, fontSize: 15 }}>{t("contact_info")}</div>
-            <button onClick={() => onNavigate && onNavigate("profile")} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, color: T.accent, fontWeight: 600, padding: 0 }}>{t("contact_edit_in_profile")}</button>
+            <button onClick={() => onNavigate && onNavigate("profile")} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 13, color: T.accent, fontWeight: 600, padding: 0 }}>{t("contact_edit_in_profile")}</button>
           </div>
           <div style={{ display: "flex", gap: mobile ? 12 : 20, flexWrap: "wrap" }}>
             <div style={{ flex: 1, minWidth: 150 }}>
-              <div style={{ fontSize: 11, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("contact_phone")}</div>
+              <div style={{ fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("contact_phone")}</div>
               <div style={{ fontWeight: 600, fontSize: 14 }}>{myRes.phone || t("contact_not_set")}</div>
             </div>
             <div style={{ flex: 1, minWidth: 150 }}>
-              <div style={{ fontSize: 11, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("contact_email")}</div>
+              <div style={{ fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("contact_email")}</div>
               <div style={{ fontWeight: 600, fontSize: 14 }}>{myRes.email || t("contact_not_set")}</div>
             </div>
             <div style={{ flex: 1, minWidth: 150 }}>
-              <div style={{ fontSize: 11, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("contact_preferred")}</div>
+              <div style={{ fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("contact_preferred")}</div>
               <div style={{ fontWeight: 600, fontSize: 14 }}>{(myRes.preferredChannel || "email").toUpperCase()}</div>
             </div>
             <div style={{ flex: 1, minWidth: 150 }}>
-              <div style={{ fontSize: 11, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("contact_sms_consent")}</div>
+              <div style={{ fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("contact_sms_consent")}</div>
               <div style={{ fontWeight: 600, fontSize: 14, color: myRes.smsConsent ? T.success : T.warn }}>{myRes.smsConsent ? t("contact_opted_in") : t("contact_not_opted_in")}</div>
             </div>
           </div>
@@ -972,14 +1028,14 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
 
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>Admin Dashboard</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Admin Dashboard</h1>
       <p style={s.sectionSub}>{propLabel} — {totalUnits} Units</p>
 
       {/* Financials roll-up */}
       <div style={{ ...s.card, marginBottom: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>💰 Financials <span style={{ fontSize: 11, color: T.muted, fontWeight: 400 }}>· {selectedProperty === "all" ? "all properties" : propLabel} · current month</span></div>
-          {onSelectProperty && <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }} onClick={() => onSelectProperty(selectedProperty, "financial")}>Full report →</button>}
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Financials <span style={{ fontSize: 13, color: T.muted, fontWeight: 400 }}>· {selectedProperty === "all" ? "all properties" : propLabel} · current month</span></div>
+          {onSelectProperty && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => onSelectProperty(selectedProperty, "financial")}>Full report →</button>}
         </div>
         <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap", marginBottom: finTopDelinquent.length > 0 ? 16 : 0 }}>
           {(() => {
@@ -996,7 +1052,7 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
         </div>
         {finTopDelinquent.length > 0 && (
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Top delinquencies</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Top delinquencies</div>
             <table style={s.table}>
               <thead><tr>{["Resident", "Unit", "Months Behind", "Balance"].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
               <tbody>
@@ -1032,17 +1088,17 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
               const pRate = pRent ? Math.round((pColl / pRent) * 100) : 0;
               return (
                 <div key={p.id} onClick={() => onSelectProperty?.(p.id, "property")} style={{ ...s.card, flex: 1, minWidth: mobile ? "100%" : 280, cursor: "pointer" }}>
-                  <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>{p.name} <span style={{ fontSize: 11, color: T.accent }}>→</span></div>
-                  <div style={{ fontSize: 11, color: T.muted, marginBottom: 10 }}>{p.totalUnits} units · {pRes.length} residents</div>
+                  <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 2 }}>{p.name} <span style={{ fontSize: 14, color: T.accent }}>→</span></div>
+                  <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>{p.totalUnits} units · {pRes.length} residents</div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     {[
                       { label: "Open W/O", value: pOpen, color: pOpen > 0 ? T.warn : T.success },
                       { label: "Critical", value: pCrit, color: pCrit > 0 ? T.danger : T.success },
                       { label: "Collection", value: `${pRate}%`, color: pRate >= 95 ? T.success : pRate >= 80 ? T.warn : T.danger },
                     ].map(st => (
-                      <div key={st.label} style={{ flex: 1, minWidth: 60, padding: "6px 8px", background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
-                        <div style={{ fontSize: 16, fontWeight: 700, color: st.color }}>{st.value}</div>
-                        <div style={{ fontSize: 9, color: T.muted }}>{st.label}</div>
+                      <div key={st.label} style={{ flex: 1, minWidth: 70, padding: "12px 10px", background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
+                        <div style={{ fontFamily: FONT_DISPLAY, fontSize: 22, fontWeight: 600, color: st.color, lineHeight: 1.1 }}>{st.value}</div>
+                        <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{st.label}</div>
                       </div>
                     ))}
                   </div>
@@ -1084,7 +1140,7 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
                 onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}>
                 <td style={s.td}>
                   <div style={{ fontWeight: 600, color: T.accent }}>{m.description}</div>
-                  <div style={{ fontSize: 10, color: T.dim, marginTop: 2 }}>{m.id}</div>
+                  <div style={{ fontSize: 13, color: T.dim, marginTop: 2 }}>{m.id}</div>
                 </td>
                 <td style={s.td}>{m.residentName || m.requesterName || "—"}</td>
                 <td style={s.td}>{m.unit || "—"}</td>
@@ -1126,11 +1182,11 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
                         <td style={s.td}><span style={{ fontWeight: 600 }}>{r.name}</span></td>
                         <td style={s.td}>{r.unit}</td>
                         <td style={s.td}>
-                          {r.pending ? <span style={{ ...s.badge(T.warnDim || "#fff3cd", T.warn), fontSize: 11 }}>Pending Review</span>
-                            : <span style={{ ...s.badge(r.cs.color === "danger" ? (T.dangerDim || "#fde8e8") : r.cs.color === "warn" ? (T.warnDim || "#fff3cd") : (T.infoDim || "#e8f0fe"), r.cs.color === "danger" ? T.danger : r.cs.color === "warn" ? T.warn : T.info), fontSize: 11 }}>{r.cs.label}</span>}
+                          {r.pending ? <span style={{ ...s.badge(T.warnDim || "#fff3cd", T.warn), fontSize: 13 }}>Pending Review</span>
+                            : <span style={{ ...s.badge(r.cs.color === "danger" ? (T.dangerDim || "#fde8e8") : r.cs.color === "warn" ? (T.warnDim || "#fff3cd") : (T.infoDim || "#e8f0fe"), r.cs.color === "danger" ? T.danger : r.cs.color === "warn" ? T.warn : T.info), fontSize: 13 }}>{r.cs.label}</span>}
                         </td>
                         <td style={s.td}><span style={{ fontSize: 13, color: r.cs.color === "danger" ? T.danger : T.muted }}>{r.cs.daysUntil != null ? (r.cs.daysUntil < 0 ? `${Math.abs(r.cs.daysUntil)}d overdue` : `${r.cs.daysUntil}d`) : "—"}</span></td>
-                        <td style={s.td}>{r.pending && <span style={{ fontSize: 11, color: T.accent, fontWeight: 600 }}>Review →</span>}</td>
+                        <td style={s.td}>{r.pending && <span style={{ fontSize: 13, color: T.accent, fontWeight: 600 }}>Review →</span>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1139,7 +1195,7 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
               {needsAction.length === 0 && current.length < certRows.length && (
                 <div style={{ padding: "12px 0", color: T.muted, fontSize: 13 }}>No certifications currently need attention</div>
               )}
-              <div style={{ marginTop: 8, fontSize: 12, color: T.dim }}>{current.length} of {certRows.length} residents current</div>
+              <div style={{ marginTop: 8, fontSize: 13, color: T.dim }}>{current.length} of {certRows.length} residents current</div>
             </>
           );
         })()}
@@ -1147,7 +1203,7 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
       <div style={s.card}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>Upcoming Inspections</div>
-          {onNavigateTo && <button onClick={() => onNavigateTo("inspections")} style={{ ...s.btn("ghost"), fontSize: 12, padding: "2px 8px" }}>View all →</button>}
+          {onNavigateTo && <button onClick={() => onNavigateTo("inspections")} style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px" }}>View all →</button>}
         </div>
         {regInsp.filter(i => new Date(i.nextDue) < new Date("2027-01-01")).slice(0, 3).map(i => (
           <div key={i.id} onClick={() => onNavigateTo && onNavigateTo("inspections")} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${T.borderLight}`, cursor: onNavigateTo ? "pointer" : "default" }}>
@@ -1190,7 +1246,7 @@ const MaintenanceDashboard = ({ mobile, maintenance, notifications, profile, sta
   const myOrders = maintenance.filter(m => matchesMe(m.assignedTo) && MAINT_OPEN(m));
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>My Dashboard</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>My Dashboard</h1>
       <p style={s.sectionSub}>{staffName} — Maintenance Staff</p>
       <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap", marginBottom: 24 }}>
         <StatCard label="My Open Orders" value={myOrders.length} accent={T.warn} mobile={mobile} onClick={onNavigateTo ? () => onNavigateTo("work-orders") : undefined} />
@@ -1221,7 +1277,7 @@ const MaintenanceDashboard = ({ mobile, maintenance, notifications, profile, sta
       <div style={s.card}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>My Work Orders</div>
-          <span style={{ fontSize: 11, color: T.muted }}>Matching: <strong>{staffName}</strong></span>
+          <span style={{ fontSize: 13, color: T.muted }}>Matching: <strong>{staffName}</strong></span>
         </div>
         {myOrders.length === 0 ? (
           <EmptyState icon="🔧" text={`No open work orders assigned to ${staffName}. Open work orders assigned to other names won't show here — check the Work Orders page (All filter).`} />
@@ -1234,8 +1290,8 @@ const MaintenanceDashboard = ({ mobile, maintenance, notifications, profile, sta
               <Badge status={m.priority} type="priority" />
             </div>
             <div style={{ color: T.muted, fontSize: 13 }}>Unit {m.unit} · {m.description}</div>
-            {m.assignedTo && <div style={{ color: T.dim, fontSize: 12, marginTop: 4 }}>Assigned to: {m.assignedTo}</div>}
-            {m.projectedComplete && <div style={{ color: T.dim, fontSize: 12, marginTop: 6 }}>Est. complete: {m.projectedComplete}</div>}
+            {m.assignedTo && <div style={{ color: T.dim, fontSize: 13, marginTop: 4 }}>Assigned to: {m.assignedTo}</div>}
+            {m.projectedComplete && <div style={{ color: T.dim, fontSize: 13, marginTop: 6 }}>Est. complete: {m.projectedComplete}</div>}
           </div>
         ))}
       </div>
@@ -1244,7 +1300,7 @@ const MaintenanceDashboard = ({ mobile, maintenance, notifications, profile, sta
       <div style={{ ...s.card, marginTop: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>Recent Messages</div>
-          {onOpenMessages && <button onClick={() => onOpenMessages()} style={{ ...s.btn("ghost"), fontSize: 12, padding: "2px 8px" }}>View all →</button>}
+          {onOpenMessages && <button onClick={() => onOpenMessages()} style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px" }}>View all →</button>}
         </div>
         {threads.length === 0 ? (
           <EmptyState icon="💬" text="No messages yet." />
@@ -1260,10 +1316,10 @@ const MaintenanceDashboard = ({ mobile, maintenance, notifications, profile, sta
                 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
                     <span style={{ fontWeight: t.unread > 0 ? 700 : 600, fontSize: 13 }}>{name}</span>
-                    <span style={{ fontSize: 11, color: T.dim }}>{new Date(t.lastDate).toLocaleDateString()}</span>
+                    <span style={{ fontSize: 13, color: T.dim }}>{new Date(t.lastDate).toLocaleDateString()}</span>
                   </div>
                   <div style={{ fontSize: 13, color: T.muted, marginBottom: 2 }}>{t.subject}</div>
-                  <div style={{ fontSize: 12, color: T.dim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.lastMessage}</div>
+                  <div style={{ fontSize: 13, color: T.dim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.lastMessage}</div>
                 </div>
               );
             })}
@@ -1365,7 +1421,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
 
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22, marginBottom: 4 }}>{t("maint_title")}</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30, marginBottom: 4 }}>{t("maint_title")}</h1>
       <p style={s.sectionSub}>{t("maint_subtitle")}</p>
 
       {/* Emergency call-out — always visible at the top */}
@@ -1380,7 +1436,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
         alignItems: "flex-start",
         gap: 12,
       }}>
-        <div style={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}>🚨</div>
+        <div style={{ fontSize: 22, lineHeight: 1, flexShrink: 0 }}></div>
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 700, fontSize: 14, color: T.danger, marginBottom: 2 }}>{t("maint_emergency_title")}</div>
           <div style={{ fontSize: 13, color: T.text }}>
@@ -1405,7 +1461,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
         <button onClick={() => setShowForm(false)} style={{ ...s.btn("ghost"), marginBottom: 12 }}>Cancel</button>
       )}
       <div style={{ marginBottom: 12 }}>
-        <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => setShowQr(!showQr)}>
+        <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => setShowQr(!showQr)}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/><rect x="19" y="14" width="2" height="2"/><rect x="14" y="19" width="2" height="2"/><rect x="19" y="19" width="2" height="2"/></svg>
           {showQr ? t("maint_hide_qr") : t("maint_share_qr")}
         </button>
@@ -1413,7 +1469,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
       {showQr && rc?.unit && (
         <div style={{ ...s.card, textAlign: "center", marginBottom: 16 }}>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{rc.property || ""} — Unit {rc.unit}</div>
-          <div style={{ fontSize: 12, color: T.muted, marginBottom: 12 }}>{t("maint_qr_anyone")}</div>
+          <div style={{ fontSize: 13, color: T.muted, marginBottom: 12 }}>{t("maint_qr_anyone")}</div>
           <QRCodeCanvas
             id="resident-qr"
             value={window.location.origin + window.location.pathname + "?maintenance=" + encodeURIComponent(rc.unit)}
@@ -1422,7 +1478,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
             includeMargin
           />
           <div style={{ marginTop: 10 }}>
-            <button style={{ ...s.btn("ghost"), fontSize: 12 }} onClick={() => {
+            <button style={{ ...s.btn("ghost"), fontSize: 13 }} onClick={() => {
               const canvas = document.getElementById("resident-qr");
               if (canvas) { const a = document.createElement("a"); a.download = `QR-Unit-${rc.unit}.png`; a.href = canvas.toDataURL(); a.click(); }
             }}>{t("maint_qr_download")}</button>
@@ -1450,7 +1506,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
                 {photoFiles.map((f, i) => (
                   <div key={i} style={{ position: "relative", width: 64, height: 64, borderRadius: 6, overflow: "hidden", border: `1px solid ${T.border}` }}>
                     <img src={URL.createObjectURL(f)} alt={f.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    <button onClick={() => removePhoto(i)} style={{ position: "absolute", top: 2, right: 2, background: "rgba(0,0,0,0.6)", color: "#fff", border: "none", borderRadius: "50%", width: 18, height: 18, fontSize: 11, cursor: "pointer", lineHeight: "16px", textAlign: "center", padding: 0 }}>x</button>
+                    <button onClick={() => removePhoto(i)} style={{ position: "absolute", top: 2, right: 2, background: "rgba(0,0,0,0.6)", color: "#fff", border: "none", borderRadius: "50%", width: 18, height: 18, fontSize: 13, cursor: "pointer", lineHeight: "16px", textAlign: "center", padding: 0 }}>x</button>
                   </div>
                 ))}
               </div>
@@ -1514,24 +1570,24 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
                           <a href={url} target="_blank" rel="noreferrer" title={name}>
                             <img src={url} alt={name} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: T.radiusSm, border: `1px solid ${T.border}` }} />
                           </a>
-                          <button type="button" onClick={() => setEditExistingPhotos(prev => prev.filter((_, j) => j !== i))} style={{ position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: "50%", border: "none", background: T.danger, color: "#fff", cursor: "pointer", fontSize: 12, lineHeight: 1, padding: 0 }} aria-label="Remove">✕</button>
+                          <button type="button" onClick={() => setEditExistingPhotos(prev => prev.filter((_, j) => j !== i))} style={{ position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: "50%", border: "none", background: T.danger, color: "#fff", cursor: "pointer", fontSize: 13, lineHeight: 1, padding: 0 }} aria-label="Remove">✕</button>
                         </div>
                       );
                     })}
                   </div>
                 )}
                 {editNewPhotoFiles.length > 0 && (
-                  <div style={{ fontSize: 12, color: T.muted, marginBottom: 8 }}>
+                  <div style={{ fontSize: 13, color: T.muted, marginBottom: 8 }}>
                     {editNewPhotoFiles.map((f, i) => (
                       <div key={i} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span>📎 {f.name} ({(f.size / 1024).toFixed(1)} KB)</span>
-                        <button type="button" onClick={() => setEditNewPhotoFiles(prev => prev.filter((_, j) => j !== i))} style={{ background: "none", border: "none", color: T.danger, cursor: "pointer", fontSize: 12 }}>Remove</button>
+                        <span>{f.name} ({(f.size / 1024).toFixed(1)} KB)</span>
+                        <button type="button" onClick={() => setEditNewPhotoFiles(prev => prev.filter((_, j) => j !== i))} style={{ background: "none", border: "none", color: T.danger, cursor: "pointer", fontSize: 13 }}>Remove</button>
                       </div>
                     ))}
                   </div>
                 )}
                 <label style={{ ...s.btn("ghost"), display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, cursor: totalPhotos >= 5 ? "not-allowed" : "pointer", opacity: totalPhotos >= 5 ? 0.5 : 1 }}>
-                  📎 Add Photo
+                  Add Photo
                   <input type="file" multiple accept="image/*,.heic,.heif" disabled={totalPhotos >= 5} style={{ display: "none" }} onChange={(e) => {
                     const files = Array.from(e.target.files || []);
                     const imageFiles = files.filter(f => {
@@ -1543,7 +1599,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
                     e.target.value = ""; // allow re-picking the same file
                   }} />
                 </label>
-                <div style={{ fontSize: 11, color: T.muted, marginTop: 6 }}>Up to 5 photos total. iPhone HEIC photos convert automatically.</div>
+                <div style={{ fontSize: 13, color: T.muted, marginTop: 6 }}>Up to 5 photos total. iPhone HEIC photos convert automatically.</div>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button disabled={!editForm.description.trim() || editSaving} style={s.btn("primary")} onClick={async () => {
@@ -1584,13 +1640,13 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10, gap: 10 }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 700, fontSize: 15, color: T.text, marginBottom: 4 }}>{m.description}</div>
-              <div style={{ fontSize: 12, color: T.muted }}>{m.category}</div>
+              <div style={{ fontSize: 13, color: T.muted }}>{m.category}</div>
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <Badge status={m.priority} type="priority" />
               <Badge status={m.status} />
               {isEditable && (
-                <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }} onClick={() => {
+                <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => {
                   setEditingId(m.id);
                   setEditForm({ category: m.category, priority: m.priority, description: m.description });
                   setEditExistingPhotos(Array.isArray(m.photos) ? m.photos : []);
@@ -1604,11 +1660,11 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
             {m.assignedTo && <span>{t("maint_status_assigned", { name: m.assignedTo })}</span>}
             {m.queuePos && MAINT_OPEN(m) && <span style={{ color: T.accent }}>{t("maint_status_queue", { n: m.queuePos })}</span>}
             {m.projectedComplete && <span>{t("maint_status_est", { date: m.projectedComplete })}</span>}
-            <span style={{ color: T.dim, fontSize: 11, marginLeft: "auto" }}>#{m.id}</span>
+            <span style={{ color: T.dim, fontSize: 13, marginLeft: "auto" }}>#{m.id}</span>
           </div>
           {(Array.isArray(m.notes) ? m.notes : []).length > 0 && (
             <div style={{ marginTop: 12, padding: 12, background: T.bg, borderRadius: T.radiusSm }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: T.muted, marginBottom: 6 }}>Updates</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: T.muted, marginBottom: 6 }}>Updates</div>
               {(Array.isArray(m.notes) ? m.notes : []).map((n, i) => <div key={i} style={{ fontSize: 13, color: T.text, marginBottom: 4 }}><span style={{ fontWeight: 600 }}>{n.by}</span> <span style={{ color: T.dim }}>({n.date})</span>: {n.text}</div>)}
             </div>
           )}
@@ -1633,7 +1689,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
                   onChange={e => setReplyDrafts(prev => ({ ...prev, [m.id]: e.target.value }))}
                 />
                 <div style={{ marginBottom: 10 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: T.muted, display: "block", marginBottom: 4 }}>📎 Add photos or files (optional)</label>
+                  <label style={{ fontSize: 13, fontWeight: 600, color: T.muted, display: "block", marginBottom: 4 }}>Add photos or files (optional)</label>
                   <input
                     type="file"
                     multiple
@@ -1642,8 +1698,8 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
                     onChange={e => setReplyFiles(prev => ({ ...prev, [m.id]: Array.from(e.target.files || []) }))}
                   />
                   {files.length > 0 && (
-                    <div style={{ marginTop: 6, fontSize: 12, color: T.muted }}>
-                      {files.map((f, i) => <div key={i}>📎 {f.name} ({(f.size / 1024).toFixed(1)} KB)</div>)}
+                    <div style={{ marginTop: 6, fontSize: 13, color: T.muted }}>
+                      {files.map((f, i) => <div key={i}>{f.name} ({(f.size / 1024).toFixed(1)} KB)</div>)}
                     </div>
                   )}
                 </div>
@@ -1747,7 +1803,7 @@ const WorkOrders = ({ mobile, maintenance, onUpdate, onAdd, profile, vendors = [
     render: (v, row) => (
       <div>
         <div style={{ fontWeight: 600, color: T.accent }}>{v}</div>
-        <div style={{ fontSize: 11, color: T.dim, marginTop: 2 }}>{row.id}</div>
+        <div style={{ fontSize: 13, color: T.dim, marginTop: 2 }}>{row.id}</div>
       </div>
     ),
     sortValue: row => (row.description || "").toLowerCase(),
@@ -1783,9 +1839,9 @@ const WorkOrders = ({ mobile, maintenance, onUpdate, onAdd, profile, vendors = [
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10 }}>
-        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>Work Orders</h1><p style={s.sectionSub}>Manage and update assigned maintenance requests</p></div>
+        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Work Orders</h1><p style={s.sectionSub}>Manage and update assigned maintenance requests</p></div>
         <div style={{ display: "flex", gap: 8 }}>
-          {onAdd && <button onClick={() => setShowCreate(v => !v)} style={{ ...s.btn(showCreate ? "ghost" : "primary"), fontSize: 15, padding: "10px 18px", fontWeight: 600 }}>{showCreate ? "Cancel" : "➕ New Request"}</button>}
+          {onAdd && <button onClick={() => setShowCreate(v => !v)} style={{ ...s.btn(showCreate ? "ghost" : "primary"), fontSize: 15, padding: "10px 18px", fontWeight: 600 }}>{showCreate ? "Cancel" : "New Request"}</button>}
           <ExportButton mobile={mobile} onClick={() => generateCSV([
             { label: "Issue", key: "description" }, { label: "Requester", key: "residentName", exportValue: r => r.residentName || r.requesterName || "" },
             { label: "Property", key: "propertyId", exportValue: r => propertyDisplayName(r.propertyId) }, { label: "Unit", key: "unit" },
@@ -1859,8 +1915,8 @@ const WorkOrders = ({ mobile, maintenance, onUpdate, onAdd, profile, vendors = [
 
       <div style={{ display: "flex", gap: 8, marginBottom: 14, borderBottom: `1px solid ${T.border}` }}>
         {[
-          ["workorders", `🔧 Work Orders (${applyAssignee(todoRows).length})`],
-          ["archive", `📦 Archive (${applyAssignee(archiveRows).length})`],
+          ["workorders", `Work Orders (${applyAssignee(todoRows).length})`],
+          ["archive", `Archive (${applyAssignee(archiveRows).length})`],
         ].map(([k, label]) => (
           <button key={k} onClick={() => setTopTab(k)} style={{ background: "transparent", border: "none", padding: "10px 14px", fontWeight: 600, cursor: "pointer", fontSize: 14, borderBottom: topTab === k ? `2px solid ${T.accent}` : "2px solid transparent", color: topTab === k ? T.accent : T.text }}>{label}</button>
         ))}
@@ -1868,7 +1924,7 @@ const WorkOrders = ({ mobile, maintenance, onUpdate, onAdd, profile, vendors = [
 
       <div style={{ display: "flex", gap: 6, marginBottom: 14, justifyContent: "flex-end", alignItems: "center" }}>
         {assigneeFilter === "mine" && (
-          <span style={{ fontSize: 11, color: T.muted, marginRight: 8 }}>
+          <span style={{ fontSize: 13, color: T.muted, marginRight: 8 }}>
             Matching: <strong>{staffName}</strong>
           </span>
         )}
@@ -1991,7 +2047,7 @@ const RentPayments = ({ mobile, rc }) => {
 
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>{t("rent_title")}</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>{t("rent_title")}</h1>
       <p style={s.sectionSub}>{t("rent_subtitle")}</p>
       <SuccessMessage message={success} />
 
@@ -2032,7 +2088,7 @@ const RentPayments = ({ mobile, rc }) => {
               <span style={{ fontWeight: 600 }}>{t("rent_processing_fee")}</span> ${calcFee().toFixed(2)} · <span style={{ fontWeight: 600 }}>{t("rent_total")}</span> ${calcTotal().toFixed(2)}
             </div>
           )}
-          <div style={{ padding: "10px 14px", background: T.infoDim, borderRadius: 8, fontSize: 12, color: T.info, marginBottom: 14 }}>
+          <div style={{ padding: "10px 14px", background: T.infoDim, borderRadius: 8, fontSize: 13, color: T.info, marginBottom: 14 }}>
             {t("rent_secure_payment")}
           </div>
           <div style={{ display: "flex", gap: 10 }}>
@@ -2067,7 +2123,7 @@ const RentPayments = ({ mobile, rc }) => {
                   <td style={s.td}><span style={s.badge(T.accentDim, T.accent)}>{(p.note || "Rent").split(" — ")[0]}</span></td>
                   <td style={s.td}><span style={{ textTransform: "capitalize" }}>{(p.method || "").replace("_", " ")}</span></td>
                   <td style={{ ...s.td, fontWeight: 600, color: T.success }}>${p.amount.toFixed(2)}</td>
-                  <td style={s.td}><span style={{ fontSize: 12, color: T.muted }}>{p.note || "—"}</span></td>
+                  <td style={s.td}><span style={{ fontSize: 13, color: T.muted }}>{p.note || "—"}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -2109,7 +2165,7 @@ const SignaturePad = ({ value, onChange, label, mobile }) => {
           {typedName}
         </div>
       )}
-      {typedName && <button onClick={() => onChange("")} style={{ ...s.btn("ghost"), fontSize: 11, padding: "2px 8px", marginTop: 4 }}>Clear</button>}
+      {typedName && <button onClick={() => onChange("")} style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px", marginTop: 4 }}>Clear</button>}
     </div>
   );
 };
@@ -2452,9 +2508,9 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <button onClick={() => { saveCertTotals(); setActiveCert(null); }} style={s.btn("ghost")}>{isResident ? t("cert_back") : "← Back to Certifications"}</button>
-          <button onClick={printCertification} style={{ ...s.btn("ghost"), fontSize: 13 }}>{isResident ? t("cert_print") : "🖨️ Print"}</button>
+          <button onClick={printCertification} style={{ ...s.btn("ghost"), fontSize: 13 }}>{isResident ? t("cert_print") : "Print"}</button>
         </div>
-        <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>{isResident ? t("cert_page_title_with_name", { name: activeCert.residentName }) : `Income Certification — ${activeCert.residentName}`}</h1>
+        <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>{isResident ? t("cert_page_title_with_name", { name: activeCert.residentName }) : `Income Certification — ${activeCert.residentName}`}</h1>
         <p style={s.sectionSub}>{isResident ? `${t("word_unit")} ${activeCert.unit} · ${activeCert.certType === "annual" ? t("cert_recert_annual") : activeCert.certType} · ${activeCert.status}` : `Unit ${activeCert.unit} · ${activeCert.certType === "annual" ? "Annual Recertification" : activeCert.certType} · ${activeCert.status}`}</p>
 
         {/* Step indicator — only shows the steps relevant to the current role */}
@@ -2469,7 +2525,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                 flex: 1, minWidth: mobile ? 80 : 100, padding: "8px 4px", border: `1px solid ${isCurrent ? T.accent : T.border}`,
                 borderRadius: T.radiusSm, background: isCurrent ? T.accentDim : isDone ? T.successDim : T.bg,
                 color: isCurrent ? T.accent : isDone ? T.success : T.muted, fontWeight: isCurrent ? 700 : 500,
-                fontSize: 11, cursor: "pointer", textAlign: "center",
+                fontSize: 13, cursor: "pointer", textAlign: "center",
               }}>{isDone ? "✓ " : ""}{lbl}</button>
             );
           })}
@@ -2518,7 +2574,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                             <option value="Head of Household">{t("cert_rel_head")}</option><option value="Spouse">{t("cert_rel_spouse")}</option><option value="Co-Head">{t("cert_rel_cohead")}</option><option value="Child">{t("cert_rel_child")}</option><option value="Other Adult">{t("cert_rel_other_adult")}</option><option value="Foster Child">{t("cert_rel_foster")}</option><option value="Live-in Aide">{t("cert_rel_aide")}</option>
                           </select>
                         </td>
-                        <td style={s.td}><input type="date" style={{ ...s.input, padding: "4px 6px", fontSize: 12 }} value={editMemberForm.dob || ""} onChange={e => setEditMemberForm(f => ({ ...f, dob: e.target.value }))} /></td>
+                        <td style={s.td}><input type="date" style={{ ...s.input, padding: "4px 6px", fontSize: 13 }} value={editMemberForm.dob || ""} onChange={e => setEditMemberForm(f => ({ ...f, dob: e.target.value }))} /></td>
                         <td style={s.td}><input maxLength={4} placeholder="0000" style={{ ...s.input, padding: "4px 6px", fontSize: 13, width: 60 }} value={editMemberForm.ssn4 || ""} onChange={e => setEditMemberForm(f => ({ ...f, ssn4: e.target.value.replace(/\D/g, "").slice(0, 4) }))} /></td>
                         <td style={s.td}>
                           <select style={{ ...s.select, padding: "4px 6px", fontSize: 13 }} value={editMemberForm.ftStudent ? "yes" : "no"} onChange={e => setEditMemberForm(f => ({ ...f, ftStudent: e.target.value === "yes" }))}>
@@ -2527,7 +2583,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                         </td>
                         <td style={s.td}>
                           <div style={{ display: "flex", gap: 4 }}>
-                            <button style={{ ...s.btn("primary"), fontSize: 12, padding: "4px 10px" }} onClick={async () => {
+                            <button style={{ ...s.btn("primary"), fontSize: 13, padding: "4px 10px" }} onClick={async () => {
                               try {
                                 await updateTICMember(m.id, editMemberForm);
                                 setHhMembers(prev => prev.map(x => x.id === m.id ? { ...x, ...editMemberForm } : x));
@@ -2535,7 +2591,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                                 showSuccess(t("cert_hh_saved"));
                               } catch (err) { showSuccess("Error: " + err.message); }
                             }}>{t("cert_hh_save")}</button>
-                            <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 8px" }} onClick={() => setEditingMemberId(null)}>{t("cert_hh_cancel")}</button>
+                            <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 8px" }} onClick={() => setEditingMemberId(null)}>{t("cert_hh_cancel")}</button>
                           </div>
                         </td>
                       </tr>
@@ -2551,8 +2607,8 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                       <td style={s.td}>{m.ftStudent ? t("cert_hh_ft") : t("cert_hh_na")}</td>
                       <td style={s.td}>
                         <div style={{ display: "flex", gap: 4 }}>
-                          <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }} onClick={() => { setEditingMemberId(m.id); setEditMemberForm({ name: m.name || "", relationship: m.relationship || "Head of Household", dob: m.dob || "", ssn4: m.ssn4 || "", ftStudent: !!m.ftStudent }); }}>{t("cert_hh_edit")}</button>
-                          {i > 0 && <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 12, padding: "4px 10px" }} onClick={async () => { if (!confirm(t("cert_hh_remove_confirm", { name: m.name }))) return; try { await deleteTICMember(m.id); setHhMembers(prev => prev.filter(x => x.id !== m.id)); } catch {} }}>{t("cert_hh_remove")}</button>}
+                          <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => { setEditingMemberId(m.id); setEditMemberForm({ name: m.name || "", relationship: m.relationship || "Head of Household", dob: m.dob || "", ssn4: m.ssn4 || "", ftStudent: !!m.ftStudent }); }}>{t("cert_hh_edit")}</button>
+                          {i > 0 && <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13, padding: "4px 10px" }} onClick={async () => { if (!confirm(t("cert_hh_remove_confirm", { name: m.name }))) return; try { await deleteTICMember(m.id); setHhMembers(prev => prev.filter(x => x.id !== m.id)); } catch {} }}>{t("cert_hh_remove")}</button>}
                         </div>
                       </td>
                     </tr>
@@ -2591,7 +2647,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                     return (
                       <div key={cat} style={{ marginBottom: 10, padding: "8px 10px", background: T.bg, borderRadius: T.radiusSm }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: catEntries.length ? 8 : 0 }}>
-                          <span style={{ fontSize: 12, fontWeight: 600, color: T.muted }}>{catLabel}</span>
+                          <span style={{ fontSize: 13, fontWeight: 600, color: T.muted }}>{catLabel}</span>
                           <button onClick={async () => {
                             try {
                               const e = await insertTICIncome({ certId: activeCert.id, memberId: m.id, category: cat, source: "", amount: 0 });
@@ -2601,8 +2657,8 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                         </div>
                         {catEntries.map(entry => (
                           <div key={entry.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-                            <input placeholder={t("cert_inc_source_placeholder")} value={entry.source || ""} onChange={e => { setIncomeEntries(prev => prev.map(x => x.id === entry.id ? { ...x, source: e.target.value } : x)); }} onBlur={() => updateTICIncome(entry.id, { source: entry.source }).catch((err) => { showSuccess('Error saving: ' + err.message); })} style={{ ...s.input, flex: 2, fontSize: 12, padding: "4px 8px" }} />
-                            <input type="number" placeholder={t("cert_inc_amount_placeholder")} value={entry.amount || ""} onChange={e => { setIncomeEntries(prev => prev.map(x => x.id === entry.id ? { ...x, amount: parseFloat(e.target.value) || 0 } : x)); }} onBlur={() => updateTICIncome(entry.id, { amount: entry.amount }).catch((err) => { showSuccess('Error saving: ' + err.message); })} style={{ ...s.input, flex: 1, fontSize: 12, padding: "4px 8px" }} />
+                            <input placeholder={t("cert_inc_source_placeholder")} value={entry.source || ""} onChange={e => { setIncomeEntries(prev => prev.map(x => x.id === entry.id ? { ...x, source: e.target.value } : x)); }} onBlur={() => updateTICIncome(entry.id, { source: entry.source }).catch((err) => { showSuccess('Error saving: ' + err.message); })} style={{ ...s.input, flex: 2, fontSize: 13, padding: "4px 8px" }} />
+                            <input type="number" placeholder={t("cert_inc_amount_placeholder")} value={entry.amount || ""} onChange={e => { setIncomeEntries(prev => prev.map(x => x.id === entry.id ? { ...x, amount: parseFloat(e.target.value) || 0 } : x)); }} onBlur={() => updateTICIncome(entry.id, { amount: entry.amount }).catch((err) => { showSuccess('Error saving: ' + err.message); })} style={{ ...s.input, flex: 1, fontSize: 13, padding: "4px 8px" }} />
                             <label title={entry.docPath ? t("cert_inc_attach_title_replace") : t("cert_inc_attach_title_new")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 12px", borderRadius: T.radiusSm, cursor: "pointer", fontSize: 13, fontWeight: 600, background: entry.docPath ? T.successDim : T.accentDim, color: entry.docPath ? T.success : T.accent, border: `1px solid ${entry.docPath ? T.success : T.accent}`, whiteSpace: "nowrap" }}>
                               <input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.heif" style={{ display: "none" }} onChange={async (ev) => {
                                 const original = ev.target.files?.[0]; if (!original) return;
@@ -2614,12 +2670,12 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                                   showSuccess(t("cert_inc_doc_uploaded"));
                                 } catch (err) { showSuccess(t("cert_inc_upload_failed", { msg: err.message || "" })); }
                               }} />
-                              📎 {entry.docPath ? t("cert_inc_attached") : t("cert_inc_attach_doc")}
+                              {entry.docPath ? t("cert_inc_attached") : t("cert_inc_attach_doc")}
                             </label>
-                            <button onClick={async () => { try { await deleteTICIncome(entry.id); setIncomeEntries(prev => prev.filter(x => x.id !== entry.id)); } catch {} }} style={{ ...s.btn("ghost"), color: T.danger, fontSize: 10, padding: "2px 6px" }}>✕</button>
+                            <button onClick={async () => { try { await deleteTICIncome(entry.id); setIncomeEntries(prev => prev.filter(x => x.id !== entry.id)); } catch {} }} style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13, padding: "2px 6px" }}>✕</button>
                           </div>
                         ))}
-                        {catEntries.length === 0 && <div style={{ fontSize: 11, color: T.dim, padding: "4px 0" }}>{t("cert_inc_none", { label: catLabel.toLowerCase() })}</div>}
+                        {catEntries.length === 0 && <div style={{ fontSize: 13, color: T.dim, padding: "4px 0" }}>{t("cert_inc_none", { label: catLabel.toLowerCase() })}</div>}
                       </div>
                     );
                   })}
@@ -2665,14 +2721,14 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                       } catch {}
                     }} style={{ ...s.btn("primary"), fontSize: 13, padding: "6px 14px" }}>{t("cert_assets_add")}</button>
                   </div>
-                  {memberAssets.length === 0 ? <div style={{ fontSize: 12, color: T.dim }}>{t("cert_assets_none_reported")}</div> : memberAssets.map(a => (
+                  {memberAssets.length === 0 ? <div style={{ fontSize: 13, color: T.dim }}>{t("cert_assets_none_reported")}</div> : memberAssets.map(a => (
                     <div key={a.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-                      <select value={a.assetType} onChange={e => { setAssetEntries(prev => prev.map(x => x.id === a.id ? { ...x, assetType: e.target.value } : x)); updateTICAsset(a.id, { assetType: e.target.value }).catch((err) => { showSuccess('Error saving: ' + err.message); }); }} style={{ ...s.select, flex: 1, fontSize: 12, padding: "4px 6px" }}>
+                      <select value={a.assetType} onChange={e => { setAssetEntries(prev => prev.map(x => x.id === a.id ? { ...x, assetType: e.target.value } : x)); updateTICAsset(a.id, { assetType: e.target.value }).catch((err) => { showSuccess('Error saving: ' + err.message); }); }} style={{ ...s.select, flex: 1, fontSize: 13, padding: "4px 6px" }}>
                         <option value="savings">{t("cert_assets_type_savings")}</option><option value="checking">{t("cert_assets_type_checking")}</option><option value="cd">{t("cert_assets_type_cd")}</option><option value="stocks">{t("cert_assets_type_stocks")}</option><option value="real_estate">{t("cert_assets_type_realestate")}</option><option value="retirement">{t("cert_assets_type_retirement")}</option><option value="life_insurance">{t("cert_assets_type_life")}</option><option value="other">{t("cert_assets_type_other")}</option>
                       </select>
-                      <input type="number" placeholder={t("cert_assets_cashval_placeholder")} value={a.cashValue || ""} onChange={e => setAssetEntries(prev => prev.map(x => x.id === a.id ? { ...x, cashValue: parseFloat(e.target.value) || 0 } : x))} onBlur={() => updateTICAsset(a.id, { cashValue: a.cashValue }).catch((err) => { showSuccess('Error saving: ' + err.message); })} style={{ ...s.input, flex: 1, fontSize: 12, padding: "4px 8px" }} />
-                      <input type="number" placeholder={t("cert_assets_annualinc_placeholder")} value={a.annualIncome || ""} onChange={e => setAssetEntries(prev => prev.map(x => x.id === a.id ? { ...x, annualIncome: parseFloat(e.target.value) || 0 } : x))} onBlur={() => updateTICAsset(a.id, { annualIncome: a.annualIncome }).catch((err) => { showSuccess('Error saving: ' + err.message); })} style={{ ...s.input, flex: 1, fontSize: 12, padding: "4px 8px" }} />
-                      <button onClick={async () => { try { await deleteTICAsset(a.id); setAssetEntries(prev => prev.filter(x => x.id !== a.id)); } catch {} }} style={{ ...s.btn("ghost"), color: T.danger, fontSize: 10, padding: "2px 6px" }}>✕</button>
+                      <input type="number" placeholder={t("cert_assets_cashval_placeholder")} value={a.cashValue || ""} onChange={e => setAssetEntries(prev => prev.map(x => x.id === a.id ? { ...x, cashValue: parseFloat(e.target.value) || 0 } : x))} onBlur={() => updateTICAsset(a.id, { cashValue: a.cashValue }).catch((err) => { showSuccess('Error saving: ' + err.message); })} style={{ ...s.input, flex: 1, fontSize: 13, padding: "4px 8px" }} />
+                      <input type="number" placeholder={t("cert_assets_annualinc_placeholder")} value={a.annualIncome || ""} onChange={e => setAssetEntries(prev => prev.map(x => x.id === a.id ? { ...x, annualIncome: parseFloat(e.target.value) || 0 } : x))} onBlur={() => updateTICAsset(a.id, { annualIncome: a.annualIncome }).catch((err) => { showSuccess('Error saving: ' + err.message); })} style={{ ...s.input, flex: 1, fontSize: 13, padding: "4px 8px" }} />
+                      <button onClick={async () => { try { await deleteTICAsset(a.id); setAssetEntries(prev => prev.filter(x => x.id !== a.id)); } catch {} }} style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13, padding: "2px 6px" }}>✕</button>
                     </div>
                   ))}
                 </div>
@@ -2708,7 +2764,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
               <DetailRow label="Income Eligible" value={eligibility.eligible ? "Yes ✓" : "No ✕"} accent={eligibility.eligible ? T.success : T.danger} />
               <div style={{ marginTop: 14, padding: 12, background: eligibility.eligible ? T.successDim : T.dangerDim, borderRadius: T.radiusSm }}>
                 <div style={{ fontWeight: 700, color: eligibility.eligible ? T.success : T.danger, marginBottom: 6 }}>{eligibility.eligible ? "✓ Household is income eligible" : "✕ Household exceeds income limits"}</div>
-                <div style={{ fontSize: 12, color: T.muted }}>
+                <div style={{ fontSize: 13, color: T.muted }}>
                   {[30, 50, 60, 80].map(pct => {
                     const lim = (amiLookup[hhMembers.length] || {})[pct];
                     return lim ? <div key={pct}>{pct}% AMI limit: ${lim.toLocaleString()} {incomeForDetermination <= lim ? "✓" : ""}</div> : null;
@@ -2759,7 +2815,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                     <span style={s.badge(T.accentDim, T.accent)} title="AMI set-aside for this unit (from the Unit record)">Unit: {unitAmi} AMI</span>
                   )}
                   {isAdmin && (
-                    <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "6px 12px" }} onClick={pullFromLease}>📥 Pull from active lease</button>
+                    <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "6px 12px" }} onClick={pullFromLease}>Pull from active lease</button>
                   )}
                 </div>
               </div>
@@ -2814,10 +2870,10 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
 
               {(activeCert.supportingDocs || []).map(d => (
                 <div key={d.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: T.bg, borderRadius: T.radiusSm, marginBottom: 6, border: `1px solid ${T.border}` }}>
-                  <span style={{ fontSize: 16 }}>📄</span>
+                  <span style={{ fontSize: 16 }}></span>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 13, fontWeight: 600 }}>{d.name}</div>
-                    <div style={{ fontSize: 11, color: T.muted }}>{formatFileSize(d.size)}</div>
+                    <div style={{ fontSize: 13, color: T.muted }}>{formatFileSize(d.size)}</div>
                   </div>
                   <button onClick={() => setActiveCert(c => ({ ...c, supportingDocs: (c.supportingDocs || []).filter(doc => doc.id !== d.id) }))} style={{ background: "none", border: "none", color: T.danger, cursor: "pointer", fontSize: 14 }}>✕</button>
                 </div>
@@ -2841,12 +2897,12 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                   if (newDocs.length) showSuccess(t(newDocs.length > 1 ? "cert_rev_docs_uploaded_plural" : "cert_rev_docs_uploaded", { n: newDocs.length }));
                 }} style={{ display: "none" }} />
               </label>
-              <p style={{ fontSize: 11, color: T.dim, marginTop: 6, textAlign: "center" }}>{t("cert_rev_accept")}</p>
+              <p style={{ fontSize: 13, color: T.dim, marginTop: 6, textAlign: "center" }}>{t("cert_rev_accept")}</p>
             </div>
 
             <div style={s.card}>
               <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>{t("cert_rev_sign_title")}</div>
-              <div style={{ fontSize: 12, color: T.muted, marginBottom: 16, lineHeight: 1.5 }}>
+              <div style={{ fontSize: 13, color: T.muted, marginBottom: 16, lineHeight: 1.5 }}>
                 {t("cert_rev_sign_intro")}
               </div>
               <SignaturePad label={t("cert_rev_resident_sig")} value={activeCert.residentSignature} onChange={v => setActiveCert(c => ({ ...c, residentSignature: v }))} mobile={mobile} />
@@ -2935,7 +2991,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
         <div>
-          <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>{isResident ? t("cert_page_title") : "Income Certification"}</h1>
+          <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>{isResident ? t("cert_page_title") : "Income Certification"}</h1>
           <p style={s.sectionSub}>{isResident ? t("cert_subtitle") : "LIHTC / Section 8 tenant income certifications"}</p>
         </div>
       </div>
@@ -2954,7 +3010,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
             <div style={{ minWidth: 160 }}><label style={s.label}>Deadline</label>
               <input type="date" style={{ ...s.mInput(mobile), width: "100%" }} value={newDeadline} onChange={e => setNewDeadline(e.target.value)} />
             </div>
-            <button disabled={!newResidentId} onClick={startNewCert} style={s.mBtn("primary", mobile)}>📋 Start Certification</button>
+            <button disabled={!newResidentId} onClick={startNewCert} style={s.mBtn("primary", mobile)}>Start Certification</button>
           </div>
           <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, cursor: "pointer", fontSize: 13, color: T.muted }}>
             <input type="checkbox" checked={newNotify} onChange={e => setNewNotify(e.target.checked)} />
@@ -3011,7 +3067,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
               <li>{t("cert_docs_pension")}</li>
               <li>{t("cert_docs_alimony")}</li>
             </ul>
-            <div style={{ marginTop: 10, fontSize: 12, color: T.muted, fontStyle: "italic" }}>{t("cert_docs_tip")}</div>
+            <div style={{ marginTop: 10, fontSize: 13, color: T.muted, fontStyle: "italic" }}>{t("cert_docs_tip")}</div>
           </div>
         </div>
       )}
@@ -3045,13 +3101,13 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
           </div>
           {needsAction.length > 0 && (
             <div style={{ ...s.card, borderLeft: `3px solid ${T.danger}`, marginBottom: 16 }}>
-              <div style={{ fontWeight: 700, marginBottom: 10, fontSize: 15, color: T.danger }}>⚠️ Action Required ({needsAction.length})</div>
+              <div style={{ fontWeight: 700, marginBottom: 10, fontSize: 15, color: T.danger }}>Action Required ({needsAction.length})</div>
               {needsAction.sort((a, b) => (a.daysUntil || 0) - (b.daysUntil || 0)).map(r => (
                 <div key={r.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${T.borderLight}` }}>
                   <div>
                     <span style={{ fontWeight: 600 }}>{r.name}</span>
                     <span style={{ color: T.muted, fontSize: 13, marginLeft: 10 }}>Unit {r.unit}</span>
-                    {r.lastCert && <span style={{ color: T.dim, fontSize: 12, marginLeft: 10 }}>Last cert: {r.lastCert}</span>}
+                    {r.lastCert && <span style={{ color: T.dim, fontSize: 13, marginLeft: 10 }}>Last cert: {r.lastCert}</span>}
                   </div>
                   <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                     <span style={s.badge(r.color === "danger" ? T.dangerDim : T.warnDim, r.color === "danger" ? T.danger : T.warn)}>{r.label}</span>
@@ -3098,7 +3154,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
             };
             return (
               <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }} onClick={e => e.stopPropagation()}>
-                <button title="Approve" style={{ ...s.btn("primary"), fontSize: 11, padding: "4px 8px" }} onClick={async () => {
+                <button title="Approve" style={{ ...s.btn("primary"), fontSize: 13, padding: "4px 8px" }} onClick={async () => {
                   try {
                     await updateIncomeCertification(v, { status: "approved", lastNotifiedAt: new Date().toISOString() });
                     const r = LIVE_RESIDENTS.find(x => x._uuid === row.residentId);
@@ -3113,7 +3169,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                     setCerts(refreshed || []);
                   } catch (err) { showSuccess("Error: " + err.message); }
                 }}>✓ Approve</button>
-                <button title="Request more info" style={{ ...s.btn("ghost"), fontSize: 11, padding: "4px 8px", color: T.warn }} onClick={async () => {
+                <button title="Request more info" style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 8px", color: T.warn }} onClick={async () => {
                   const reason = window.prompt("What additional info do you need from the resident?");
                   if (!reason || !reason.trim()) return;
                   try {
@@ -3130,7 +3186,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
                     setCerts(refreshed || []);
                   } catch (err) { showSuccess("Error: " + err.message); }
                 }}>? More Info</button>
-                <button title="Reject" style={{ ...s.btn("ghost"), fontSize: 11, padding: "4px 8px", color: T.danger }} onClick={async () => {
+                <button title="Reject" style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 8px", color: T.danger }} onClick={async () => {
                   const reason = window.prompt("Reason for rejecting this certification?");
                   if (!reason || !reason.trim()) return;
                   try {
@@ -3214,7 +3270,7 @@ const LeaseDocumentsPanel = ({ docs, onUpload, onDelete, canUpload = true, canDe
               <label style={s.label}>{t("leasedocs_choose_file")}</label>
               <input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onChange={e => setSelectedFile(e.target.files?.[0] || null)}
                 style={{ fontSize: 13, color: T.text }} />
-              {selectedFile && <div style={{ fontSize: 12, color: T.muted, marginTop: 4 }}>{selectedFile.name} ({(selectedFile.size / 1024).toFixed(0)} KB)</div>}
+              {selectedFile && <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>{selectedFile.name} ({(selectedFile.size / 1024).toFixed(0)} KB)</div>}
             </div>
             <div><label style={s.label}>{t("leasedocs_doc_type")}</label><select style={{ ...s.select, width: "100%" }} value={docType} onChange={e => setDocType(e.target.value)}>{Object.entries(LEASE_DOC_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
           </div>
@@ -3227,10 +3283,10 @@ const LeaseDocumentsPanel = ({ docs, onUpload, onDelete, canUpload = true, canDe
         sorted.map(doc => (
           <div key={doc.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${T.borderLight}` }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ fontSize: 18 }}>{"📄"}</span>
+              <span style={{ color: T.muted }}><Icon name="clipboard" size={19} /></span>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 600 }}>{doc.name}</div>
-                <div style={{ fontSize: 12, color: T.muted }}>{LEASE_DOC_TYPES[doc.type] || doc.type} · {formatFileSize(doc.size)} · {new Date(doc.uploadedAt).toLocaleDateString()}</div>
+                <div style={{ fontSize: 13, color: T.muted }}>{LEASE_DOC_TYPES[doc.type] || doc.type} · {formatFileSize(doc.size)} · {new Date(doc.uploadedAt).toLocaleDateString()}</div>
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -3239,7 +3295,7 @@ const LeaseDocumentsPanel = ({ docs, onUpload, onDelete, canUpload = true, canDe
                   try { const url = await getLeaseFileUrl(doc.storagePath); if (url) window.open(url, "_blank"); else alert("File not found"); } catch { alert("Error opening file"); }
                 } else { alert("No file stored — metadata only"); }
               }}>{t("leasedocs_download")}</button>
-              {canDelete && onDelete && <button style={{ ...s.btn("danger"), padding: "4px 10px", fontSize: 12 }} onClick={() => onDelete(doc.id)}>{t("leasedocs_delete")}</button>}
+              {canDelete && onDelete && <button style={{ ...s.btn("danger"), padding: "4px 10px", fontSize: 13 }} onClick={() => onDelete(doc.id)}>{t("leasedocs_delete")}</button>}
             </div>
           </div>
         ))
@@ -3394,7 +3450,7 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
 
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>{t("profile_title")}</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>{t("profile_title")}</h1>
       <p style={s.sectionSub}>{rc?.name || "Resident"} — {t("word_unit")} {rc?.unit || "—"}</p>
       <SuccessMessage message={success} />
       <TabBar tabs={tabs} active={tab} onChange={setTab} mobile={mobile} />
@@ -3417,7 +3473,7 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
                   {["email", "sms", "both", "phone"].map(ch => {
                     const key = ch === "email" ? "profile_ch_short_email" : ch === "sms" ? "profile_ch_short_sms" : ch === "both" ? "profile_ch_short_both" : "profile_ch_short_phone";
                     return (
-                      <button key={ch} onClick={() => setCommPrefs(prev => ({ ...prev, preferredChannel: ch }))} style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, fontSize: 12, textTransform: ch === "both" ? "none" : "uppercase" }}>{t(key)}</button>
+                      <button key={ch} onClick={() => setCommPrefs(prev => ({ ...prev, preferredChannel: ch }))} style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, fontSize: 13, textTransform: ch === "both" ? "none" : "uppercase" }}>{t(key)}</button>
                     );
                   })}
                 </div>
@@ -3505,10 +3561,10 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
               <div style={{ fontWeight: 700, fontSize: 15 }}>{t("household_add")}</div>
               <button onClick={() => setShowAddHh(v => !v)} style={{ ...s.btn(showAddHh ? "ghost" : "primary"), fontSize: 13, padding: "8px 14px" }}>
-                {showAddHh ? t("btn_cancel") : `➕ ${t("btn_add")}`}
+                {showAddHh ? t("btn_cancel") : `${t("btn_add")}`}
               </button>
             </div>
-            <p style={{ fontSize: 12, color: T.muted, marginTop: 0, marginBottom: showAddHh ? 14 : 0 }}>
+            <p style={{ fontSize: 13, color: T.muted, marginTop: 0, marginBottom: showAddHh ? 14 : 0 }}>
               {t("household_intro")}
             </p>
             {showAddHh && (
@@ -3548,7 +3604,7 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
                         <tr key={m.id} style={{ background: T.accentDim }}>
                           <td style={s.td}><input value={editHhForm.name || ""} onChange={e => setEditHhForm(f => ({ ...f, name: e.target.value }))} style={{ ...s.input, padding: "4px 6px", fontSize: 13, width: "100%" }} /></td>
                           <td style={s.td}>
-                            <select value={editHhForm.relationship || "Spouse"} onChange={e => setEditHhForm(f => ({ ...f, relationship: e.target.value }))} style={{ ...s.select, fontSize: 12, padding: "2px 6px" }}>
+                            <select value={editHhForm.relationship || "Spouse"} onChange={e => setEditHhForm(f => ({ ...f, relationship: e.target.value }))} style={{ ...s.select, fontSize: 13, padding: "2px 6px" }}>
                               <option>Spouse</option><option>Partner</option><option>Child</option><option>Parent</option><option>Sibling</option><option>Roommate</option><option>Other</option>
                             </select>
                           </td>
@@ -3556,7 +3612,7 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
                           <td style={s.td}><input value={editHhForm.phone || ""} onChange={e => setEditHhForm(f => ({ ...f, phone: e.target.value }))} placeholder="(415) 555-0000" style={{ ...s.input, padding: "4px 6px", fontSize: 13, width: "100%" }} /></td>
                           <td style={s.td}><input value={editHhForm.email || ""} onChange={e => setEditHhForm(f => ({ ...f, email: e.target.value }))} placeholder="email@example.com" style={{ ...s.input, padding: "4px 6px", fontSize: 13, width: "100%" }} /></td>
                           <td style={s.td}>
-                            <button style={{ ...s.btn("primary"), fontSize: 12, padding: "2px 8px", marginRight: 4 }} onClick={async () => {
+                            <button style={{ ...s.btn("primary"), fontSize: 13, padding: "2px 8px", marginRight: 4 }} onClick={async () => {
                               try {
                                 await updateHouseholdMember(m.id, editHhForm);
                                 setHouseholdMembers(prev => prev.map(x => x.id === m.id ? { ...x, name: editHhForm.name, relationship: editHhForm.relationship, date_of_birth: editHhForm.dob || null, phone: editHhForm.phone || null, email: editHhForm.email || null } : x));
@@ -3564,7 +3620,7 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
                                 showSuccess("Updated");
                               } catch (err) { showSuccess("Error: " + err.message); }
                             }}>Save</button>
-                            <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "2px 8px" }} onClick={() => setEditingHh(null)}>Cancel</button>
+                            <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px" }} onClick={() => setEditingHh(null)}>Cancel</button>
                           </td>
                         </tr>
                       );
@@ -3574,14 +3630,14 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
                         <td style={s.td}><span style={{ fontWeight: 600 }}>{m.name}</span></td>
                         <td style={s.td}>{m.relationship}</td>
                         <td style={s.td}>{m.date_of_birth || "—"}</td>
-                        <td style={s.td}><span style={{ fontSize: 12 }}>{m.phone || "—"}</span></td>
-                        <td style={s.td}><span style={{ fontSize: 12 }}>{m.email || "—"}</span></td>
+                        <td style={s.td}><span style={{ fontSize: 13 }}>{m.phone || "—"}</span></td>
+                        <td style={s.td}><span style={{ fontSize: 13 }}>{m.email || "—"}</span></td>
                         <td style={s.td}>
-                          <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "2px 8px", marginRight: 4 }} onClick={() => {
+                          <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px", marginRight: 4 }} onClick={() => {
                             setEditingHh(m.id);
                             setEditHhForm({ name: m.name, relationship: m.relationship, dob: m.date_of_birth || "", phone: m.phone || "", email: m.email || "" });
                           }}>Edit</button>
-                          <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 12, padding: "2px 8px" }} onClick={async () => {
+                          <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13, padding: "2px 8px" }} onClick={async () => {
                             if (!confirm(`Remove ${m.name} from your household?`)) return;
                             try {
                               await deleteHouseholdMember(m.id);
@@ -3598,7 +3654,7 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
             ) : (
               <EmptyState icon="👥" text="No household members on file. Use the form above to add anyone living in your unit." />
             )}
-            <div style={{ marginTop: 14, padding: 12, background: T.bg, borderRadius: T.radiusSm, fontSize: 12, color: T.muted }}>
+            <div style={{ marginTop: 14, padding: 12, background: T.bg, borderRadius: T.radiusSm, fontSize: 13, color: T.muted }}>
               Changes are saved immediately. The next time you complete an income certification, your updated household will be reflected automatically.
             </div>
           </div>
@@ -3632,7 +3688,7 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 {["email", "sms", "both", "phone"].map(ch => (
                   <button key={ch} onClick={() => setCommPrefs(prev => ({ ...prev, preferredChannel: ch }))}
-                    style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, minWidth: 90, textTransform: ch === "both" ? "none" : "uppercase", fontSize: 12 }}>
+                    style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, minWidth: 90, textTransform: ch === "both" ? "none" : "uppercase", fontSize: 13 }}>
                     {ch === "sms" ? t("prefs_ch_sms") : ch === "email" ? t("prefs_ch_email") : ch === "both" ? t("prefs_ch_both") : t("prefs_ch_phone")}
                   </button>
                 ))}
@@ -3778,14 +3834,14 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
               setTab("Overview");
               if (onDataChanged) onDataChanged();
             } catch (err) { showSuccess("Error: " + (err.message || "Failed to delete resident")); }
-          }} style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13 }}>🗑 Remove Resident</button>
+          }} style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13 }}>Remove Resident</button>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 8 }}>
           <div style={{ width: 48, height: 48, borderRadius: "50%", background: T.accent, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 18, color: T.white }}>
             {selectedResident.name.split(" ").map(n => n[0]).join("")}
           </div>
           <div>
-            <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22, marginBottom: 2 }}>{selectedResident.name}</h1>
+            <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30, marginBottom: 2 }}>{selectedResident.name}</h1>
             <p style={{ ...s.sectionSub, marginBottom: 0 }}>Unit {selectedResident.unit} — {ext.status === "inactive" ? "Inactive" : "Active Resident"}</p>
           </div>
         </div>
@@ -3803,7 +3859,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                   setEditResForm({ name: selectedResident.name, phone: selectedResident.phone || "", email: selectedResident.email || "", preferredChannel: selectedResident.preferredChannel || "email", smsConsent: selectedResident.smsConsent || false, mailingStreet: selectedResident.mailingStreet || "", mailingCity: selectedResident.mailingCity || "", mailingState: selectedResident.mailingState || "CA", mailingZip: selectedResident.mailingZip || "", rentAmount: String(ext.rentAmount || ""), tenantPortion: String(ext.tenantPortion || ""), hapPayment: String(ext.hapPayment || ""), leaseStart: ext.leaseStart || "", leaseEnd: ext.leaseEnd || "", leaseType: ext.leaseType || "fixed", businessName: selectedResident.businessName || "" });
                 }
                 setEditing(!editing);
-              }}>{editing ? "Cancel" : "✏️ Edit Resident"}</button>
+              }}>{editing ? "Cancel" : "Edit Resident"}</button>
               <button style={{ ...s.btn("ghost"), color: ext.status === "inactive" ? T.success : T.danger }} onClick={async () => {
                 const newStatus = ext.status === "inactive" ? "active" : "inactive";
                 try {
@@ -3814,7 +3870,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                   console.warn(err);
                   showSuccess("Error: " + (err.message || "Failed to update status"));
                 }
-              }}>{ext.status === "inactive" ? "✅ Reactivate" : "🚫 Deactivate"}</button>
+              }}>{ext.status === "inactive" ? "✅ Reactivate" : "Deactivate"}</button>
               {selectedResident.email && (
                 <button style={s.btn("ghost")} onClick={async () => {
                   if (!selectedResident.email) { showSuccess("No email address on file"); return; }
@@ -3828,7 +3884,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                   } catch (err) {
                     showSuccess("Error: " + (err.message || "Failed to send"));
                   }
-                }}>📧 Send Welcome Email</button>
+                }}>Send Welcome Email</button>
               )}
             </div>
             <div style={s.grid("1fr 1fr", mobile)}>
@@ -3840,7 +3896,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                   <div style={{ marginBottom: 10 }}><label style={s.label}>Phone</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={ef.phone || ""} onChange={e => setEditResForm(f => ({ ...f, phone: e.target.value }))} /></div>
                   <div style={{ marginBottom: 10 }}><label style={s.label}>Email</label><input type="email" style={{ ...s.mInput(mobile), width: "100%" }} value={ef.email || ""} onChange={e => setEditResForm(f => ({ ...f, email: e.target.value }))} /></div>
                   <div style={{ marginBottom: 10 }}><label style={s.label}>Preferred Channel</label><select style={{ ...s.mSelect(mobile), width: "100%" }} value={ef.preferredChannel || "email"} onChange={e => setEditResForm(f => ({ ...f, preferredChannel: e.target.value }))}><option value="email">Email</option><option value="sms">SMS</option><option value="both">Email + SMS</option><option value="phone">Phone</option></select></div>
-                  <div style={{ marginBottom: 10, padding: "8px 12px", background: selectedResident.smsConsent ? T.successDim : T.warnDim, borderRadius: T.radiusSm, fontSize: 12, color: selectedResident.smsConsent ? T.success : T.warn }}>
+                  <div style={{ marginBottom: 10, padding: "8px 12px", background: selectedResident.smsConsent ? T.successDim : T.warnDim, borderRadius: T.radiusSm, fontSize: 13, color: selectedResident.smsConsent ? T.success : T.warn }}>
                     {selectedResident.smsConsent ? "✓ SMS consent recorded by resident" : "⚠ SMS consent not yet provided by resident — resident must opt in from their portal"}
                   </div>
                   <div style={{ fontWeight: 600, fontSize: 13, marginTop: 12, marginBottom: 6, color: T.muted }}>Mailing Address</div>
@@ -3981,10 +4037,10 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                     <div>
                       <span style={{ fontWeight: 600 }}>{m.name}</span>
                       <span style={{ color: T.muted, fontSize: 13, marginLeft: 10 }}>{m.relationship}</span>
-                      {m.phone && <span style={{ color: T.dim, fontSize: 12, marginLeft: 14 }}>{m.phone}</span>}
-                      {m.email && <span style={{ color: T.dim, fontSize: 12, marginLeft: 14 }}>{m.email}</span>}
+                      {m.phone && <span style={{ color: T.dim, fontSize: 13, marginLeft: 14 }}>{m.phone}</span>}
+                      {m.email && <span style={{ color: T.dim, fontSize: 13, marginLeft: 14 }}>{m.email}</span>}
                     </div>
-                    <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 11, padding: "2px 8px" }} onClick={async () => {
+                    <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13, padding: "2px 8px" }} onClick={async () => {
                       try {
                         await deleteHouseholdMember(m.id);
                         setHouseholdMembers(prev => prev.filter(x => x.id !== m.id));
@@ -4004,12 +4060,12 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
             <div>
               <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}` }}>
                 <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 15 }}>Invite to Portal</div>
-                <p style={{ fontSize: 12, color: T.muted, marginTop: 0, marginBottom: 14 }}>
+                <p style={{ fontSize: 13, color: T.muted, marginTop: 0, marginBottom: 14 }}>
                   Each person you invite here gets their own login but shares this unit's rent ledger, maintenance requests, lease docs, and income certification.
                 </p>
                 {householdMembers.length > 0 && (
                   <div style={{ marginBottom: 14, padding: 10, background: T.bg, borderRadius: T.radiusSm, border: `1px solid ${T.border}` }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>
                       Household Members on File — click to quick-fill
                     </div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -4021,7 +4077,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                         return (
                           <button key={hm.id} type="button" disabled={alreadyInvited} onClick={() => setInviteResForm({ firstName: fn, lastName: ln, email: hm.email || "", phone: hm.phone || "" })}
                             style={{
-                              padding: "6px 10px", fontSize: 12, fontWeight: 600, borderRadius: T.radiusSm,
+                              padding: "6px 10px", fontSize: 13, fontWeight: 600, borderRadius: T.radiusSm,
                               cursor: alreadyInvited ? "not-allowed" : "pointer",
                               background: alreadyInvited ? T.dimLight : T.surface,
                               color: alreadyInvited ? T.dim : T.text,
@@ -4031,7 +4087,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                             title={alreadyInvited ? "This person already has a portal login" : `Use ${hm.name}'s info`}
                           >
                             {hm.name} <span style={{ color: T.muted, fontWeight: 400 }}>· {hm.relationship}</span>{alreadyInvited ? <span style={{ color: T.success, marginLeft: 4 }}> ✓ invited</span> : ""}
-                            {hm.phone && <div style={{ fontSize: 11, color: T.muted, fontWeight: 400 }}>{hm.phone}{hm.email ? ` · ${hm.email}` : ""}</div>}
+                            {hm.phone && <div style={{ fontSize: 13, color: T.muted, fontWeight: 400 }}>{hm.phone}{hm.email ? ` · ${hm.email}` : ""}</div>}
                           </button>
                         );
                       })}
@@ -4088,12 +4144,12 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                           <td style={s.td}>{u.email}</td>
                           <td style={s.td}>
                             <span style={s.badge(T.successDim, T.success)}>Active</span>
-                            <span style={{ fontSize: 11, color: T.muted, marginLeft: 8 }}>
+                            <span style={{ fontSize: 13, color: T.muted, marginLeft: 8 }}>
                               {u.created_at ? `Invited ${new Date(u.created_at).toLocaleDateString()}` : ""}
                             </span>
                           </td>
                           <td style={s.td}>
-                            <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 12, padding: "2px 8px" }} onClick={async () => {
+                            <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13, padding: "2px 8px" }} onClick={async () => {
                               if (!confirm(`Revoke portal access for ${u.email}? They will no longer be able to sign in.`)) return;
                               try {
                                 await deleteUserProfile(u.id);
@@ -4123,7 +4179,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                 <DetailRow label="Lease Start" value={ext.leaseStart || "—"} />
                 <DetailRow label="Lease End" value={ext.leaseEnd || "—"} />
                 {ext.leaseEnd && new Date(ext.leaseEnd) < new Date() && (
-                  <div style={{ marginTop: 10, padding: "8px 12px", background: T.dangerDim, borderRadius: T.radiusSm, fontSize: 12, color: T.danger, fontWeight: 600 }}>Lease expired — renewal needed</div>
+                  <div style={{ marginTop: 10, padding: "8px 12px", background: T.dangerDim, borderRadius: T.radiusSm, fontSize: 13, color: T.danger, fontWeight: 600 }}>Lease expired — renewal needed</div>
                 )}
               </div>
               <div style={s.card}>
@@ -4134,8 +4190,8 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                 {ext.rentAmount && (
                   <div style={{ marginTop: 12, padding: 10, background: T.bg, borderRadius: T.radiusSm }}>
                     <div style={{ display: "flex", gap: 4 }}>
-                      <div style={{ width: `${((ext.hapPayment || 0) / ext.rentAmount) * 100}%`, height: 20, background: THEMES.light.success, borderRadius: "4px 0 0 4px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: T.white, fontWeight: 600 }}>HAP</div>
-                      <div style={{ width: `${((ext.tenantPortion || 0) / ext.rentAmount) * 100}%`, height: 20, background: THEMES.light.accent, borderRadius: "0 4px 4px 0", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: T.white, fontWeight: 600 }}>Tenant</div>
+                      <div style={{ width: `${((ext.hapPayment || 0) / ext.rentAmount) * 100}%`, height: 20, background: THEMES.light.success, borderRadius: "4px 0 0 4px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, color: T.white, fontWeight: 600 }}>HAP</div>
+                      <div style={{ width: `${((ext.tenantPortion || 0) / ext.rentAmount) * 100}%`, height: 20, background: THEMES.light.accent, borderRadius: "0 4px 4px 0", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, color: T.white, fontWeight: 600 }}>Tenant</div>
                     </div>
                   </div>
                 )}
@@ -4144,8 +4200,8 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
             <div style={s.card}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
                 <div style={{ fontWeight: 700, fontSize: 15 }}>Documents</div>
-                <label style={{ ...s.btn("primary"), fontSize: 12, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  📎 Upload Document
+                <label style={{ ...s.btn("primary"), fontSize: 13, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  Upload Document
                   <input type="file" accept=".pdf,.doc,.docx,.jpg,.png" style={{ display: "none" }} onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (!file || !selectedResident._uuid) return;
@@ -4184,7 +4240,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                                   } catch (err) { showSuccess("Error opening file"); }
                                 } else { showSuccess("No file stored — metadata only"); }
                               }}>View</button>
-                              <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 11 }} onClick={async () => {
+                              <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13 }} onClick={async () => {
                                 try { await deleteLeaseDocument(d.id); showSuccess("Deleted"); await loadResidentExtra(); } catch (err) { showSuccess("Error: " + err.message); }
                               }}>Delete</button>
                             </div>
@@ -4214,7 +4270,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                 </div>
                 {(Array.isArray(m.notes) ? m.notes : []).length > 0 && (
                   <div style={{ marginTop: 10, padding: 10, background: T.bg, borderRadius: T.radiusSm }}>
-                    {(Array.isArray(m.notes) ? m.notes : []).map((n, i) => <div key={i} style={{ fontSize: 12, marginBottom: 4 }}><span style={{ fontWeight: 600 }}>{n.by}</span> ({n.date}): {n.text}</div>)}
+                    {(Array.isArray(m.notes) ? m.notes : []).map((n, i) => <div key={i} style={{ fontSize: 13, marginBottom: 4 }}><span style={{ fontWeight: 600 }}>{n.by}</span> ({n.date}): {n.text}</div>)}
                   </div>
                 )}
               </div>
@@ -4250,7 +4306,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>Starting Balance</div>
-                  <div style={{ fontSize: 12, color: T.muted }}>Amount owed from before HomeBase</div>
+                  <div style={{ fontSize: 13, color: T.muted }}>Amount owed from before HomeBase</div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontSize: 14 }}>$</span>
@@ -4258,7 +4314,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                     defaultValue={sb || ""}
                     id={`starting-bal-${selectedResident.id}`}
                     style={{ ...s.mInput(mobile), width: 120, fontSize: 13 }} />
-                  <button style={{ ...s.btn("primary"), fontSize: 12, padding: "6px 14px" }} onClick={async () => {
+                  <button style={{ ...s.btn("primary"), fontSize: 13, padding: "6px 14px" }} onClick={async () => {
                     const input = document.getElementById(`starting-bal-${selectedResident.id}`);
                     const val = parseFloat(input?.value) || 0;
                     try {
@@ -4280,7 +4336,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                   <div><label style={s.label}>Amount ($)</label><input type="number" min="0" step="0.01" placeholder="0.00" value={payForm.amount} onChange={e => setPayForm(f => ({ ...f, amount: e.target.value }))} style={{ ...s.mInput(mobile), width: "100%" }} /></div>
                   <div><label style={s.label}>Method</label><select style={{ ...s.mSelect(mobile), width: "100%" }} value={payForm.method} onChange={e => setPayForm(f => ({ ...f, method: e.target.value }))}><option value="cash">Cash</option><option value="check">Check</option><option value="money_order">Money Order</option></select></div>
                   <div><label style={s.label}>Date Received</label><input type="date" value={payForm.date} onChange={e => setPayForm(f => ({ ...f, date: e.target.value, month: (!f.month || f.month === f.date?.slice(0, 7)) ? e.target.value.slice(0, 7) : f.month }))} style={{ ...s.mInput(mobile), width: "100%" }} /></div>
-                  <div><label style={s.label}>Applies To</label><input type="month" value={payForm.month || payForm.date?.slice(0, 7) || ""} onChange={e => setPayForm(f => ({ ...f, month: e.target.value }))} style={{ ...s.mInput(mobile), width: "100%" }} /><div style={{ fontSize: 11, color: T.muted, marginTop: 4 }}>Billing month this covers</div></div>
+                  <div><label style={s.label}>Applies To</label><input type="month" value={payForm.month || payForm.date?.slice(0, 7) || ""} onChange={e => setPayForm(f => ({ ...f, month: e.target.value }))} style={{ ...s.mInput(mobile), width: "100%" }} /><div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>Billing month this covers</div></div>
                 </div>
                 );
               })()}
@@ -4314,7 +4370,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
             {rentHistory.length > 0 && (
               <div style={s.card}>
                 <div style={{ fontWeight: 700, marginBottom: 4, fontSize: 15 }}>Rent History ({rentHistory.length} months)</div>
-                <div style={{ fontSize: 12, color: T.muted, marginBottom: 14 }}>
+                <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>
                   Every month since the lease started. Payments were first recorded in {trackedFrom}; earlier months are listed for completeness but have no records, so they are not counted as missed.
                 </div>
                 <SortableTable mobile={mobile} keyField="_key" columns={[
@@ -4388,8 +4444,8 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                           <span style={s.badge((statusColors[dep.status] || T.info) + "22", statusColors[dep.status] || T.info)}>{(dep.status || "held").replace("_", " ")}</span>
                         </div>
                         <div style={{ display: "flex", gap: 8 }}>
-                          {dep.status === "held" && <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }} onClick={() => { setSelectedDeposit(dep); setRefundForm({ refundAmount: String(dep.amount), deductions: deductions, newDeduction: "", newDeductionAmt: "" }); }}>Process Return</button>}
-                          <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px", color: T.danger }} onClick={async () => { if (confirm("Delete this deposit record?")) { try { await deleteTenantDeposit(dep.id); setResidentDeposits(prev => prev.filter(d => d.id !== dep.id)); LIVE_DEPOSITS = LIVE_DEPOSITS.filter(d => d.id !== dep.id); showSuccess("Deposit deleted"); } catch (err) { showSuccess("Error: " + err.message); } } }}>Delete</button>
+                          {dep.status === "held" && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => { setSelectedDeposit(dep); setRefundForm({ refundAmount: String(dep.amount), deductions: deductions, newDeduction: "", newDeductionAmt: "" }); }}>Process Return</button>}
+                          <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px", color: T.danger }} onClick={async () => { if (confirm("Delete this deposit record?")) { try { await deleteTenantDeposit(dep.id); setResidentDeposits(prev => prev.filter(d => d.id !== dep.id)); LIVE_DEPOSITS = LIVE_DEPOSITS.filter(d => d.id !== dep.id); showSuccess("Deposit deleted"); } catch (err) { showSuccess("Error: " + err.message); } } }}>Delete</button>
                         </div>
                       </div>
                       <div style={{ fontSize: 13, color: T.muted }}>
@@ -4399,7 +4455,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                       </div>
                       {deductions.length > 0 && (
                         <div style={{ marginTop: 6, paddingLeft: 12 }}>
-                          {deductions.map((d, i) => <div key={i} style={{ fontSize: 12, color: T.dim }}>— {d.description}: ${parseFloat(d.amount).toFixed(2)}</div>)}
+                          {deductions.map((d, i) => <div key={i} style={{ fontSize: 13, color: T.dim }}>— {d.description}: ${parseFloat(d.amount).toFixed(2)}</div>)}
                         </div>
                       )}
                     </div>
@@ -4497,15 +4553,15 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
             <div style={{ ...s.card, borderLeft: `3px solid ${T.info}`, marginBottom: 16 }}>
               <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Send Message to {selectedResident.name.split(" ")[0]}</div>
               <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-                {[{ id: "email", label: "📧 Email" }, { id: "sms", label: "📱 SMS" }, { id: "both", label: "📧+📱 Both" }].map(ch => (
-                  <button key={ch.id} onClick={() => setMsgChannel(ch.id)} style={{ ...s.btn(msgChannel === ch.id ? "primary" : "ghost"), fontSize: 12 }}>{ch.label}</button>
+                {[{ id: "email", label: "Email" }, { id: "sms", label: "SMS" }, { id: "both", label: "+Both" }].map(ch => (
+                  <button key={ch.id} onClick={() => setMsgChannel(ch.id)} style={{ ...s.btn(msgChannel === ch.id ? "primary" : "ghost"), fontSize: 13 }}>{ch.label}</button>
                 ))}
               </div>
               {(msgChannel) !== "sms" && (
                 <div style={{ marginBottom: 14 }}><label style={s.label}>Subject</label><input type="text" placeholder="e.g. Lease renewal reminder" value={msgSubject} onChange={e => setMsgSubject(e.target.value)} style={{ ...s.mInput(mobile), width: "100%" }} /></div>
               )}
               <div style={{ marginBottom: 14 }}><label style={s.label}>{(msgChannel) === "sms" ? "SMS Message (160 chars)" : "Message"}</label><textarea placeholder="Type your message..." value={msgBody} onChange={e => setMsgBody(e.target.value)} style={{ ...s.mInput(mobile), width: "100%", minHeight: (msgChannel) === "sms" ? 60 : 80, resize: "vertical" }} />
-                {(msgChannel) === "sms" && <div style={{ fontSize: 11, color: msgBody.length > 160 ? T.danger : T.dim, marginTop: 4 }}>{msgBody.length}/160</div>}
+                {(msgChannel) === "sms" && <div style={{ fontSize: 13, color: msgBody.length > 160 ? T.danger : T.dim, marginTop: 4 }}>{msgBody.length}/160</div>}
               </div>
               <button disabled={!msgBody.trim() || ((msgChannel) !== "sms" && !msgSubject.trim())} onClick={async () => {
                 const channel = msgChannel;
@@ -4534,9 +4590,9 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                   setMsgSubject(""); setMsgBody("");
                 } catch (err) { showSuccess("Error: " + err.message); }
               }} style={{ ...s.mBtn("primary", mobile) }}>Send {(msgChannel) === "both" ? "Email + SMS" : (msgChannel) === "sms" ? "SMS" : "Email"}</button>
-              {msgChannel !== "email" && !selectedResident.phone && <div style={{ color: T.warn, fontSize: 12, marginTop: 8 }}>⚠ No phone number on file for this resident</div>}
-              {msgChannel !== "email" && selectedResident.phone && !selectedResident.smsConsent && <div style={{ color: T.warn, fontSize: 12, marginTop: 8 }}>⚠ SMS consent not recorded. Go to Edit Resident → Preferred Channel to record opt-in.</div>}
-              {(msgChannel) !== "sms" && !selectedResident.email && <div style={{ color: T.warn, fontSize: 12, marginTop: 8 }}>⚠ No email on file for this resident</div>}
+              {msgChannel !== "email" && !selectedResident.phone && <div style={{ color: T.warn, fontSize: 13, marginTop: 8 }}>⚠ No phone number on file for this resident</div>}
+              {msgChannel !== "email" && selectedResident.phone && !selectedResident.smsConsent && <div style={{ color: T.warn, fontSize: 13, marginTop: 8 }}>⚠ SMS consent not recorded. Go to Edit Resident → Preferred Channel to record opt-in.</div>}
+              {(msgChannel) !== "sms" && !selectedResident.email && <div style={{ color: T.warn, fontSize: 13, marginTop: 8 }}>⚠ No email on file for this resident</div>}
             </div>
             {resThreads.length === 0 ? <EmptyState icon="💬" text="No communication threads yet" /> : resThreads.sort((a, b) => new Date(b.lastDate) - new Date(a.lastDate)).map(t => (
               <div key={t.id} style={s.card}>
@@ -4549,7 +4605,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                   </div>
                 </div>
                 <div style={{ fontSize: 13, color: T.muted, marginBottom: 4 }}>{t.lastMessage}</div>
-                <div style={{ fontSize: 12, color: T.dim }}>{new Date(t.lastDate).toLocaleDateString()}</div>
+                <div style={{ fontSize: 13, color: T.dim }}>{new Date(t.lastDate).toLocaleDateString()}</div>
               </div>
             ))}
           </div>
@@ -4567,8 +4623,8 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                   <span style={{ fontWeight: 600, fontSize: 14 }}>{n.by}</span>
                   <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    <span style={{ color: T.dim, fontSize: 12 }}>{n.date}</span>
-                    <button style={{ ...s.btn("ghost"), fontSize: 11, padding: "2px 8px", color: T.danger }} onClick={() => {
+                    <span style={{ color: T.dim, fontSize: 13 }}>{n.date}</span>
+                    <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px", color: T.danger }} onClick={() => {
                       onAddAdminNote(selectedResident.id, resNotes.filter(x => x.id !== n.id), true);
                       showSuccess("Note deleted");
                     }}>Delete</button>
@@ -4586,10 +4642,10 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4, flexWrap: "wrap", gap: 8 }}>
-        <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22, marginBottom: 0 }}>Primary Residents</h1>
+        <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30, marginBottom: 0 }}>Primary Residents</h1>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={() => setShowAddForm(v => !v)} style={{ ...s.btn(showAddForm ? "ghost" : "primary"), fontSize: 13 }}>
-            {showAddForm ? "Cancel" : "➕ Add Resident"}
+            {showAddForm ? "Cancel" : "Add Resident"}
           </button>
           <ExportButton mobile={mobile} onClick={() => generateCSV(
           [{ label: "Name", key: "name" }, { label: "Unit", key: "unit" }, { label: "BR", key: "bedrooms" }, { label: "Rent", key: "rentAmount" }, { label: "Lease Start", key: "leaseStart" }, { label: "Lease End", key: "leaseEnd" }, { label: "Phone", key: "phone" }, { label: "Email", key: "email" }],
@@ -4667,13 +4723,13 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
         return (<>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <p style={{ ...s.sectionSub, marginBottom: 0 }}>{propLabel} — {fr.length} Residents{hideInactive && inactiveCount > 0 ? ` (${inactiveCount} inactive hidden)` : ""}</p>
-        {inactiveCount > 0 && <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }} onClick={() => setHideInactive(h => !h)}>{hideInactive ? `Show ${inactiveCount} Inactive` : "Hide Inactive"}</button>}
+        {inactiveCount > 0 && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setHideInactive(h => !h)}>{hideInactive ? `Show ${inactiveCount} Inactive` : "Hide Inactive"}</button>}
       </div>
       <SuccessMessage message={success} />
       <SortableTable
         mobile={mobile}
         columns={[
-          { key: "name", label: "Name", render: (v, row) => <div><span style={{ fontWeight: 600 }}>{v}</span>{row.businessName ? <div style={{ fontSize: 12, color: T.muted }}>{row.businessName}</div> : null}</div> },
+          { key: "name", label: "Name", render: (v, row) => <div><span style={{ fontWeight: 600 }}>{v}</span>{row.businessName ? <div style={{ fontSize: 13, color: T.muted }}>{row.businessName}</div> : null}</div> },
           ...(selectedProperty === "all" ? [{ key: "propertyId", label: "Property", render: v => getProperty(v)?.name || v, filterOptions: [...new Set(LIVE_RESIDENTS.map(r => getProperty(r.propertyId)?.name).filter(Boolean))], filterValue: row => getProperty(row.propertyId)?.name || "" }] : []),
           { key: "unit", label: "Unit" },
           { key: "bedrooms", label: "BR", render: (v, row) => row.unitType === "commercial" ? "—" : (v ? `${v}BR` : "—") },
@@ -4733,7 +4789,7 @@ const PropertyCard = ({ p, mobile, onSelect, maintenance = [] }) => {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
         <div>
           <div style={{ fontWeight: 700, fontSize: 16 }}>{p.name}</div>
-          <div style={{ fontSize: 12, color: T.muted }}>{p.address}</div>
+          <div style={{ fontSize: 13, color: T.muted }}>{p.address}</div>
         </div>
         <span style={s.badge(T.accentDim, T.accent)}>{p.type}</span>
       </div>
@@ -4744,19 +4800,19 @@ const PropertyCard = ({ p, mobile, onSelect, maintenance = [] }) => {
           { label: "Occupancy", value: `${occupancy}%`, color: occupancy >= 90 ? T.success : T.warn },
           { label: "Open W/O", value: openMaint, color: openMaint > 0 ? T.warn : T.success },
         ].map(stat => (
-          <div key={stat.label} style={{ flex: 1, minWidth: 70, padding: "8px 10px", background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
-            <div style={{ fontSize: 18, fontWeight: 700, color: stat.color }}>{stat.value}</div>
-            <div style={{ fontSize: 10, color: T.muted }}>{stat.label}</div>
+          <div key={stat.label} style={{ flex: 1, minWidth: 70, padding: "12px 10px", background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
+            <div style={{ fontFamily: FONT_DISPLAY, fontSize: 22, fontWeight: 600, color: stat.color, lineHeight: 1.1 }}>{stat.value}</div>
+            <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{stat.label}</div>
           </div>
         ))}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderTop: `1px solid ${T.borderLight}` }}>
-        <div style={{ fontSize: 12, color: T.muted }}>Rent Roll: <span style={{ fontWeight: 600, color: T.text }}>${rentRoll.toLocaleString()}/mo</span></div>
-        <div style={{ fontSize: 12, color: T.muted }}>Collection: <span style={{ fontWeight: 600, color: collRate >= 95 ? T.success : collRate >= 80 ? T.warn : T.danger }}>{collRate}%</span></div>
+        <div style={{ fontSize: 13, color: T.muted }}>Rent Roll: <span style={{ fontWeight: 600, color: T.text }}>${rentRoll.toLocaleString()}/mo</span></div>
+        <div style={{ fontSize: 13, color: T.muted }}>Collection: <span style={{ fontWeight: 600, color: collRate >= 95 ? T.success : collRate >= 80 ? T.warn : T.danger }}>{collRate}%</span></div>
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
-        <div style={{ fontSize: 12, color: T.dim }}>Manager: {p.manager}</div>
-        {onSelect && <span style={{ fontSize: 12, color: T.accent, fontWeight: 600 }}>View Details →</span>}
+        <div style={{ fontSize: 13, color: T.dim }}>Manager: {p.manager}</div>
+        {onSelect && <span style={{ fontSize: 13, color: T.accent, fontWeight: 600 }}>View Details →</span>}
       </div>
     </div>
   );
@@ -4784,10 +4840,10 @@ const PropertySingleView = ({ p, mobile }) => (
         <div style={{ marginTop: 16, padding: 12, background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
           <div style={{ display: "flex", justifyContent: "center", gap: 4, marginBottom: 8 }}>
             {Object.entries(p.unitBreakdown).map(([type, count]) => (
-              <div key={type} style={{ width: `${(count / p.totalUnits) * 200}px`, height: 24, background: type === "1BR" ? T.accent : type === "2BR" ? T.success : type === "3BR" ? T.warn : T.info, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 600, color: T.white }}>{count}</div>
+              <div key={type} style={{ width: `${(count / p.totalUnits) * 200}px`, height: 24, background: type === "1BR" ? T.accent : type === "2BR" ? T.success : type === "3BR" ? T.warn : T.info, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 600, color: T.white }}>{count}</div>
             ))}
           </div>
-          <div style={{ fontSize: 11, color: T.dim }}>Unit distribution</div>
+          <div style={{ fontSize: 13, color: T.dim }}>Unit distribution</div>
         </div>
       </div>
     </div>
@@ -4853,11 +4909,11 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
           <div>
-            <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>Property Portfolio</h1>
+            <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Property Portfolio</h1>
             <p style={s.sectionSub}>BCLT — {LIVE_PROPERTIES.length} Properties · {totalUnits} Units · {totalSF.toLocaleString()} SF</p>
           </div>
           <button onClick={() => setShowAddProp(v => !v)} style={{ ...s.btn(showAddProp ? "ghost" : "primary"), fontSize: 13 }}>
-            {showAddProp ? "Cancel" : "➕ Add Property"}
+            {showAddProp ? "Cancel" : "Add Property"}
           </button>
         </div>
         {showAddProp && (
@@ -4931,15 +4987,15 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
       {onSelectProperty && <button onClick={() => onSelectProperty("all", "property")} style={{ ...s.btn("ghost"), marginBottom: 12, fontSize: 13 }}>← All Properties</button>}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
         <div>
-          <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>{p.name}</h1>
+          <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>{p.name}</h1>
           <p style={s.sectionSub}>{p.address}</p>
         </div>
         {onSelectProperty && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button style={s.btn()} onClick={() => onSelectProperty(selectedProperty, "residents")}>👥 Residents ({propResidents.length})</button>
-            <button style={s.btn("ghost")} onClick={() => onSelectProperty(selectedProperty, "financial")}>💰 Financials</button>
-            <button style={s.btn("ghost")} onClick={() => setShowAddUnit(v => !v)}>{showAddUnit ? "Cancel" : "🏠 Add Unit"}</button>
-            <button style={s.btn("ghost")} onClick={() => { setShowAddProp(v => !v); }}>{showAddProp ? "Cancel" : "➕ Add Property"}</button>
+            <button style={s.btn()} onClick={() => onSelectProperty(selectedProperty, "residents")}>Residents ({propResidents.length})</button>
+            <button style={s.btn("ghost")} onClick={() => onSelectProperty(selectedProperty, "financial")}>Financials</button>
+            <button style={s.btn("ghost")} onClick={() => setShowAddUnit(v => !v)}>{showAddUnit ? "Cancel" : "Add Unit"}</button>
+            <button style={s.btn("ghost")} onClick={() => { setShowAddProp(v => !v); }}>{showAddProp ? "Cancel" : "Add Property"}</button>
             <button style={{ ...s.btn("ghost"), color: T.danger }} onClick={async () => {
               if (!confirm(`Delete "${p.name}" and all its units? This cannot be undone.`)) return;
               try {
@@ -4947,15 +5003,15 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                 if (onDataRefresh) await onDataRefresh();
                 if (onSelectProperty) onSelectProperty("all", "property");
               } catch (err) { alert("Error: " + err.message); }
-            }}>🗑️ Delete Property</button>
+            }}>Delete Property</button>
           </div>
         )}
       </div>
       {/* Financials roll-up for this property */}
       <div style={{ ...s.card, marginBottom: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>💰 Financials <span style={{ fontSize: 11, color: T.muted, fontWeight: 400 }}>· current month</span></div>
-          {onSelectProperty && <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }} onClick={() => onSelectProperty(selectedProperty, "financial")}>Full report →</button>}
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Financials <span style={{ fontSize: 13, color: T.muted, fontWeight: 400 }}>· current month</span></div>
+          {onSelectProperty && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => onSelectProperty(selectedProperty, "financial")}>Full report →</button>}
         </div>
         <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap", marginBottom: outstanding > 0 ? 16 : 0 }}>
           <StatCard label="Monthly Rent" value={`$${monthlyRent.toLocaleString()}`} accent={T.accent} mobile={mobile} />
@@ -4967,7 +5023,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
         </div>
         {topDelinquent.length > 0 && (
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Top delinquencies</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Top delinquencies</div>
             <table style={s.table}>
               <thead><tr>{["Resident", "Unit", "Months Behind", "Balance"].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
               <tbody>
@@ -4988,8 +5044,8 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
       {/* Maintenance for this property */}
       <div style={{ ...s.card, marginBottom: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>🔧 Maintenance — Open</div>
-          {setPage && <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }} onClick={() => setPage("maintenance")}>See all →</button>}
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Maintenance — Open</div>
+          {setPage && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setPage("maintenance")}>See all →</button>}
         </div>
         {(() => {
           const propMaint = maintenance.filter(m => m.propertyId === selectedProperty && MAINT_OPEN(m));
@@ -5004,7 +5060,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                     onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}>
                     <td style={s.td}>
                       <div style={{ fontWeight: 600, color: T.accent }}>{m.description}</div>
-                      <div style={{ fontSize: 10, color: T.dim, marginTop: 2 }}>{m.id}</div>
+                      <div style={{ fontSize: 13, color: T.dim, marginTop: 2 }}>{m.id}</div>
                     </td>
                     <td style={s.td}>{m.residentName || m.requesterName || "—"}</td>
                     <td style={s.td}>{m.unit || "—"}</td>
@@ -5023,8 +5079,8 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
       {/* Recent Communications */}
       <div style={{ ...s.card, marginBottom: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>💬 Recent Communications</div>
-          {setPage && <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }} onClick={() => setPage("communications")}>See all →</button>}
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Recent Communications</div>
+          {setPage && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setPage("communications")}>See all →</button>}
         </div>
         {(() => {
           const propResIds = new Set(propResidents.map(r => r.id));
@@ -5040,13 +5096,13 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
               <div key={t.id} onClick={() => setPage && setPage("communications")} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${T.borderLight}`, cursor: setPage ? "pointer" : "default" }}>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>{t.subject}</div>
-                  <div style={{ fontSize: 12, color: T.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {isBroadcast ? "📢 Broadcast" : (resident?.name || "Resident")} · {t.lastMessage}
+                  <div style={{ fontSize: 13, color: T.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {isBroadcast ? "Broadcast" : (resident?.name || "Resident")} · {t.lastMessage}
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0, marginLeft: 12 }}>
                   {t.unread > 0 && <span style={{ width: 8, height: 8, borderRadius: "50%", background: T.accent }} />}
-                  <span style={{ fontSize: 11, color: T.dim }}>{new Date(t.lastDate).toLocaleDateString()}</span>
+                  <span style={{ fontSize: 13, color: T.dim }}>{new Date(t.lastDate).toLocaleDateString()}</span>
                 </div>
               </div>
             );
@@ -5060,10 +5116,10 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
         return (
           <div style={{ ...s.card, marginBottom: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
-              <div style={{ fontWeight: 700, fontSize: 15 }}>🏠 Property Details</div>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>Property Details</div>
               {detailsTab === "Overview" && (
                 <button style={s.btn("ghost")} onClick={() => { setShowEditProp(v => !v); if (!showEditProp) setEditPropForm({ name: p.name, address: p.address, type: p.type, totalUnits: String(p.totalUnits || ""), totalSF: String(p.totalSF || ""), lotSize: p.lotSize || "", yearBuilt: String(p.yearBuilt || ""), adaUnits: String(p.adaUnits || ""), manager: p.manager || "", managerPhone: p.managerPhone || "", managerEmail: p.managerEmail || "", officeHours: p.officeHours || "" }); }}>
-                  {showEditProp ? "Cancel" : "✏️ Edit"}
+                  {showEditProp ? "Cancel" : "Edit"}
                 </button>
               )}
             </div>
@@ -5126,7 +5182,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10 }}>
                   <div style={{ fontSize: 13, color: T.muted }}>Plans, manuals, regulatory agreements, insurance, inspection reports, etc.</div>
-                  <button style={{ ...s.btn(showAddDoc ? "ghost" : "primary"), fontSize: 12, padding: "4px 12px" }} onClick={() => setShowAddDoc(v => !v)}>{showAddDoc ? "Cancel" : "➕ Upload"}</button>
+                  <button style={{ ...s.btn(showAddDoc ? "ghost" : "primary"), fontSize: 13, padding: "4px 12px" }} onClick={() => setShowAddDoc(v => !v)}>{showAddDoc ? "Cancel" : "Upload"}</button>
                 </div>
                 {showAddDoc && (
                   <div style={{ padding: 14, background: T.bg, borderRadius: T.radiusSm, marginBottom: 14 }}>
@@ -5179,19 +5235,19 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                           <tr key={d.id}>
                             <td style={s.td}><span style={{ fontWeight: 600 }}>{d.name}</span></td>
                             <td style={s.td}><span style={s.badge(T.accentDim, T.accent)}>{typeLabels[d.doc_type] || d.doc_type}</span></td>
-                            <td style={{ ...s.td, color: T.muted, fontSize: 12, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>{d.notes || "—"}</td>
-                            <td style={{ ...s.td, fontSize: 12, color: T.muted }}>{d.uploaded_at ? new Date(d.uploaded_at).toLocaleDateString() : "—"}</td>
+                            <td style={{ ...s.td, color: T.muted, fontSize: 13, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>{d.notes || "—"}</td>
+                            <td style={{ ...s.td, fontSize: 13, color: T.muted }}>{d.uploaded_at ? new Date(d.uploaded_at).toLocaleDateString() : "—"}</td>
                             <td style={s.td}>
                               <div style={{ display: "flex", gap: 6 }}>
-                                <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }} onClick={async () => {
+                                <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={async () => {
                                   try { const url = await getPropertyDocumentUrl(d.path); if (url) window.open(url, "_blank"); else showUnitSuccess("Could not generate link"); }
                                   catch (err) { showUnitSuccess("Error: " + err.message); }
                                 }}>Open</button>
-                                <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px", color: T.danger }} onClick={async () => {
+                                <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px", color: T.danger }} onClick={async () => {
                                   if (!confirm(`Delete "${d.name}"?`)) return;
                                   try { await deletePropertyDocument(d.id, d.path); setPropDocs(prev => prev.filter(x => x.id !== d.id)); showUnitSuccess("Deleted"); }
                                   catch (err) { showUnitSuccess("Error: " + err.message); }
-                                }}>🗑</button>
+                                }}></button>
                               </div>
                             </td>
                           </tr>
@@ -5314,11 +5370,11 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                         e.stopPropagation();
                         if (onSelectProperty) onSelectProperty(selectedProperty, "residents", unitResident.id);
                       }}>{unitResident.name}</button>
-                    ) : <span style={{ color: T.dim, fontSize: 12 }}>Vacant</span>}</td>
+                    ) : <span style={{ color: T.dim, fontSize: 13 }}>Vacant</span>}</td>
                     <td style={s.td}>{u.bedrooms}</td>
                     <td style={s.td}>{u.bathrooms}</td>
                     <td style={s.td}>{u.sqft || "—"}</td>
-                    <td style={s.td}>{u.ami_set_aside ? <span style={s.badge(T.accentDim, T.accent)}>{u.ami_set_aside}</span> : <span style={{ color: T.dim, fontSize: 12 }}>—</span>}</td>
+                    <td style={s.td}>{u.ami_set_aside ? <span style={s.badge(T.accentDim, T.accent)}>{u.ami_set_aside}</span> : <span style={{ color: T.dim, fontSize: 13 }}>—</span>}</td>
                     <td style={s.td}>{(() => {
                       const t = u.unit_type || (u.is_rv ? "rv" : "apartment");
                       const labels = { apartment: "Apartment", house: "House", sro: "SRO", rv: "RV" };
@@ -5328,7 +5384,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                     })()}</td>
                     <td style={s.td} onClick={e => e.stopPropagation()}>
                       <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-                        <button style={{ ...s.btn("ghost"), fontSize: 11, padding: "4px 8px", color: T.danger }} onClick={async () => {
+                        <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 8px", color: T.danger }} onClick={async () => {
                           if (!confirm(`Delete unit ${u.number}?`)) return;
                           try {
                             await deleteUnit(uid);
@@ -5339,7 +5395,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                             if (onDataRefresh) onDataRefresh();
                           } catch (err) { showUnitSuccess("Error: " + err.message); }
                         }}>Delete</button>
-                        <button title="QR Code — Maintenance Request" style={{ ...s.btn("ghost"), fontSize: 11, padding: "4px 8px" }} onClick={() => setQrUnit(qrUnit === u.number ? null : u.number)}>QR Code</button>
+                        <button title="QR Code — Maintenance Request" style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 8px" }} onClick={() => setQrUnit(qrUnit === u.number ? null : u.number)}>QR Code</button>
                       </div>
                     </td>
                   </tr>
@@ -5383,7 +5439,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14, gap: 10 }}>
                     <div>
                       <h2 style={{ margin: 0, fontSize: 18 }}>Unit {u.number}</h2>
-                      <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>
+                      <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>
                         {u.bedrooms}BR / {u.bathrooms}BA
                         {u.sqft ? ` · ${u.sqft} sqft` : ""}
                         {u.ami_set_aside ? ` · ${u.ami_set_aside} AMI` : ""}
@@ -5434,7 +5490,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                             <div style={{ display: "grid", gridTemplateColumns: mobile ? "1fr" : "1fr 1fr", gap: 10 }}>
                               {(settings.rvFields || []).map(f => (
                                 <div key={f.key}>
-                                  <label style={{ ...s.label, fontSize: 11 }}>{f.label}</label>
+                                  <label style={{ ...s.label, fontSize: 13 }}>{f.label}</label>
                                   {f.type === "select" ? (
                                     <select style={{ ...s.mSelect(mobile), width: "100%" }} value={(editUnitForm.rvInfo || {})[f.key] || ""} onChange={e => setEditUnitForm(prev => ({ ...prev, rvInfo: { ...(prev.rvInfo || {}), [f.key]: e.target.value } }))}>
                                       <option value="">Select...</option>
@@ -5466,7 +5522,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                     ) : (
                       <div>
                         <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
-                          <button style={s.btn("ghost")} onClick={() => { setEditUnitForm({ number: u.number, bedrooms: String(u.bedrooms), bathrooms: String(u.bathrooms), sqft: String(u.sqft || ""), amiSetAside: u.ami_set_aside || "", unitType: u.unit_type || (u.is_rv ? "rv" : "apartment"), isRv: u.is_rv || false, rvInfo: u.rv_info || {} }); setUnitDetailModal(prev => ({ ...prev, editing: true })); }}>✏️ Edit</button>
+                          <button style={s.btn("ghost")} onClick={() => { setEditUnitForm({ number: u.number, bedrooms: String(u.bedrooms), bathrooms: String(u.bathrooms), sqft: String(u.sqft || ""), amiSetAside: u.ami_set_aside || "", unitType: u.unit_type || (u.is_rv ? "rv" : "apartment"), isRv: u.is_rv || false, rvInfo: u.rv_info || {} }); setUnitDetailModal(prev => ({ ...prev, editing: true })); }}>Edit</button>
                         </div>
                         <div style={{ ...s.grid("1fr 1fr", mobile), gap: 10, fontSize: 13 }}>
                           <div><span style={{ color: T.muted }}>Unit Number:</span> <strong>{u.number}</strong></div>
@@ -5519,8 +5575,8 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                               <td style={s.td}><strong>{a.name}</strong></td>
                               <td style={s.td}>{a.brand || "—"}</td>
                               <td style={s.td}>{a.model || "—"}</td>
-                              <td style={{ ...s.td, color: T.muted, fontSize: 12, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis" }}>{a.serial || a.notes || "—"}</td>
-                              <td style={s.td}><button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 11, padding: "2px 8px" }} onClick={async () => { if (!confirm(`Remove ${a.name}?`)) return; await saveAppliances(appliances.filter((_, idx) => idx !== i)); }}>🗑</button></td>
+                              <td style={{ ...s.td, color: T.muted, fontSize: 13, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis" }}>{a.serial || a.notes || "—"}</td>
+                              <td style={s.td}><button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13, padding: "2px 8px" }} onClick={async () => { if (!confirm(`Remove ${a.name}?`)) return; await saveAppliances(appliances.filter((_, idx) => idx !== i)); }}></button></td>
                             </tr>
                           ))}</tbody>
                         </table>
@@ -5549,7 +5605,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                               <td style={s.td}>{f.material || "—"}</td>
                               <td style={s.td}>{f.color || "—"}</td>
                               <td style={s.td}>{f.year || "—"}</td>
-                              <td style={s.td}><button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 11, padding: "2px 8px" }} onClick={async () => { if (!confirm(`Remove ${f.area} finish?`)) return; await saveFinishes(finishes.filter((_, idx) => idx !== i)); }}>🗑</button></td>
+                              <td style={s.td}><button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13, padding: "2px 8px" }} onClick={async () => { if (!confirm(`Remove ${f.area} finish?`)) return; await saveFinishes(finishes.filter((_, idx) => idx !== i)); }}></button></td>
                             </tr>
                           ))}</tbody>
                         </table>
@@ -5573,7 +5629,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                           <tbody>
                             {unitMaint.sort((a, b) => (b.submitted || "").localeCompare(a.submitted || "")).map(m => (
                               <tr key={m.id} onClick={() => { setUnitDetailModal(null); if (onOpenMaintenance) onOpenMaintenance(m.id); }} style={{ cursor: onOpenMaintenance ? "pointer" : "default" }}>
-                                <td style={s.td}><div style={{ fontWeight: 600, color: T.accent }}>{m.description}</div><div style={{ fontSize: 10, color: T.dim }}>{m.id}</div></td>
+                                <td style={s.td}><div style={{ fontWeight: 600, color: T.accent }}>{m.description}</div><div style={{ fontSize: 13, color: T.dim }}>{m.id}</div></td>
                                 <td style={s.td}>{m.category}</td>
                                 <td style={s.td}><Badge status={m.priority} type="priority" /></td>
                                 <td style={s.td}><Badge status={m.status} /></td>
@@ -5596,11 +5652,11 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                           <tbody>
                             {unitInsp.map(i => (
                               <tr key={i.id}>
-                                <td style={s.td}>{i.date}{i.timeWindow ? <span style={{ color: T.dim, fontSize: 11 }}> · {i.timeWindow}</span> : ""}</td>
+                                <td style={s.td}>{i.date}{i.timeWindow ? <span style={{ color: T.dim, fontSize: 13 }}> · {i.timeWindow}</span> : ""}</td>
                                 <td style={s.td}>{i.category}</td>
                                 <td style={s.td}>{i.inspector || "—"}</td>
                                 <td style={s.td}><Badge status={i.result === "Scheduled" ? "todo" : (i.result || "").toLowerCase()} /></td>
-                                <td style={{ ...s.td, fontSize: 12, color: (i.failedItems || []).length ? T.danger : T.dim }}>{(i.failedItems || []).length ? i.failedItems.join("; ") : (i.notes || "None")}</td>
+                                <td style={{ ...s.td, fontSize: 13, color: (i.failedItems || []).length ? T.danger : T.dim }}>{(i.failedItems || []).length ? i.failedItems.join("; ") : (i.notes || "None")}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -5618,7 +5674,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
             <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setQrUnit(null)}>
               <div style={{ background: "#fff", borderRadius: 12, padding: 24, textAlign: "center", maxWidth: 320, boxShadow: "0 8px 30px rgba(0,0,0,0.2)" }} onClick={e => e.stopPropagation()}>
                 <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>{p?.name || ""} — Unit {qrUnit}</div>
-                <div style={{ fontSize: 12, color: "#666", marginBottom: 14 }}>Scan to submit a maintenance request</div>
+                <div style={{ fontSize: 13, color: "#666", marginBottom: 14 }}>Scan to submit a maintenance request</div>
                 <QRCodeCanvas
                   id={"qr-unit-popup-" + qrUnit}
                   value={window.location.origin + window.location.pathname + "?maintenance=" + encodeURIComponent(qrUnit)}
@@ -5626,7 +5682,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                   level="M"
                   includeMargin
                 />
-                <div style={{ fontSize: 10, color: "#999", marginTop: 8, wordBreak: "break-all" }}>
+                <div style={{ fontSize: 13, color: "#999", marginTop: 8, wordBreak: "break-all" }}>
                   {window.location.origin + window.location.pathname + "?maintenance=" + encodeURIComponent(qrUnit)}
                 </div>
                 <div style={{ marginTop: 14, display: "flex", gap: 8, justifyContent: "center" }}>
@@ -5710,7 +5766,7 @@ const AdminDocuments = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty }) =
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 8 }}>
         <div>
-          <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>Document Center</h1>
+          <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Document Center</h1>
           <p style={s.sectionSub}>Manage all property and resident documents</p>
         </div>
       </div>
@@ -5816,7 +5872,7 @@ const AdminReports = ({ mobile, maintenance, vendors, unitInspections, selectedP
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
-        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>Reports & Analytics</h1><p style={s.sectionSub}>{propLabel} — reporting and data exports</p></div>
+        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Reports & Analytics</h1><p style={s.sectionSub}>{propLabel} — reporting and data exports</p></div>
         <PrintButton mobile={mobile} />
       </div>
       <div style={{ marginBottom: 14 }}><DateRangeFilter value={dateRange} onChange={setDateRange} mobile={mobile} /></div>
@@ -5884,7 +5940,7 @@ const AdminReports = ({ mobile, maintenance, vendors, unitInspections, selectedP
           <div style={s.card}>
             <div style={{ fontWeight: 700, marginBottom: 14 }}>Monthly Trend</div>
             <SparkLine points={trendPoints.length ? trendPoints : [0]} color={T.success} width={mobile ? 280 : 500} height={48} mobile={mobile} />
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: T.muted, marginTop: 6, maxWidth: mobile ? 280 : 500 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: T.muted, marginTop: 6, maxWidth: mobile ? 280 : 500 }}>
               {monthLabels.map(m => <span key={m} style={{ whiteSpace: "nowrap" }}>{new Date(m + "-15").toLocaleDateString("en", { month: "short" })}{m.slice(5) === "01" ? ` '${m.slice(2, 4)}` : ""}</span>)}
             </div>
           </div>
@@ -6011,7 +6067,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
       {/* Top-level: Regulatory vs Maintenance — each has its own process */}
       {!isResident && (
         <div style={{ display: "flex", gap: 8, marginBottom: 14, borderBottom: `1px solid ${T.border}` }}>
-          {[["maintenance", "🛠️ Maintenance / Preventive"], ["regulatory", "📋 Regulatory"]].map(([k, label]) => (
+          {[["maintenance", "Maintenance / Preventive"], ["regulatory", "Regulatory"]].map(([k, label]) => (
             <button key={k} onClick={() => setTopTab(k)} style={{
               background: "transparent", border: "none", padding: "10px 14px",
               fontWeight: 600, cursor: "pointer", fontSize: 14,
@@ -6045,7 +6101,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                 </select>
               </div>
             </div>
-            <div style={{ fontSize: 12, color: T.muted, marginBottom: 14, marginLeft: 2 }}>
+            <div style={{ fontSize: 13, color: T.muted, marginBottom: 14, marginLeft: 2 }}>
               <strong>Yes</strong> sends an email to the resident with the inspection details. <strong>No</strong> means nothing is sent.
             </div>
             <button style={s.btn()} onClick={async () => {
@@ -6150,7 +6206,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                   { key: "unit", label: "Unit", render: v => <span style={{ fontWeight: 600 }}>{v}</span> },
                   { key: "category", label: "Category", render: v => <span style={s.badge(T.infoDim, T.info)}>{v}</span> },
                   { key: "inspector", label: "Inspector" },
-                  { key: "notes", label: "Notification", render: v => <span style={{ fontSize: 12, color: T.muted }}>{v}</span>, filterable: false, sortable: false },
+                  { key: "notes", label: "Notification", render: v => <span style={{ fontSize: 13, color: T.muted }}>{v}</span>, filterable: false, sortable: false },
                 ]}
                 data={scheduled}
                 onRowClick={row => {
@@ -6176,7 +6232,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
           <SortableTable
             mobile={mobile}
             columns={[
-              { key: "date", label: isResident ? t("insp_col_date") : "Date", render: (v, row) => v ? <span>{v}{row.timeWindow ? <span style={{ color: T.dim, fontSize: 11 }}> · {row.timeWindow}</span> : ""}</span> : "—" },
+              { key: "date", label: isResident ? t("insp_col_date") : "Date", render: (v, row) => v ? <span>{v}{row.timeWindow ? <span style={{ color: T.dim, fontSize: 13 }}> · {row.timeWindow}</span> : ""}</span> : "—" },
               ...(isResident ? [] : [
                 { key: "propertyId", label: "Property", render: v => { const p = LIVE_PROPERTIES.find(pr => pr.id === v); return <span style={{ fontWeight: 600 }}>{p?.name || v || "—"}</span>; }, filterOptions: [...new Set(unitData.map(i => i.propertyId).filter(Boolean))], filterValue: row => row.propertyId },
                 { key: "unit", label: "Unit", render: v => <span style={{ fontWeight: 600 }}>{v}</span> },
@@ -6585,7 +6641,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
 
                 {/* Available templates */}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "20px 0 10px" }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "1px" }}>Available Templates ({ALL_PROCEDURES.length})</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "1px" }}>Available Templates ({ALL_PROCEDURES.length})</div>
                   {isAdmin && onSaveTemplate && (
                     <button style={{ ...s.btn(), fontSize: 13 }} onClick={() => setTemplateEditor({ code: null, name: "", description: "", frequency: "Annual", scoring: "yesNoNa", sections: [{ name: "Items", items: [{ text: "", type: "yesNoNa" }] }] })}>+ Create Template</button>
                   )}
@@ -6600,24 +6656,24 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8, gap: 8 }}>
                           <div style={{ minWidth: 0 }}>
                             <div style={{ fontWeight: 700, fontSize: 15 }}>{proc.name}</div>
-                            {proc.description && <div style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{proc.description}</div>}
-                            {proc.nameSp && <div style={{ color: T.dim, fontSize: 12, fontStyle: "italic", marginTop: 2 }}>{proc.nameSp}</div>}
+                            {proc.description && <div style={{ color: T.muted, fontSize: 13, marginTop: 2 }}>{proc.description}</div>}
+                            {proc.nameSp && <div style={{ color: T.dim, fontSize: 13, fontStyle: "italic", marginTop: 2 }}>{proc.nameSp}</div>}
                           </div>
                           <span style={s.badge(isCustom ? T.accentDim : T.successDim, isCustom ? T.accent : T.success)}>{isCustom ? "Custom" : "Active"}</span>
                         </div>
-                        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 12, marginBottom: 10 }}>
+                        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 13, marginBottom: 10 }}>
                           <span style={{ color: T.dim }}>{procItems} items</span>
                           <span style={{ color: T.dim }}>· {freq}</span>
                           {proc.scoring && <span style={{ color: T.dim }}>· {proc.scoring}</span>}
                         </div>
                         {isAdmin && (
                           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                            <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }} onClick={() => {
+                            <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => {
                               const procSel = document.getElementById("proc-type");
                               if (procSel) { procSel.value = proc.id; procSel.scrollIntoView({ behavior: "smooth", block: "center" }); }
                             }}>Use this template</button>
                             {onSaveTemplate && (
-                              <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }} onClick={() => setTemplateEditor({
+                              <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setTemplateEditor({
                                 code: isCustom ? proc.code : null,            // null → save creates a new row
                                 name: isCustom ? proc.name : `${proc.name} (custom)`,
                                 description: proc.description || "",
@@ -6627,7 +6683,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                                 isBuiltin: !isCustom,
                               })}>{isCustom ? "Edit" : "Edit / Duplicate"}</button>
                             )}
-                            <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px", color: T.danger }} onClick={async () => {
+                            <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px", color: T.danger }} onClick={async () => {
                               if (isCustom) {
                                 if (!onDeleteTemplate) return;
                                 if (!confirm(`Delete the "${proc.name}" template? Completed checklists using it will keep their data.`)) return;
@@ -6638,7 +6694,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                                 setHiddenBuiltins(prev => prev.includes(proc.id) ? prev : [...prev, proc.id]);
                                 showSuccess("Template hidden");
                               }
-                            }}>🗑️</button>
+                            }}></button>
                           </div>
                         )}
                       </div>
@@ -6658,7 +6714,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                         return (
                           <span key={id} style={{ ...s.badge(T.dimLight, T.muted), display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 10px" }}>
                             {found?.name || id}
-                            <button onClick={() => setHiddenBuiltins(prev => prev.filter(x => x !== id))} style={{ background: "none", border: "none", color: T.accent, cursor: "pointer", padding: 0, fontSize: 12, fontWeight: 600 }}>↺ Restore</button>
+                            <button onClick={() => setHiddenBuiltins(prev => prev.filter(x => x !== id))} style={{ background: "none", border: "none", color: T.accent, cursor: "pointer", padding: 0, fontSize: 13, fontWeight: 600 }}>↺ Restore</button>
                           </span>
                         );
                       })}
@@ -6680,7 +6736,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                             <tr key={cl.id || cl._uuid} style={{ cursor: "pointer" }} onClick={() => setViewingChecklist(cl)}>
                               <td style={s.td}>{cl.date}</td>
                               <td style={s.td}><strong>{cl.unit}</strong></td>
-                              <td style={s.td}><span style={{ fontSize: 12 }}>{cl.procedure}</span></td>
+                              <td style={s.td}><span style={{ fontSize: 13 }}>{cl.procedure}</span></td>
                               <td style={s.td}>{cl.inspector}</td>
                               <td style={s.td}><span style={s.badge(resultBg, resultColor)}>{cl.overallResult || "Complete"}</span></td>
                               <td style={s.td}><button style={s.btn("ghost")}>View</button></td>
@@ -6722,7 +6778,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                       <details key={si} open={secFailed > 0} style={{ marginBottom: 8, borderRadius: T.radiusSm, border: `1px solid ${secFailed > 0 ? T.danger : T.border}`, overflow: "hidden" }}>
                         <summary style={{ padding: "10px 14px", cursor: "pointer", fontWeight: 600, fontSize: 14, background: T.cardBg, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                           <span>{sec.name}</span>
-                          <span style={{ fontSize: 12 }}>
+                          <span style={{ fontSize: 13 }}>
                             {secFailed > 0 && <span style={{ ...s.badge(T.dangerDim, T.danger), marginRight: 8 }}>{secFailed} failed</span>}
                             <span style={{ color: T.muted }}>{sec.items.length} items</span>
                           </span>
@@ -6737,8 +6793,8 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                                     item.response.value === "Yes" || item.response.value === "Ok" || item.response.value === "Pass" ? T.successDim : item.response.value === "N/A" || item.response.value === "Flag" ? T.warnDim : T.dangerDim,
                                     item.response.value === "Yes" || item.response.value === "Ok" || item.response.value === "Pass" ? T.success : item.response.value === "N/A" || item.response.value === "Flag" ? T.warn : T.danger
                                   )}>{item.response.value}</span>
-                                ) : <span style={{ fontSize: 12, color: T.dim }}>--</span>}
-                                {item.response?.notes && <div style={{ fontSize: 11, color: T.muted, marginTop: 4 }}>{item.response.notes}</div>}
+                                ) : <span style={{ fontSize: 13, color: T.dim }}>--</span>}
+                                {item.response?.notes && <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>{item.response.notes}</div>}
                                 {(item.response?.attachments || []).length > 0 && (
                                   <div style={{ marginTop: 4, display: "flex", flexDirection: "column", gap: 2, alignItems: "flex-end" }}>
                                     {item.response.attachments.map((att, ai) => (
@@ -6748,7 +6804,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                                           const url = await getInspectionAttachmentUrl(att.path);
                                           if (url) window.open(url, "_blank");
                                         } catch (err) {}
-                                      }} style={{ fontSize: 11, color: T.accent, textDecoration: "underline" }}>📎 {att.name}</a>
+                                      }} style={{ fontSize: 13, color: T.accent, textDecoration: "underline" }}>{att.name}</a>
                                     ))}
                                   </div>
                                 )}
@@ -6775,13 +6831,13 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                     </div>
                     <div style={{ textAlign: "right" }}>
                       <div style={{ fontWeight: 700, fontSize: 20, color: progressPct === 100 ? T.success : T.accent }}>{progressPct}%</div>
-                      <div style={{ fontSize: 12, color: T.muted }}>{answeredCount}/{totalItems} items</div>
+                      <div style={{ fontSize: 13, color: T.muted }}>{answeredCount}/{totalItems} items</div>
                     </div>
                   </div>
                   <div style={{ background: T.border, borderRadius: 4, height: 8, overflow: "hidden" }}>
                     <div style={{ background: progressPct === 100 ? T.success : T.accent, height: "100%", width: `${progressPct}%`, transition: "width 0.3s", borderRadius: 4 }} />
                   </div>
-                  {failedCount > 0 && <div style={{ fontSize: 12, color: T.danger, marginTop: 6, fontWeight: 600 }}>{failedCount} item{failedCount !== 1 ? "s" : ""} failed</div>}
+                  {failedCount > 0 && <div style={{ fontSize: 13, color: T.danger, marginTop: 6, fontWeight: 600 }}>{failedCount} item{failedCount !== 1 ? "s" : ""} failed</div>}
                 </div>
 
                 {/* Sections */}
@@ -6792,7 +6848,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                     <details key={si} style={{ marginBottom: 8, borderRadius: T.radiusSm, border: `1px solid ${secFailed > 0 ? T.danger : secAnswered === sec.items.length ? T.success : T.border}`, overflow: "hidden" }}>
                       <summary style={{ padding: "12px 14px", cursor: "pointer", fontWeight: 600, fontSize: 14, background: T.cardBg, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <span>{sec.name}</span>
-                        <span style={{ fontSize: 12, display: "flex", gap: 8, alignItems: "center" }}>
+                        <span style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
                           {secFailed > 0 && <span style={s.badge(T.dangerDim, T.danger)}>{secFailed} failed</span>}
                           <span style={{ color: secAnswered === sec.items.length ? T.success : T.muted, fontWeight: secAnswered === sec.items.length ? 700 : 400 }}>
                             {secAnswered}/{sec.items.length}
@@ -6810,7 +6866,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                                 <div style={{ flex: 1, fontSize: 13, fontWeight: 500 }}>
                                   <span style={{ color: T.dim, marginRight: 6 }}>{ii + 1}.</span>
                                   {item.text}
-                                  <span style={{ marginLeft: 6, fontSize: 11, color: T.muted }}>
+                                  <span style={{ marginLeft: 6, fontSize: 13, color: T.muted }}>
                                     ({item.type === "yesNoNa" ? "Yes/No/N/A" : item.type === "passFlagFail" ? "Pass/Flag/Fail" : item.type === "photo" ? "Photo" : "Detail"})
                                   </span>
                                 </div>
@@ -6818,7 +6874,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                                   <div style={{ display: "flex", gap: 4 }}>
                                     {(item.type === "passFlagFail" ? ["Pass", "Flag", "Fail"] : ["Yes", "No", "N/A"]).map(opt => (
                                       <button key={opt} onClick={() => setResp(key, "value", opt)} style={{
-                                        padding: "4px 10px", fontSize: 12, fontWeight: 600, borderRadius: 4, border: `1px solid ${T.border}`, cursor: "pointer",
+                                        padding: "4px 10px", fontSize: 13, fontWeight: 600, borderRadius: 4, border: `1px solid ${T.border}`, cursor: "pointer",
                                         background: r.value === opt ? (opt === "Yes" || opt === "Pass" ? T.success : opt === "No" || opt === "Fail" ? T.danger : T.warn) : T.cardBg,
                                         color: r.value === opt ? "#fff" : T.text,
                                       }}>{opt}</button>
@@ -6827,7 +6883,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                                 )}
                               </div>
                               {item.type === "text" && (
-                                <input style={{ ...s.mInput(mobile), width: "100%", boxSizing: "border-box", fontSize: 12 }}
+                                <input style={{ ...s.mInput(mobile), width: "100%", boxSizing: "border-box", fontSize: 13 }}
                                   placeholder="Enter details..."
                                   value={r.value || ""}
                                   onChange={e => setResp(key, "value", e.target.value)}
@@ -6835,7 +6891,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                               )}
                               {item.type === "photo" && (
                                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                                  <select style={{ ...s.mSelect(mobile), fontSize: 12 }} value={r.value || ""} onChange={e => setResp(key, "value", e.target.value)}>
+                                  <select style={{ ...s.mSelect(mobile), fontSize: 13 }} value={r.value || ""} onChange={e => setResp(key, "value", e.target.value)}>
                                     <option value="">Photo status...</option>
                                     <option value="Ok">Photo captured - Ok</option>
                                     <option value="Issues noted">Photo captured - Issues noted</option>
@@ -6844,7 +6900,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                                 </div>
                               )}
                               {/* Notes field for every item */}
-                              <input style={{ ...s.mInput(mobile), width: "100%", boxSizing: "border-box", fontSize: 11, marginTop: 6, color: T.muted }}
+                              <input style={{ ...s.mInput(mobile), width: "100%", boxSizing: "border-box", fontSize: 13, marginTop: 6, color: T.muted }}
                                 placeholder="Add notes (optional)..."
                                 value={r.notes || ""}
                                 onChange={e => setResp(key, "notes", e.target.value)}
@@ -6852,8 +6908,8 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                               {/* Attachments */}
                               <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
                                 {(r.attachments || []).map((att, ai) => (
-                                  <div key={ai} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11 }}>
-                                    <span style={{ color: T.dim }}>📎</span>
+                                  <div key={ai} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+                                    <span style={{ color: T.dim }}></span>
                                     <a href="#" onClick={async e => {
                                       e.preventDefault();
                                       try {
@@ -6865,10 +6921,10 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                                       try { await deleteInspectionAttachment(att.path); } catch (err) {}
                                       const current = (activeChecklist.responses[key]?.attachments) || [];
                                       setResp(key, "attachments", current.filter((_, idx) => idx !== ai));
-                                    }} style={{ background: "none", border: "none", color: T.danger, cursor: "pointer", fontSize: 12, padding: 0 }}>✕</button>
+                                    }} style={{ background: "none", border: "none", color: T.danger, cursor: "pointer", fontSize: 13, padding: 0 }}>✕</button>
                                   </div>
                                 ))}
-                                <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: T.accent, cursor: "pointer", fontWeight: 600 }}>
+                                <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13, color: T.accent, cursor: "pointer", fontWeight: 600 }}>
                                   <span>+ Attach file</span>
                                   <input type="file" style={{ display: "none" }} onChange={async e => {
                                     const file = e.target.files?.[0];
@@ -7007,7 +7063,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
               { key: "type", label: "Type", render: v => <span style={{ fontWeight: 600 }}>{v}</span>, filterOptions: [...new Set(regInsp.map(i => i.type))] },
               { key: "authority", label: "Authority" },
               { key: "propertyId", label: "Property", render: v => LIVE_PROPERTIES.find(p => p.id === v)?.name || v || "—", filterOptions: [...new Set(regInsp.map(i => LIVE_PROPERTIES.find(p => p.id === i.propertyId)?.name).filter(Boolean))] },
-              { key: "date", label: "Date", render: (v, row) => v ? <span>{v}{row.timeWindow ? <span style={{ color: T.dim, fontSize: 11 }}> · {row.timeWindow}</span> : ""}</span> : "—" },
+              { key: "date", label: "Date", render: (v, row) => v ? <span>{v}{row.timeWindow ? <span style={{ color: T.dim, fontSize: 13 }}> · {row.timeWindow}</span> : ""}</span> : "—" },
               { key: "result", label: "Result", render: v => <span style={s.badge(v === "Pass" ? T.successDim : v === "Scheduled" ? T.accentDim : T.dangerDim, v === "Pass" ? T.success : v === "Scheduled" ? T.accent : T.danger)}>{v}</span>, filterOptions: ["Pass", "Fail", "Scheduled"], filterValue: row => row.result },
               { key: "score", label: "Score", render: v => v || "—", filterable: false },
               { key: "nextDue", label: "Next Due", tdStyle: row => ({ color: row.nextDue && new Date(row.nextDue) < new Date() ? T.warn : T.text, fontWeight: row.nextDue && new Date(row.nextDue) < new Date() ? 600 : 400 }) },
@@ -7160,7 +7216,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                         showSuccess("Deleted");
                         setSelectedReg(null);
                       } catch (err) { showSuccess("Error: " + err.message); }
-                    }}>🗑️ Delete</button>
+                    }}>Delete</button>
                   )}
                 </div>
               </>
@@ -7213,7 +7269,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
               <div key={sIdx} style={{ border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: 12, marginBottom: 10 }}>
                 <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
                   <input style={{ ...s.mInput(mobile), flex: 1, fontWeight: 600 }} placeholder={`Section ${sIdx + 1} name`} value={sec.name} onChange={e => setTemplateEditor(p => ({ ...p, sections: p.sections.map((s2, i) => i === sIdx ? { ...s2, name: e.target.value } : s2) }))} />
-                  <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 12, padding: "4px 8px" }} onClick={() => setTemplateEditor(p => ({ ...p, sections: p.sections.filter((_, i) => i !== sIdx) }))}>Remove section</button>
+                  <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13, padding: "4px 8px" }} onClick={() => setTemplateEditor(p => ({ ...p, sections: p.sections.filter((_, i) => i !== sIdx) }))}>Remove section</button>
                 </div>
                 {sec.items.map((it, iIdx) => (
                   <div key={iIdx} style={{ display: "flex", gap: 6, marginBottom: 6 }}>
@@ -7226,7 +7282,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                     <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 14, padding: "4px 8px" }} onClick={() => setTemplateEditor(p => ({ ...p, sections: p.sections.map((s2, si) => si === sIdx ? { ...s2, items: s2.items.filter((_, ii) => ii !== iIdx) } : s2) }))}>✕</button>
                   </div>
                 ))}
-                <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px", marginTop: 4 }} onClick={() => setTemplateEditor(p => ({ ...p, sections: p.sections.map((s2, si) => si === sIdx ? { ...s2, items: [...s2.items, { text: "", type: "yesNoNa" }] } : s2) }))}>+ Add item</button>
+                <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px", marginTop: 4 }} onClick={() => setTemplateEditor(p => ({ ...p, sections: p.sections.map((s2, si) => si === sIdx ? { ...s2, items: [...s2.items, { text: "", type: "yesNoNa" }] } : s2) }))}>+ Add item</button>
               </div>
             ))}
             <button style={{ ...s.btn("ghost"), fontSize: 13, marginBottom: 16 }} onClick={() => setTemplateEditor(p => ({ ...p, sections: [...p.sections, { name: `Section ${p.sections.length + 1}`, items: [{ text: "", type: "yesNoNa" }] }] }))}>+ Add section</button>
@@ -7349,7 +7405,7 @@ const Vendors = ({ role, mobile, vendors: vendorData, onAddVendor, onUpdateVendo
             { key: "contact", label: "Contact" },
             { key: "trade", label: "Trade", render: v => <span style={s.badge(T.infoDim, T.info)}>{v}</span>, filterOptions: [...new Set(vendorData.map(v => v.trade))], filterValue: row => row.trade },
             { key: "phone", label: "Phone", sortable: false, filterable: false },
-            { key: "license", label: "License", render: v => <span style={{ fontSize: 12 }}>{v}</span>, filterable: false },
+            { key: "license", label: "License", render: v => <span style={{ fontSize: 13 }}>{v}</span>, filterable: false },
             { key: "licenseExp", label: "Lic. Exp", render: (v) => `${v}${new Date(v) < new Date("2026-06-01") ? " ⚠" : ""}`, tdStyle: row => ({ color: new Date(row.licenseExp) < new Date("2026-06-01") ? T.danger : T.text, fontWeight: new Date(row.licenseExp) < new Date("2026-06-01") ? 600 : 400 }), filterable: false },
             { key: "insured", label: "Insured", render: (_, row) => <span style={s.badge(row.insured ? T.successDim : T.dangerDim, row.insured ? T.success : T.danger)}>{row.insured ? "Yes" : "No"}</span>, filterOptions: ["Yes", "No"], filterValue: row => row.insured ? "Yes" : "No" },
             { key: "coiExp", label: "COI Exp", render: (v) => `${v}${new Date(v) < new Date("2026-06-01") ? " ⚠" : ""}`, tdStyle: row => ({ color: new Date(row.coiExp) < new Date("2026-06-01") ? T.danger : T.text, fontWeight: new Date(row.coiExp) < new Date("2026-06-01") ? 600 : 400 }), filterable: false },
@@ -7469,7 +7525,7 @@ const ThreadView = ({ thread, onBack, mobile, messages: allMessages, onAddMessag
             return (
               <div key={msg.id} style={{ display: "flex", justifyContent: isMe ? "flex-end" : "flex-start", marginBottom: 12 }}>
                 <div style={{ maxWidth: mobile ? "85%" : "70%", padding: "10px 14px", borderRadius: 12, background: isMe ? T.accent : T.bg, color: isMe ? T.white : T.text, borderBottomRightRadius: isMe ? 4 : 12, borderBottomLeftRadius: isMe ? 12 : 4 }}>
-                  <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4, opacity: 0.7 }}>{sender}</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4, opacity: 0.7 }}>{sender}</div>
                   <div style={{ fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{
                     msg.body.split(/(https?:\/\/[^\s)]+)/g).map((part, i) =>
                       part.match(/^https?:\/\//)
@@ -7477,7 +7533,7 @@ const ThreadView = ({ thread, onBack, mobile, messages: allMessages, onAddMessag
                         : part
                     )
                   }</div>
-                  <div style={{ fontSize: 10, marginTop: 6, opacity: 0.6, textAlign: "right" }}>{new Date(msg.date).toLocaleString()}</div>
+                  <div style={{ fontSize: 13, marginTop: 6, opacity: 0.6, textAlign: "right" }}>{new Date(msg.date).toLocaleString()}</div>
                 </div>
               </div>
             );
@@ -7612,23 +7668,23 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
         onMouseEnter={e => { if (!t.unread) e.currentTarget.style.background = T.surfaceHover; }}
         onMouseLeave={e => { if (!t.unread) e.currentTarget.style.background = "transparent"; }}>
         <div style={{ width: 40, height: 40, borderRadius: "50%", background: isBroadcast ? T.warnDim : T.accentDim, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 14, color: isBroadcast ? T.warn : T.accent, flexShrink: 0 }}>
-          {isBroadcast ? "📢" : getInitials(name)}
+          {isBroadcast ? <Icon name="message" size={18} /> : getInitials(name)}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 2 }}>
             <span style={{ fontWeight: t.unread > 0 ? 700 : 600, fontSize: 14 }}>{name}</span>
-            <span style={{ fontSize: 11, color: T.dim, flexShrink: 0, marginLeft: 8 }}>{formatTime(t.lastDate)}</span>
+            <span style={{ fontSize: 13, color: T.dim, flexShrink: 0, marginLeft: 8 }}>{formatTime(t.lastDate)}</span>
           </div>
           <div style={{ fontSize: 13, fontWeight: t.unread > 0 ? 600 : 400, color: t.unread > 0 ? T.text : T.muted, marginBottom: 3 }}>{t.subject}</div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: 12, color: T.dim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "70%" }}>{t.lastMessage}</span>
+            <span style={{ fontSize: 13, color: T.dim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "70%" }}>{t.lastMessage}</span>
             <div style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0 }}>
               <span style={s.badge(chBadge.bg, chBadge.text)}>{chBadge.label}</span>
               {t.priority === "high" && <span style={s.badge(T.warnDim, T.warn)} title="High priority">High</span>}
               {t.priority === "urgent" && <span style={s.badge(T.dangerDim, T.danger)} title="Urgent">Urgent</span>}
               {t.unread > 0 && <span style={{ width: 8, height: 8, borderRadius: "50%", background: T.accent }} />}
               {onDeleteThread && (isStaff || (role === "resident" && !t.type?.includes("broadcast") && t.participants?.includes(rc?.id || ""))) && (
-                <button onClick={(e) => { e.stopPropagation(); if (confirm("Delete this thread?")) onDeleteThread(t.id); }} style={{ background: "none", border: "none", cursor: "pointer", color: T.dim, fontSize: 14, padding: "2px 4px", marginLeft: 4 }} title="Delete thread">🗑</button>
+                <button onClick={(e) => { e.stopPropagation(); if (confirm("Delete this thread?")) onDeleteThread(t.id); }} style={{ background: "none", border: "none", cursor: "pointer", color: T.dim, fontSize: 14, padding: "2px 4px", marginLeft: 4 }} title="Delete thread"></button>
               )}
             </div>
           </div>
@@ -7654,7 +7710,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
           {isStaff && (
             <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: 12, color: T.muted, fontWeight: 600 }}>Sort by</span>
+                <span style={{ fontSize: 13, color: T.muted, fontWeight: 600 }}>Sort by</span>
                 <select style={{ ...s.select, fontSize: 13, padding: "6px 8px" }} value={inboxSort} onChange={e => setInboxSort(e.target.value)}>
                   <option value="recent">Most recent</option>
                   <option value="resident">Resident (A–Z)</option>
@@ -7662,13 +7718,13 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 </select>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: 12, color: T.muted, fontWeight: 600 }}>Building</span>
+                <span style={{ fontSize: 13, color: T.muted, fontWeight: 600 }}>Building</span>
                 <select style={{ ...s.select, fontSize: 13, padding: "6px 8px" }} value={inboxPropertyFilter} onChange={e => setInboxPropertyFilter(e.target.value)}>
                   <option value="">All buildings</option>
                   {LIVE_PROPERTIES.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </div>
-              <span style={{ fontSize: 12, color: T.dim, marginLeft: "auto" }}>{sortedThreads.length} thread{sortedThreads.length === 1 ? "" : "s"}</span>
+              <span style={{ fontSize: 13, color: T.dim, marginLeft: "auto" }}>{sortedThreads.length} thread{sortedThreads.length === 1 ? "" : "s"}</span>
             </div>
           )}
           <div style={{ ...s.card, padding: 0, overflow: "hidden" }}>
@@ -7688,7 +7744,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 const g = groupKey(t);
                 if (g !== null && g !== lastGroup) {
                   items.push(
-                    <div key={`hdr-${g}`} style={{ padding: "10px 16px", background: T.bg, borderBottom: `1px solid ${T.border}`, fontSize: 11, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "0.5px" }}>{g}</div>
+                    <div key={`hdr-${g}`} style={{ padding: "10px 16px", background: T.bg, borderBottom: `1px solid ${T.border}`, fontSize: 13, fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "0.5px" }}>{g}</div>
                   );
                   lastGroup = g;
                 }
@@ -7735,7 +7791,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
         return (
         <div style={s.card}>
           <div style={{ fontWeight: 700, marginBottom: 8, fontSize: 15 }}>New Message</div>
-          <div style={{ fontSize: 12, color: T.muted, marginBottom: 16, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 13, color: T.muted, marginBottom: 16, lineHeight: 1.5 }}>
             Pick any combination of residents (by building), staff, vendors, and other emails — they'll all receive the same message.
             <br />
             Residents are sent messages via their delivery preference. All others are on email.
@@ -7744,11 +7800,11 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
           <div style={{ marginBottom: 14 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, gap: 10, flexWrap: "wrap" }}>
               <label style={{ ...s.label, marginBottom: 0 }}>Residents ({composeData.recipients.length} selected)</label>
-              <button style={{ ...s.btn("ghost"), fontSize: 11, padding: "4px 10px" }} onClick={() => setComposeData(prev => ({ ...prev, recipients: [] }))}>Clear all</button>
+              <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setComposeData(prev => ({ ...prev, recipients: [] }))}>Clear all</button>
             </div>
-            <div style={{ fontSize: 11, color: T.muted, marginBottom: 6 }}>Check a building to send to everyone in it, or expand and pick individual residents.</div>
+            <div style={{ fontSize: 13, color: T.muted, marginBottom: 6 }}>Check a building to send to everyone in it, or expand and pick individual residents.</div>
             <div style={{ maxHeight: 320, overflowY: "auto", border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: 6 }}>
-              {propertyList.length === 0 && <div style={{ fontSize: 12, color: T.dim, padding: 8 }}>No properties on file.</div>}
+              {propertyList.length === 0 && <div style={{ fontSize: 13, color: T.dim, padding: 8 }}>No properties on file.</div>}
               {propertyList.map(p => {
                 const propResidents = LIVE_RESIDENTS.filter(r => r.propertyId === p.id);
                 const propResidentIds = propResidents.map(r => r.id);
@@ -7764,7 +7820,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                         onClick={() => setCollapsedBuildings(prev => expanded ? [...prev, p.id] : prev.filter(id => id !== p.id))}
                         disabled={propResidents.length === 0}
                         title={expanded ? "Collapse" : "Expand"}
-                        style={{ background: "none", border: "none", cursor: propResidents.length === 0 ? "default" : "pointer", padding: 0, width: 16, color: T.muted, fontSize: 11, fontFamily: "monospace" }}
+                        style={{ background: "none", border: "none", cursor: propResidents.length === 0 ? "default" : "pointer", padding: 0, width: 16, color: T.muted, fontSize: 13, fontFamily: "monospace" }}
                       >
                         {propResidents.length === 0 ? "•" : (expanded ? "▾" : "▸")}
                       </button>
@@ -7809,11 +7865,11 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
           <div style={{ marginBottom: 14 }}>
             <label style={s.label}>Staff ({composeData.staffIds.length} selected)</label>
             <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-              <button style={{ ...s.btn("ghost"), fontSize: 11, padding: "4px 10px" }} onClick={() => setComposeData(prev => ({ ...prev, staffIds: activeStaff.map(st => st.id) }))}>Select all</button>
-              <button style={{ ...s.btn("ghost"), fontSize: 11, padding: "4px 10px" }} onClick={() => setComposeData(prev => ({ ...prev, staffIds: [] }))}>Clear</button>
+              <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setComposeData(prev => ({ ...prev, staffIds: activeStaff.map(st => st.id) }))}>Select all</button>
+              <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setComposeData(prev => ({ ...prev, staffIds: [] }))}>Clear</button>
             </div>
             <div style={{ maxHeight: 200, overflowY: "auto", border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: 8 }}>
-              {activeStaff.length === 0 && <div style={{ fontSize: 12, color: T.dim, padding: 8 }}>No active staff with contact info.</div>}
+              {activeStaff.length === 0 && <div style={{ fontSize: 13, color: T.dim, padding: 8 }}>No active staff with contact info.</div>}
               {activeStaff.map(st => {
                 const checked = composeData.staffIds.includes(st.id);
                 const roleLabel = st.role === "property_manager" ? "Property Manager" : st.role === "admin" ? "Admin" : st.role === "maintenance" ? "Maintenance" : (st.role || "Staff");
@@ -7837,11 +7893,11 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
           <div style={{ marginBottom: 14 }}>
             <label style={s.label}>Vendors ({composeData.vendorIds.length} selected)</label>
             <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-              <button style={{ ...s.btn("ghost"), fontSize: 11, padding: "4px 10px" }} onClick={() => setComposeData(prev => ({ ...prev, vendorIds: activeVendors.map(v => v.id) }))}>Select all</button>
-              <button style={{ ...s.btn("ghost"), fontSize: 11, padding: "4px 10px" }} onClick={() => setComposeData(prev => ({ ...prev, vendorIds: [] }))}>Clear</button>
+              <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setComposeData(prev => ({ ...prev, vendorIds: activeVendors.map(v => v.id) }))}>Select all</button>
+              <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setComposeData(prev => ({ ...prev, vendorIds: [] }))}>Clear</button>
             </div>
             <div style={{ maxHeight: 200, overflowY: "auto", border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: 8 }}>
-              {activeVendors.length === 0 && <div style={{ fontSize: 12, color: T.dim, padding: 8 }}>No active vendors with contact info.</div>}
+              {activeVendors.length === 0 && <div style={{ fontSize: 13, color: T.dim, padding: 8 }}>No active vendors with contact info.</div>}
               {activeVendors.map(v => {
                 const checked = composeData.vendorIds.includes(v.id);
                 const subtitle = [v.trade, v.contact].filter(Boolean).join(" · ");
@@ -7864,7 +7920,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
           {/* Custom typed-email recipients */}
           <div style={{ marginBottom: 14 }}>
             <label style={s.label}>Other emails ({(composeData.customEmails || []).length} added)</label>
-            <div style={{ fontSize: 11, color: T.muted, marginBottom: 6 }}>Type any email address to add a one-off recipient. Separate multiple with commas.</div>
+            <div style={{ fontSize: 13, color: T.muted, marginBottom: 6 }}>Type any email address to add a one-off recipient. Separate multiple with commas.</div>
             <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
               <input
                 type="text"
@@ -7875,7 +7931,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 style={{ ...s.input, flex: 1, minWidth: 220, fontSize: 13 }}
               />
               <button
-                style={{ ...s.btn(isValidEmail(customEmailDraft.split(/[,\s;]+/)[0] || "") ? "primary" : "ghost"), fontSize: 12, padding: "8px 14px" }}
+                style={{ ...s.btn(isValidEmail(customEmailDraft.split(/[,\s;]+/)[0] || "") ? "primary" : "ghost"), fontSize: 13, padding: "8px 14px" }}
                 disabled={!customEmailDraft.trim()}
                 onClick={addCustomEmail}
               >+ Add</button>
@@ -7883,7 +7939,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
             {(composeData.customEmails || []).length > 0 && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: 6, border: `1px solid ${T.border}`, borderRadius: T.radiusSm }}>
                 {(composeData.customEmails || []).map(em => (
-                  <span key={em} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 8px 4px 10px", background: T.accentDim, color: T.accent, borderRadius: 999, fontSize: 12, fontWeight: 600 }}>
+                  <span key={em} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 8px 4px 10px", background: T.accentDim, color: T.accent, borderRadius: 999, fontSize: 13, fontWeight: 600 }}>
                     {em}
                     <button
                       type="button"
@@ -7905,7 +7961,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 <option value="email">Email</option>
               </select>
               {(selectedStaff.length > 0 || selectedVendors.length > 0 || selectedCustomEmails.length > 0) && (
-                <div style={{ fontSize: 11, color: T.muted, marginTop: 4 }}>Staff, vendors &amp; other emails always receive email.</div>
+                <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>Staff, vendors &amp; other emails always receive email.</div>
               )}
             </div>
             <div>
@@ -7999,7 +8055,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
               } else if (totalSent === 0) {
                 showSuccess("Saved to inbox, but no email/phone on file to deliver to.");
               } else {
-                showSuccess(`Message sent to ${recipients.length} recipient${recipients.length > 1 ? "s" : ""}! ${deliveryReport.emailSent ? `📧 ${deliveryReport.emailSent} email${deliveryReport.emailSent > 1 ? "s" : ""}` : ""}${deliveryReport.emailSent && deliveryReport.smsSent ? " · " : ""}${deliveryReport.smsSent ? `💬 ${deliveryReport.smsSent} SMS` : ""}`);
+                showSuccess(`Message sent to ${recipients.length} recipient${recipients.length > 1 ? "s" : ""}! ${deliveryReport.emailSent ? `${deliveryReport.emailSent} email${deliveryReport.emailSent > 1 ? "s" : ""}` : ""}${deliveryReport.emailSent && deliveryReport.smsSent ? " · " : ""}${deliveryReport.smsSent ? `${deliveryReport.smsSent} SMS` : ""}`);
               }
             }}>{sending ? "Sending..." : `Send to ${recipientCount} recipient${recipientCount === 1 ? "" : "s"}`}</button>
             <button style={s.btn("ghost")} onClick={() => setComposeData({ to: "", broadcast: false, channel: "auto", subject: "", body: "", priority: "normal", audience: "people", recipients: [], staffIds: [], vendorIds: [], customEmails: [], propertyIds: [] })}>Clear</button>
@@ -8034,8 +8090,8 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
             <label style={s.label}>{t("msg_attachments")}</label>
             <input type="file" multiple onChange={e => setResidentAttachments(Array.from(e.target.files || []))} style={{ display: "block", fontSize: 13, color: T.muted }} />
             {residentAttachments.length > 0 && (
-              <div style={{ marginTop: 8, fontSize: 12, color: T.muted }}>
-                {residentAttachments.map((f, i) => <div key={i}>📎 {f.name} ({(f.size / 1024).toFixed(1)} KB)</div>)}
+              <div style={{ marginTop: 8, fontSize: 13, color: T.muted }}>
+                {residentAttachments.map((f, i) => <div key={i}>{f.name} ({(f.size / 1024).toFixed(1)} KB)</div>)}
               </div>
             )}
           </div>
@@ -8058,7 +8114,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 } catch (err) { console.warn(`Attachment ${original.name} failed:`, err); }
               }
               const attachmentText = uploaded.length > 0
-                ? "\n\n— Attachments —\n" + uploaded.map(a => `📎 ${a.name}: ${a.url}`).join("\n")
+                ? "\n\n— Attachments —\n" + uploaded.map(a => `${a.name}: ${a.url}`).join("\n")
                 : "";
               const bodyWithAttachments = composeData.body.trim() + attachmentText;
               await onAddThread({
@@ -8082,7 +8138,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
               let emailStatus = "no email sent";
               try {
                 const attachmentsHtml = uploaded.length > 0
-                  ? `<p><strong>Attachments:</strong></p><ul>${uploaded.map(a => `<li>📎 <a href="${a.url}">${a.name}</a></li>`).join("")}</ul>`
+                  ? `<p><strong>Attachments:</strong></p><ul>${uploaded.map(a => `<li><a href="${a.url}">${a.name}</a></li>`).join("")}</ul>`
                   : "";
                 await sendNotification("custom", {
                   to: "residentportal@bolinaslandtrust.org",
@@ -8125,7 +8181,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                   <div>
                     <label style={s.label}>Template Key</label>
                     <input style={{ ...s.mInput(mobile), width: "100%", boxSizing: "border-box", color: T.muted }} value={templateForm.templateKey} readOnly />
-                    <div style={{ fontSize: 11, color: T.dim, marginTop: 2 }}>Auto-generated from name — used in code to reference this template</div>
+                    <div style={{ fontSize: 13, color: T.dim, marginTop: 2 }}>Auto-generated from name — used in code to reference this template</div>
                   </div>
                 </div>
                 <div style={{ marginBottom: 12 }}>
@@ -8139,11 +8195,11 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 <div style={{ marginBottom: 12 }}>
                   <label style={s.label}>Email Body</label>
                   <textarea style={{ ...s.mInput(mobile), width: "100%", boxSizing: "border-box", minHeight: 200, fontSize: 13, resize: "vertical", lineHeight: 1.6 }} placeholder={"Write your email here...\n\nBlank lines create new paragraphs.\n- Lines starting with a dash become bullet points\n**Bold text** for emphasis"} value={templateForm.bodyText} onChange={e => setTemplateForm(f => ({ ...f, bodyText: e.target.value }))} />
-                  <div style={{ fontSize: 11, color: T.dim, marginTop: 4 }}>{"{{firstName}}"} = recipient name · {"{{signInButton}}"} = portal link button · {"{{roleLabel}}"} = staff role</div>
+                  <div style={{ fontSize: 13, color: T.dim, marginTop: 4 }}>{"{{firstName}}"} = recipient name · {"{{signInButton}}"} = portal link button · {"{{roleLabel}}"} = staff role</div>
                 </div>
                 {templateForm.bodyText.trim() && (
                   <div style={{ marginBottom: 12 }}>
-                    <div style={{ fontSize: 12, color: T.dim, marginBottom: 4 }}>Live Preview:</div>
+                    <div style={{ fontSize: 13, color: T.dim, marginBottom: 4 }}>Live Preview:</div>
                     <div style={{ fontSize: 13, background: "#fff", border: `1px solid ${T.borderLight}`, borderRadius: 6, padding: 16, maxHeight: 300, overflowY: "auto" }} dangerouslySetInnerHTML={{ __html: plainTextToHtml(templateForm.bodyText).replace(/\{\{signInButton\}\}/g, '<p style="text-align:center;margin:20px 0;"><span style="display:inline-block;padding:12px 24px;background:#2E5090;color:#fff;border-radius:6px;font-weight:600;font-size:14px;">Go to BCLT HomeBase →</span></p>').replace(/\{\{firstName\}\}/g, 'Jane').replace(/\{\{roleLabel\}\}/g, 'maintenance') }} />
                   </div>
                 )}
@@ -8169,13 +8225,13 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                   <div>
                     <div style={{ fontWeight: 600, fontSize: 14 }}>{tpl.name}</div>
-                    <div style={{ fontSize: 12, color: T.dim }}>{tpl.description}</div>
+                    <div style={{ fontSize: 13, color: T.dim }}>{tpl.description}</div>
                   </div>
                   <div style={{ display: "flex", gap: 6 }}>
-                    <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 12px" }} onClick={() => {
+                    <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 12px" }} onClick={() => {
                       if (editingTemplate === tpl.id) { setEditingTemplate(null); } else { setCreatingTemplate(false); setEditingTemplate(tpl.id); setTemplateForm({ name: tpl.name, templateKey: tpl.template_key, subject: tpl.subject, bodyText: htmlToPlainText(tpl.body_html), description: tpl.description || "" }); }
                     }}>{editingTemplate === tpl.id ? "Cancel" : "Edit"}</button>
-                    <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 12px", color: T.danger }} onClick={async () => {
+                    <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 12px", color: T.danger }} onClick={async () => {
                       if (!confirm(`Delete the "${tpl.name}" template? This cannot be undone.`)) return;
                       try { await deleteEmailTemplate(tpl.id); setEmailTemplates(prev => prev.filter(t => t.id !== tpl.id)); showSuccess("Template deleted"); } catch (err) { showSuccess("Error: " + err.message); }
                     }}>Delete</button>
@@ -8183,9 +8239,9 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 </div>
                 {editingTemplate !== tpl.id && (
                   <div style={{ background: T.bg, border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: 14 }}>
-                    <div style={{ fontSize: 12, color: T.dim, marginBottom: 4 }}>Subject:</div>
+                    <div style={{ fontSize: 13, color: T.dim, marginBottom: 4 }}>Subject:</div>
                     <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>{tpl.subject}</div>
-                    <div style={{ fontSize: 12, color: T.dim, marginBottom: 4 }}>Preview:</div>
+                    <div style={{ fontSize: 13, color: T.dim, marginBottom: 4 }}>Preview:</div>
                     <div style={{ fontSize: 13, background: "#fff", border: `1px solid ${T.borderLight}`, borderRadius: 6, padding: 16, maxHeight: 300, overflowY: "auto" }} dangerouslySetInnerHTML={{ __html: tpl.body_html.replace(/\{\{signInButton\}\}/g, '<p style="text-align:center;margin:20px 0;"><span style="display:inline-block;padding:12px 24px;background:#2E5090;color:#fff;border-radius:6px;font-weight:600;font-size:14px;">Go to BCLT HomeBase →</span></p>').replace(/\{\{firstName\}\}/g, 'Jane').replace(/\{\{roleLabel\}\}/g, 'maintenance') }} />
                   </div>
                 )}
@@ -8204,15 +8260,15 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                     <div style={{ marginBottom: 12 }}>
                       <label style={s.label}>Subject Line</label>
                       <input style={{ ...s.mInput(mobile), width: "100%", boxSizing: "border-box" }} value={templateForm.subject} onChange={e => setTemplateForm(f => ({ ...f, subject: e.target.value }))} />
-                      <div style={{ fontSize: 11, color: T.dim, marginTop: 4 }}>Use {"{{firstName}}"} for the recipient's first name</div>
+                      <div style={{ fontSize: 13, color: T.dim, marginTop: 4 }}>Use {"{{firstName}}"} for the recipient's first name</div>
                     </div>
                     <div style={{ marginBottom: 12 }}>
                       <label style={s.label}>Email Body</label>
                       <textarea style={{ ...s.mInput(mobile), width: "100%", boxSizing: "border-box", minHeight: 250, fontSize: 13, resize: "vertical", lineHeight: 1.6 }} value={templateForm.bodyText} onChange={e => setTemplateForm(f => ({ ...f, bodyText: e.target.value }))} />
-                      <div style={{ fontSize: 11, color: T.dim, marginTop: 4 }}>Blank line = new paragraph · **bold** · Lines starting with "- " become bullet lists · {"{{firstName}}"} {"{{signInButton}}"} {"{{roleLabel}}"}</div>
+                      <div style={{ fontSize: 13, color: T.dim, marginTop: 4 }}>Blank line = new paragraph · **bold** · Lines starting with "- " become bullet lists · {"{{firstName}}"} {"{{signInButton}}"} {"{{roleLabel}}"}</div>
                     </div>
                     <div style={{ marginBottom: 12 }}>
-                      <div style={{ fontSize: 12, color: T.dim, marginBottom: 4 }}>Live Preview:</div>
+                      <div style={{ fontSize: 13, color: T.dim, marginBottom: 4 }}>Live Preview:</div>
                       <div style={{ fontSize: 13, background: "#fff", border: `1px solid ${T.borderLight}`, borderRadius: 6, padding: 16, maxHeight: 300, overflowY: "auto" }} dangerouslySetInnerHTML={{ __html: plainTextToHtml(templateForm.bodyText).replace(/\{\{signInButton\}\}/g, '<p style="text-align:center;margin:20px 0;"><span style="display:inline-block;padding:12px 24px;background:#2E5090;color:#fff;border-radius:6px;font-weight:600;font-size:14px;">Go to BCLT HomeBase →</span></p>').replace(/\{\{firstName\}\}/g, 'Jane').replace(/\{\{roleLabel\}\}/g, 'maintenance') }} />
                     </div>
                     <div style={{ display: "flex", gap: 10 }}>
@@ -8247,12 +8303,12 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 {["email", "sms", "both", "phone"].map(ch => (
                   <button key={ch} onClick={() => setCommPrefs(prev => ({ ...prev, preferredChannel: ch }))}
-                    style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, minWidth: 100, textTransform: ch === "both" ? "none" : "uppercase", fontSize: 12 }}>
+                    style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, minWidth: 100, textTransform: ch === "both" ? "none" : "uppercase", fontSize: 13 }}>
                     {ch === "sms" ? t("prefs_ch_sms_emoji") : ch === "email" ? t("prefs_ch_email_emoji") : ch === "both" ? t("prefs_ch_both_emoji") : t("prefs_ch_phone_emoji")}
                   </button>
                 ))}
               </div>
-              <div style={{ fontSize: 12, color: T.muted, marginTop: 6 }}>
+              <div style={{ fontSize: 13, color: T.muted, marginTop: 6 }}>
                 {commPrefs.preferredChannel === "sms" && t("prefs_ch_hint_sms")}
                 {commPrefs.preferredChannel === "email" && t("prefs_ch_hint_email")}
                 {commPrefs.preferredChannel === "both" && t("prefs_ch_hint_both")}
@@ -8262,15 +8318,15 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
             {/* Read-only display of contact info pulled from My Profile → Contact */}
             <div style={{ ...s.grid("1fr 1fr", mobile), marginBottom: 6, padding: 12, background: T.bg, borderRadius: T.radiusSm }}>
               <div>
-                <div style={{ fontSize: 11, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("prefs_phone_on_file")}</div>
+                <div style={{ fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("prefs_phone_on_file")}</div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>{myRes.phone || t("prefs_not_set")}</div>
               </div>
               <div>
-                <div style={{ fontSize: 11, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("prefs_email_on_file")}</div>
+                <div style={{ fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 4 }}>{t("prefs_email_on_file")}</div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>{myRes.email || t("prefs_not_set")}</div>
               </div>
             </div>
-            <div style={{ fontSize: 11, color: T.muted, marginBottom: 14 }}>
+            <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>
               {t("prefs_update_from_profile_1")}<strong>{t("prefs_update_from_profile_strong")}</strong>{t("prefs_update_from_profile_2")}
             </div>
             {/* SMS Consent — same as My Profile */}
@@ -8309,7 +8365,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 <option value="es">{t("prefs_language_es")}</option>
               </select>
             </div>
-            <div style={{ marginTop: 14, padding: 12, background: T.bg, borderRadius: T.radiusSm, fontSize: 12, color: T.muted }}>
+            <div style={{ marginTop: 14, padding: 12, background: T.bg, borderRadius: T.radiusSm, fontSize: 13, color: T.muted }}>
               {t("prefs_reply_stop_note")}
             </div>
           </div>
@@ -8403,7 +8459,7 @@ const MaintenanceDetailModal = ({ row, onClose, onUpdate, staffMembers, vendors,
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
               <Badge status={row.priority} type="priority" />
               <Badge status={row.status} />
-              <span style={{ fontSize: 11, color: T.dim }}>{row.id} · {row.source === "resident" ? "Resident-submitted" : "Staff-created"}</span>
+              <span style={{ fontSize: 13, color: T.dim }}>{row.id} · {row.source === "resident" ? "Resident-submitted" : "Staff-created"}</span>
             </div>
             <h2 style={{ margin: 0, fontSize: 18 }}>{row.description}</h2>
           </div>
@@ -8424,7 +8480,7 @@ const MaintenanceDetailModal = ({ row, onClose, onUpdate, staffMembers, vendors,
 
         {Array.isArray(row.photos) && row.photos.length > 0 && (
           <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Photos ({row.photos.length})</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Photos ({row.photos.length})</div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {row.photos.map((p, i) => {
                 const url = typeof p === "string" ? p : p.url;
@@ -8442,7 +8498,7 @@ const MaintenanceDetailModal = ({ row, onClose, onUpdate, staffMembers, vendors,
 
         {notes.length > 0 && (
           <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Notes History</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Notes History</div>
             <div style={{ padding: 12, background: T.bg, borderRadius: T.radiusSm }}>
               {notes.map((n, i) => (
                 <div key={i} style={{ fontSize: 13, color: T.text, marginBottom: 6, paddingBottom: 6, borderBottom: i < notes.length - 1 ? `1px solid ${T.border}` : "none" }}>
@@ -8616,7 +8672,7 @@ const AdminMaintenance = ({ mobile, maintenance, onUpdate, onAdd, staffMembers =
     render: (v, row) => (
       <div>
         <div style={{ fontWeight: 600, color: T.accent }}>{v}</div>
-        <div style={{ fontSize: 11, color: T.dim, marginTop: 2 }}>{row.id} · {row.source === "resident" ? "📨" : "🛠️"}</div>
+        <div style={{ fontSize: 13, color: T.dim, marginTop: 2 }}>{row.id} · {row.source === "resident" ? "From resident" : "Staff"}</div>
       </div>
     ),
     sortValue: row => (row.description || "").toLowerCase(),
@@ -8692,9 +8748,9 @@ const AdminMaintenance = ({ mobile, maintenance, onUpdate, onAdd, staffMembers =
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10 }}>
-        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>Maintenance</h1><p style={s.sectionSub}>Triage intake requests and manage work orders</p></div>
+        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Maintenance</h1><p style={s.sectionSub}>Triage intake requests and manage work orders</p></div>
         <div style={{ display: "flex", gap: 8 }}>
-          <button onClick={() => setShowCreate(v => !v)} style={{ ...s.btn(showCreate ? "ghost" : "primary"), fontSize: 13 }}>{showCreate ? "Cancel" : "➕ New Work Order"}</button>
+          <button onClick={() => setShowCreate(v => !v)} style={{ ...s.btn(showCreate ? "ghost" : "primary"), fontSize: 13 }}>{showCreate ? "Cancel" : "New Work Order"}</button>
           <ExportButton mobile={mobile} onClick={csvExport} />
         </div>
       </div>
@@ -8763,9 +8819,9 @@ const AdminMaintenance = ({ mobile, maintenance, onUpdate, onAdd, staffMembers =
       {/* Top tabs */}
       <div style={{ display: "flex", gap: 8, marginBottom: 14, borderBottom: `1px solid ${T.border}` }}>
         {[
-          ["intake", `📥 Intake (${intakeRows.length})`],
-          ["workorders", `🔧 Work Orders (${todoRows.length})`],
-          ["archive", `📦 Archive (${archiveRows.length})`],
+          ["intake", `Intake (${intakeRows.length})`],
+          ["workorders", `Work Orders (${todoRows.length})`],
+          ["archive", `Archive (${archiveRows.length})`],
         ].map(([k, label]) => (
           <button key={k} onClick={() => setTopTab(k)} style={{ background: "transparent", border: "none", padding: "10px 14px", fontWeight: 600, cursor: "pointer", fontSize: 14, borderBottom: topTab === k ? `2px solid ${T.accent}` : "2px solid transparent", color: topTab === k ? T.accent : T.text }}>{label}</button>
         ))}
@@ -8940,7 +8996,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
 
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>Settings & Configuration</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Settings & Configuration</h1>
       <p style={s.sectionSub}>Manage property, notifications, and system preferences</p>
       <SuccessMessage message={success} />
       <TabBar tabs={tabs} active={tab} onChange={setTab} mobile={mobile} />
@@ -8949,7 +9005,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
         <div>
           <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}` }}>
             <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 15 }}>Add Staff Member</div>
-            <p style={{ fontSize: 12, color: T.muted, marginTop: 0, marginBottom: 14 }}>
+            <p style={{ fontSize: 13, color: T.muted, marginTop: 0, marginBottom: 14 }}>
               For admins and maintenance only. To give a resident portal access, open their profile in the Residents section.
             </p>
             <div style={{ ...s.grid("1fr 1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
@@ -8992,7 +9048,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
               style={{ ...s.mBtn("primary", mobile) }}>
               {inviting ? "Adding..." : "Add User & Send Invite"}
             </button>
-            <div style={{ fontSize: 12, color: T.muted, marginTop: 8 }}>A magic link will be sent to their email so they can sign in.</div>
+            <div style={{ fontSize: 13, color: T.muted, marginTop: 8 }}>A magic link will be sent to their email so they can sign in.</div>
           </div>
 
           <div style={s.card}>
@@ -9015,15 +9071,15 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                       return (
                         <tr key={u.id} style={{ background: T.accentDim }}>
                           <td style={s.td}><input value={editStaffForm.name || ""} onChange={e => setEditStaffForm(f => ({ ...f, name: e.target.value }))} style={{ ...s.input, padding: "4px 6px", fontSize: 13, width: "100%" }} /></td>
-                          <td style={s.td}><span style={{ fontSize: 12, color: T.muted }}>{u.email}</span></td>
+                          <td style={s.td}><span style={{ fontSize: 13, color: T.muted }}>{u.email}</span></td>
                           <td style={s.td}>
-                            <select value={editStaffForm.role || u.role} onChange={e => setEditStaffForm(f => ({ ...f, role: e.target.value }))} style={{ ...s.select, fontSize: 12, padding: "2px 6px" }}>
+                            <select value={editStaffForm.role || u.role} onChange={e => setEditStaffForm(f => ({ ...f, role: e.target.value }))} style={{ ...s.select, fontSize: 13, padding: "2px 6px" }}>
                               <option value="admin">Admin</option>
                               <option value="maintenance">Maintenance</option>
                             </select>
                           </td>
                           <td style={s.td}>
-                            <select value={editStaffForm.propertyId || ""} onChange={e => setEditStaffForm(f => ({ ...f, propertyId: e.target.value }))} style={{ ...s.select, fontSize: 12, padding: "2px 6px" }}>
+                            <select value={editStaffForm.propertyId || ""} onChange={e => setEditStaffForm(f => ({ ...f, propertyId: e.target.value }))} style={{ ...s.select, fontSize: 13, padding: "2px 6px" }}>
                               <option value="">All</option>
                               {LIVE_PROPERTIES.map(p => <option key={p._uuid || p.id} value={p._uuid || p.id}>{p.name}</option>)}
                             </select>
@@ -9033,7 +9089,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                             <Toggle checked={editStaffForm.active !== false} onChange={() => setEditStaffForm(f => ({ ...f, active: f.active === false }))} />
                           </td>
                           <td style={s.td}>
-                            <button style={{ ...s.btn("primary"), fontSize: 12, padding: "2px 8px", marginRight: 4 }} onClick={async () => {
+                            <button style={{ ...s.btn("primary"), fontSize: 13, padding: "2px 8px", marginRight: 4 }} onClick={async () => {
                               try {
                                 // 1. Update user_profile (name + role)
                                 const newName = (editStaffForm.name || "").trim();
@@ -9073,7 +9129,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                                 if (onDataChanged) onDataChanged();
                               } catch (err) { showSuccess("Error: " + (err.message || "Update failed")); }
                             }}>Save</button>
-                            <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "2px 8px" }} onClick={() => setEditingStaff(null)}>Cancel</button>
+                            <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px" }} onClick={() => setEditingStaff(null)}>Cancel</button>
                           </td>
                         </tr>
                       );
@@ -9089,13 +9145,13 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                       <td style={s.td}>
                         <span style={s.badge(u.role === "admin" ? T.accentDim : u.role === "property_manager" ? T.infoDim : u.role === "maintenance" ? T.warnDim : T.successDim, u.role === "admin" ? T.accent : u.role === "property_manager" ? T.info : u.role === "maintenance" ? T.warn : T.success)}>{roleLabel}</span>
                       </td>
-                      <td style={s.td}><span style={{ fontSize: 12 }}>{propertyName}</span></td>
-                      <td style={s.td}><span style={{ fontSize: 12 }}>{phone}</span></td>
+                      <td style={s.td}><span style={{ fontSize: 13 }}>{propertyName}</span></td>
+                      <td style={s.td}><span style={{ fontSize: 13 }}>{phone}</span></td>
                       <td style={s.td}>
                         <span style={s.badge(active ? T.successDim : T.dangerDim, active ? T.success : T.danger)}>{active ? "Yes" : "No"}</span>
                       </td>
                       <td style={s.td}>
-                        <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "2px 8px", marginRight: 4 }} onClick={() => {
+                        <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px", marginRight: 4 }} onClick={() => {
                           setEditingStaff(u.id);
                           setEditStaffForm({
                             name: u.display_name || "",
@@ -9105,7 +9161,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                             active: staffRow ? staffRow.active : true,
                           });
                         }}>Edit</button>
-                        <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 12, padding: "2px 8px" }} onClick={async () => {
+                        <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13, padding: "2px 8px" }} onClick={async () => {
                           if (!confirm(`Remove ${u.email}? They will no longer be able to sign in or be assigned work orders.`)) return;
                           try {
                             await deleteUserProfile(u.id);
@@ -9138,7 +9194,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
             return (
               <div style={{ ...s.card, borderLeft: `3px solid ${T.warn}` }}>
                 <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 15 }}>Directory-Only Staff Records ({orphans.length})</div>
-                <p style={{ fontSize: 12, color: T.muted, marginTop: 0, marginBottom: 14 }}>
+                <p style={{ fontSize: 13, color: T.muted, marginTop: 0, marginBottom: 14 }}>
                   These staff entries don't have a portal login. They show up in maintenance assignee dropdowns — remove any that are stale or test rows.
                 </p>
                 <table style={s.table}>
@@ -9148,12 +9204,12 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                       <tr key={st.id} style={{ opacity: st.active === false ? 0.55 : 1 }}>
                         <td style={s.td}><span style={{ fontWeight: 600 }}>{st.name}</span></td>
                         <td style={s.td}><span style={s.badge(st.role === "admin" ? T.accentDim : st.role === "property_manager" ? T.infoDim : T.warnDim, st.role === "admin" ? T.accent : st.role === "property_manager" ? T.info : T.warn)}>{st.role === "property_manager" ? "PM" : st.role === "admin" ? "Admin" : "Maint"}</span></td>
-                        <td style={s.td}><span style={{ fontSize: 12 }}>{st.email || "—"}</span></td>
-                        <td style={s.td}><span style={{ fontSize: 12 }}>{st.phone || "—"}</span></td>
-                        <td style={s.td}><span style={{ fontSize: 12 }}>{st.propertyName || "All"}</span></td>
+                        <td style={s.td}><span style={{ fontSize: 13 }}>{st.email || "—"}</span></td>
+                        <td style={s.td}><span style={{ fontSize: 13 }}>{st.phone || "—"}</span></td>
+                        <td style={s.td}><span style={{ fontSize: 13 }}>{st.propertyName || "All"}</span></td>
                         <td style={s.td}><span style={s.badge(st.active !== false ? T.successDim : T.dangerDim, st.active !== false ? T.success : T.danger)}>{st.active !== false ? "Yes" : "No"}</span></td>
                         <td style={s.td}>
-                          <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 12, padding: "2px 8px" }} onClick={async () => {
+                          <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13, padding: "2px 8px" }} onClick={async () => {
                             if (!confirm(`Remove "${st.name}" from the staff directory?`)) return;
                             try {
                               await deleteStaffMember(st.id);
@@ -9233,8 +9289,8 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
             {(settings.rvFields || []).map((f, idx) => (
               <div key={f.key} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderBottom: `1px solid ${T.border}` }}>
                 <span style={{ fontWeight: 600, fontSize: 13, flex: 1 }}>{f.label}</span>
-                <span style={{ fontSize: 12, color: T.muted }}>{f.type === "select" ? `Dropdown (${(f.options || []).length} options)` : "Text"}</span>
-                <button style={{ ...s.btn("ghost"), fontSize: 11, padding: "2px 8px", color: T.danger }} onClick={() => {
+                <span style={{ fontSize: 13, color: T.muted }}>{f.type === "select" ? `Dropdown (${(f.options || []).length} options)` : "Text"}</span>
+                <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px", color: T.danger }} onClick={() => {
                   setSettings(prev => ({ ...prev, rvFields: prev.rvFields.filter((_, i) => i !== idx) }));
                   showSuccess(`Removed "${f.label}"`);
                 }}>Remove</button>
@@ -9244,21 +9300,21 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
               <div style={{ fontWeight: 600, marginBottom: 10, fontSize: 13 }}>Add Custom RV Field</div>
               <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
                 <div>
-                  <label style={{ ...s.label, fontSize: 11 }}>Field Label</label>
-                  <input id="rv-new-label" style={{ ...s.input, fontSize: 12, padding: "4px 8px", width: 160 }} placeholder="e.g. VIN Number" />
+                  <label style={{ ...s.label, fontSize: 13 }}>Field Label</label>
+                  <input id="rv-new-label" style={{ ...s.input, fontSize: 13, padding: "4px 8px", width: 160 }} placeholder="e.g. VIN Number" />
                 </div>
                 <div>
-                  <label style={{ ...s.label, fontSize: 11 }}>Type</label>
-                  <select id="rv-new-type" style={{ ...s.select, fontSize: 12, padding: "4px 8px" }}>
+                  <label style={{ ...s.label, fontSize: 13 }}>Type</label>
+                  <select id="rv-new-type" style={{ ...s.select, fontSize: 13, padding: "4px 8px" }}>
                     <option value="text">Text</option>
                     <option value="select">Dropdown</option>
                   </select>
                 </div>
                 <div>
-                  <label style={{ ...s.label, fontSize: 11 }}>Placeholder / Options (comma-separated for dropdown)</label>
-                  <input id="rv-new-opts" style={{ ...s.input, fontSize: 12, padding: "4px 8px", width: 220 }} placeholder="e.g. Option A, Option B" />
+                  <label style={{ ...s.label, fontSize: 13 }}>Placeholder / Options (comma-separated for dropdown)</label>
+                  <input id="rv-new-opts" style={{ ...s.input, fontSize: 13, padding: "4px 8px", width: 220 }} placeholder="e.g. Option A, Option B" />
                 </div>
-                <button style={{ ...s.btn(), fontSize: 12, padding: "6px 12px" }} onClick={() => {
+                <button style={{ ...s.btn(), fontSize: 13, padding: "6px 12px" }} onClick={() => {
                   const label = document.getElementById("rv-new-label").value.trim();
                   const type = document.getElementById("rv-new-type").value;
                   const optsRaw = document.getElementById("rv-new-opts").value.trim();
@@ -9320,7 +9376,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                 html += `</div></body></html>`;
                 printWindow.document.write(html);
                 printWindow.document.close();
-              }}>🖨️ Print All QR Codes</button>
+              }}>Print All QR Codes</button>
             </div>
             {(() => {
               const allUnits = (parentAllUnits || []).map(u => ({
@@ -9345,8 +9401,8 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                           includeMargin
                           style={{ borderRadius: 8 }}
                         />
-                        <div style={{ fontSize: 10, color: T.dim, marginTop: 8, wordBreak: "break-all" }}>{url}</div>
-                        <button style={{ ...s.btn("ghost"), fontSize: 11, marginTop: 8 }} onClick={() => {
+                        <div style={{ fontSize: 13, color: T.dim, marginTop: 8, wordBreak: "break-all" }}>{url}</div>
+                        <button style={{ ...s.btn("ghost"), fontSize: 13, marginTop: 8 }} onClick={() => {
                           const canvas = document.getElementById("qr-gen-" + CSS.escape(u.unit));
                           if (canvas) {
                             const link = document.createElement("a");
@@ -9378,16 +9434,16 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                   <thead><tr style={{ borderBottom: `2px solid ${T.border}`, textAlign: "left" }}>
                     <th style={s.th}>Name</th>
                     <th style={s.th}>Role</th>
-                    <th style={{ ...s.th, textAlign: "center" }}>📧 Email</th>
-                    <th style={{ ...s.th, textAlign: "center" }}>📱 SMS</th>
+                    <th style={{ ...s.th, textAlign: "center" }}>Email</th>
+                    <th style={{ ...s.th, textAlign: "center" }}>SMS</th>
                   </tr></thead>
                   <tbody>
                     {allStaff.map(st => (
                       <tr key={st.id} style={{ borderBottom: `1px solid ${T.borderLight}` }}>
                         <td style={s.td}>
                           <div>{st.name}</div>
-                          {st.email && <div style={{ fontSize: 11, color: T.muted }}>{st.email}</div>}
-                          {st.phone && <div style={{ fontSize: 11, color: T.muted }}>{st.phone}</div>}
+                          {st.email && <div style={{ fontSize: 13, color: T.muted }}>{st.email}</div>}
+                          {st.phone && <div style={{ fontSize: 13, color: T.muted }}>{st.phone}</div>}
                         </td>
                         <td style={s.td}>
                           <span style={s.badge(
@@ -9405,7 +9461,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                                 showSuccess(val ? `Email notifications ON for ${st.name}` : `Email notifications OFF for ${st.name}`);
                               } catch (err) { showSuccess("Error: " + err.message); }
                             }} style={{ width: 18, height: 18, cursor: "pointer" }} />
-                          ) : <span style={{ fontSize: 11, color: T.dim }}>No email</span>}
+                          ) : <span style={{ fontSize: 13, color: T.dim }}>No email</span>}
                         </td>
                         <td style={{ ...s.td, textAlign: "center" }}>
                           {st.phone ? (
@@ -9417,7 +9473,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                                 showSuccess(val ? `SMS notifications ON for ${st.name}` : `SMS notifications OFF for ${st.name}`);
                               } catch (err) { showSuccess("Error: " + err.message); }
                             }} style={{ width: 18, height: 18, cursor: "pointer" }} />
-                          ) : <span style={{ fontSize: 11, color: T.dim }}>No phone</span>}
+                          ) : <span style={{ fontSize: 13, color: T.dim }}>No phone</span>}
                         </td>
                       </tr>
                     ))}
@@ -9452,7 +9508,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
         <div>
           <div style={{ ...s.card, borderLeft: `3px solid ${T.info}` }}>
             <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 15 }}>Stripe Connect — Per-Property Payments</div>
-            <div style={{ fontSize: 12, color: T.muted, marginBottom: 14 }}>Each property needs its own Stripe connected account so payments route to the correct bank. ACH transfers are free; debit and credit cards carry a 2.9% fee.</div>
+            <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>Each property needs its own Stripe connected account so payments route to the correct bank. ACH transfers are free; debit and credit cards carry a 2.9% fee.</div>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginBottom: 14 }}>
               <thead><tr style={{ borderBottom: `2px solid ${T.border}`, textAlign: "left" }}>
                 <th style={s.th}>Property</th><th style={s.th}>Stripe Status</th><th style={s.th}>Actions</th>
@@ -9472,7 +9528,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                       <td style={s.td}>
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                           {!connected && (
-                            <button style={{ ...s.btn(), fontSize: 12, padding: "4px 12px" }} onClick={async () => {
+                            <button style={{ ...s.btn(), fontSize: 13, padding: "4px 12px" }} onClick={async () => {
                               try {
                                 showSuccess("Creating Stripe account...");
                                 const resp = await fetch("/api/stripe-connect", {
@@ -9489,7 +9545,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                             }}>Connect Stripe</button>
                           )}
                           {connected && !onboarded && (
-                            <button style={{ ...s.btn(), fontSize: 12, padding: "4px 12px" }} onClick={async () => {
+                            <button style={{ ...s.btn(), fontSize: 13, padding: "4px 12px" }} onClick={async () => {
                               try {
                                 const resp = await fetch("/api/stripe-connect", {
                                   method: "POST",
@@ -9503,7 +9559,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                             }}>Resume Onboarding</button>
                           )}
                           {connected && (
-                            <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 12px" }} onClick={async () => {
+                            <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 12px" }} onClick={async () => {
                               try {
                                 const resp = await fetch("/api/stripe-connect", {
                                   method: "POST",
@@ -9518,7 +9574,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                             }}>Check Status</button>
                           )}
                           {onboarded && (
-                            <button style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 12px" }} onClick={async () => {
+                            <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 12px" }} onClick={async () => {
                               try {
                                 const resp = await fetch("/api/stripe-connect", {
                                   method: "POST",
@@ -9538,7 +9594,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                 })}
               </tbody>
             </table>
-            <div style={{ fontSize: 11, color: T.dim }}>Platform Stripe keys are configured in Vercel environment variables (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET).</div>
+            <div style={{ fontSize: 13, color: T.dim }}>Platform Stripe keys are configured in Vercel environment variables (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET).</div>
           </div>
         </div>
       )}
@@ -9604,7 +9660,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
               }}>Add Phone</button>
             </div>
             {(settings.maint.notifyPhones || []).length === 0 && (
-              <div style={{ fontSize: 12, color: T.dim, marginTop: 10, fontStyle: "italic" }}>No numbers yet — new requests won't trigger SMS until you add one.</div>
+              <div style={{ fontSize: 13, color: T.dim, marginTop: 10, fontStyle: "italic" }}>No numbers yet — new requests won't trigger SMS until you add one.</div>
             )}
           </div>
         </div>
@@ -9621,9 +9677,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
             <div style={{ maxHeight: 500, overflowY: "auto" }}>
               {auditEntries.map(a => (
                 <div key={a.id} style={{ display: "flex", gap: 12, padding: "10px 0", borderBottom: `1px solid ${T.borderLight}`, fontSize: 13 }}>
-                  <span style={{ fontSize: 16, width: 24, textAlign: "center", flexShrink: 0 }}>
-                    {a.action === "INSERT" ? "➕" : a.action === "UPDATE" ? "✏️" : "🗑️"}
-                  </span>
+                  <span title={a.action} style={{ width: 8, height: 8, borderRadius: 4, marginTop: 6, marginLeft: 8, marginRight: 8, flexShrink: 0, background: a.action === "INSERT" ? T.success : a.action === "UPDATE" ? T.info : T.danger }} />
                   <div style={{ flex: 1 }}>
                     <div>
                       <span style={{ fontWeight: 600 }}>{a.changedBy}</span>
@@ -9631,7 +9685,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                       <span style={s.badge(T.accentDim, T.accent)}>{a.table}</span>
                       {a.recordId && <span style={{ color: T.muted }}> · {a.recordId}</span>}
                     </div>
-                    <div style={{ fontSize: 11, color: T.dim, marginTop: 2 }}>{new Date(a.createdAt).toLocaleString()}</div>
+                    <div style={{ fontSize: 13, color: T.dim, marginTop: 2 }}>{new Date(a.createdAt).toLocaleString()}</div>
                   </div>
                 </div>
               ))}
@@ -9787,7 +9841,7 @@ const CalendarView = ({ mobile, maintenance, vendors, unitInspections, onNavigat
       <span style={{ fontSize: 18, width: 28, textAlign: "center", flexShrink: 0 }}>{ev.icon}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 600, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{ev.label}</div>
-        <div style={{ fontSize: 12, color: T.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{ev.description}</div>
+        <div style={{ fontSize: 13, color: T.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{ev.description}</div>
       </div>
       <span style={s.badge(ev.type === "inspection" ? T.infoDim : ev.type === "maintenance" ? T.warnDim : ev.type === "recert" ? T.dangerDim : ev.type === "vendor" ? T.accentDim : T.successDim, ev.color)}>{ev.type}</span>
     </div>
@@ -9796,7 +9850,7 @@ const CalendarView = ({ mobile, maintenance, vendors, unitInspections, onNavigat
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
-        <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22, marginBottom: 0 }}>Calendar</h1>
+        <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30, marginBottom: 0 }}>Calendar</h1>
         <ExportButton onClick={() => generateCSV([{ label: "Date", key: "date" }, { label: "Type", key: "type" }, { label: "Event", key: "label" }, { label: "Details", key: "description" }], eventsThisMonth, "calendar_events")} label="Export Events" mobile={mobile} />
       </div>
       <p style={s.sectionSub}>All scheduled events across the property</p>
@@ -9820,7 +9874,7 @@ const CalendarView = ({ mobile, maintenance, vendors, unitInspections, onNavigat
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 1, background: T.border, borderRadius: T.radius, overflow: "hidden", marginBottom: 16 }}>
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => (
-              <div key={d} style={{ background: T.surface, padding: mobile ? "6px 2px" : "8px", textAlign: "center", fontSize: 11, fontWeight: 600, color: T.muted, textTransform: "uppercase" }}>{mobile ? d[0] : d}</div>
+              <div key={d} style={{ background: T.surface, padding: mobile ? "6px 2px" : "8px", textAlign: "center", fontSize: 13, fontWeight: 600, color: T.muted, textTransform: "uppercase" }}>{mobile ? d[0] : d}</div>
             ))}
             {cells.map((dayNum, i) => {
               const dayEvts = dayNum ? (eventsByDay[dayNum] || []) : [];
@@ -9832,12 +9886,12 @@ const CalendarView = ({ mobile, maintenance, vendors, unitInspections, onNavigat
                 }}>
                   {dayNum && (<>
                     <div style={{ fontSize: mobile ? 11 : 13, fontWeight: isToday(dayNum) ? 700 : 400, color: isToday(dayNum) ? T.accent : T.text, marginBottom: 3 }}>
-                      {isToday(dayNum) ? <span style={{ background: T.accent, color: T.white, borderRadius: "50%", width: 22, height: 22, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11 }}>{dayNum}</span> : dayNum}
+                      {isToday(dayNum) ? <span style={{ background: T.accent, color: T.white, borderRadius: "50%", width: 22, height: 22, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>{dayNum}</span> : dayNum}
                     </div>
                     {dayEvts.length > 0 && (
                       <div style={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
                         {dayEvts.slice(0, mobile ? 2 : 4).map((ev, j) => <span key={j} style={{ width: 7, height: 7, borderRadius: "50%", background: ev.color, flexShrink: 0 }} />)}
-                        {dayEvts.length > (mobile ? 2 : 4) && <span style={{ fontSize: 9, color: T.muted, lineHeight: "7px" }}>+{dayEvts.length - (mobile ? 2 : 4)}</span>}
+                        {dayEvts.length > (mobile ? 2 : 4) && <span style={{ fontSize: 13, color: T.muted, lineHeight: "7px" }}>+{dayEvts.length - (mobile ? 2 : 4)}</span>}
                       </div>
                     )}
                   </>)}
@@ -9850,7 +9904,7 @@ const CalendarView = ({ mobile, maintenance, vendors, unitInspections, onNavigat
             <div style={s.card}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
                 <div style={{ fontWeight: 700, fontSize: 15 }}>{new Date(viewYear, viewMonth, selectedDay).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</div>
-                <button onClick={() => setSelectedDay(null)} style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }}>Close</button>
+                <button onClick={() => setSelectedDay(null)} style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }}>Close</button>
               </div>
               {dayEvents.map((ev, i) => <EventRow key={i} ev={ev} />)}
             </div>
@@ -9937,7 +9991,7 @@ const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty }) => {
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
-        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>Financial Overview</h1><p style={s.sectionSub}>{propLabel} — Rent roll, revenue, and payment tracking</p></div>
+        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Financial Overview</h1><p style={s.sectionSub}>{propLabel} — Rent roll, revenue, and payment tracking</p></div>
         <PrintButton mobile={mobile} />
       </div>
       <div style={{ marginBottom: 14 }}><DateRangeFilter value={dateRange} onChange={setDateRange} mobile={mobile} /></div>
@@ -9971,7 +10025,7 @@ const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty }) => {
                     const pDel = totalArrears(pLedger, pRes);
                     return (
                       <tr key={p.id} onClick={() => onSelectProperty?.(p.id, "financial")} style={{ cursor: "pointer" }}>
-                        <td style={s.td}><span style={{ fontWeight: 600, color: T.accent }}>{p.name.split(" ")[0]} {p.name.split(" ")[1]} →</span><br /><span style={{ fontSize: 11, color: T.muted }}>{p.totalUnits} units</span></td>
+                        <td style={s.td}><span style={{ fontWeight: 600, color: T.accent }}>{p.name.split(" ")[0]} {p.name.split(" ")[1]} →</span><br /><span style={{ fontSize: 13, color: T.muted }}>{p.totalUnits} units</span></td>
                         <td style={s.td}>${pRent.toLocaleString()}</td>
                         <td style={s.td}>${pHap.toLocaleString()}</td>
                         <td style={s.td}>${pTen.toLocaleString()}</td>
@@ -10012,7 +10066,7 @@ const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty }) => {
             <div style={s.card}>
               <div style={{ fontWeight: 700, marginBottom: 14 }}>Monthly Trend</div>
               <SparkLine points={trendPoints.length ? trendPoints : [0]} color={T.success} width={mobile ? 280 : 500} height={48} mobile={mobile} />
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: T.muted, marginTop: 6, maxWidth: mobile ? 280 : 500 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: T.muted, marginTop: 6, maxWidth: mobile ? 280 : 500 }}>
                 {monthLabels.map(m => <span key={m} style={{ whiteSpace: "nowrap" }}>{new Date(m + "-15").toLocaleDateString("en", { month: "short" })}{m.slice(5) === "01" ? ` '${m.slice(2, 4)}` : ""}</span>)}
               </div>
             </div>
@@ -10020,12 +10074,12 @@ const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty }) => {
           {delinquent.length > 0 && (
             <div style={{ ...s.card, borderLeft: `3px solid ${T.danger}` }}>
               <div style={{ fontWeight: 700, marginBottom: 4, fontSize: 15, color: T.danger }}>Outstanding Balances ({delinquent.length})</div>
-              <div style={{ fontSize: 12, color: T.muted, marginBottom: 14 }}>Since {arrearsStart} — the first month with recorded payments. Earlier months have no payment history.</div>
+              <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>Since {arrearsStart} — the first month with recorded payments. Earlier months have no payment history.</div>
               {delinquent.map(d => (
                 <div key={d.residentId || d.unit} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${T.borderLight}` }}>
                   <div>
                     <div style={{ fontWeight: 600, fontSize: 13 }}>{d.name}</div>
-                    <div style={{ fontSize: 12, color: T.muted }}>Unit {d.unit}{selectedProperty === "all" ? ` · ${getProperty(d.propertyId)?.name?.split(" ")[0] || ""}` : ""}</div>
+                    <div style={{ fontSize: 13, color: T.muted }}>Unit {d.unit}{selectedProperty === "all" ? ` · ${getProperty(d.propertyId)?.name?.split(" ")[0] || ""}` : ""}</div>
                   </div>
                   <div style={{ textAlign: "right" }}>
                     <div style={{ fontWeight: 700, color: T.danger }}>${d.balance.toLocaleString()}</div>
@@ -10060,7 +10114,7 @@ const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty }) => {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <button onClick={() => setShowRecordPayment(v => !v)} style={{ ...s.btn(showRecordPayment ? "ghost" : "primary"), fontSize: 13, padding: mobile ? "10px 16px" : "8px 14px" }}>
-                {showRecordPayment ? "Cancel" : "💵 Record Payment"}
+                {showRecordPayment ? "Cancel" : "Record Payment"}
               </button>
               <select style={{ ...s.mSelect(mobile), fontSize: 13, padding: "8px 12px" }} value={effectiveMonth} onChange={e => setSelectedMonth(e.target.value)}>
                 {availableMonths.map(m => <option key={m} value={m}>{new Date(m + "-15").toLocaleDateString("en-US", { year: "numeric", month: "long" })}</option>)}
@@ -10115,7 +10169,7 @@ const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty }) => {
                   <label style={s.label}>Applies To</label>
                   <input type="month" value={payForm.month || payForm.date?.slice(0, 7) || ""} onChange={e => setPayForm(p => ({ ...p, month: e.target.value }))}
                     style={{ ...s.mInput(mobile), width: "100%" }} />
-                  <div style={{ fontSize: 11, color: T.muted, marginTop: 4 }}>Billing month this covers</div>
+                  <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>Billing month this covers</div>
                 </div>
                 )}
               </div>
@@ -10198,7 +10252,7 @@ const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty }) => {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "28px 0 12px", flexWrap: "wrap", gap: 8 }}>
             <div>
               <div style={{ fontWeight: 700, fontSize: 15 }}>Payments Received ({transactionsInRange.length}{transactionsInRange.length !== transactions.length ? ` of ${transactions.length}` : ""})</div>
-              <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>
+              <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>
                 Payments and deposits by the date received, newest first{dateRange.preset && dateRange.preset !== "all" ? ` — ${(DATE_RANGE_PRESETS.find(pr => pr.value === dateRange.preset) || {}).label || "custom range"}` : ""}. The month selector above filters rent status, not this list.
               </div>
             </div>
@@ -10233,7 +10287,7 @@ const MaintenanceProfile = ({ mobile, profile, staffMembers = [] }) => {
   const initials = name.split(" ").map(w => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "?";
   return (
     <div>
-      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>My Profile</h1>
+      <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>My Profile</h1>
       <p style={s.sectionSub}>Staff information and availability</p>
       <div style={s.card}>
         <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
@@ -10266,7 +10320,7 @@ const PropertySelector = ({ value, onChange, mobile, properties }) => {
   const props = properties || LIVE_PROPERTIES;
   return (
   <select value={value} onChange={e => onChange(e.target.value)} style={{
-    ...s.mSelect(mobile), width: "100%", fontSize: 12, padding: mobile ? "8px 10px" : "6px 8px",
+    ...s.mSelect(mobile), width: "100%", fontSize: 13, padding: mobile ? "8px 10px" : "6px 8px",
     background: T.bg, color: T.text, fontWeight: 600,
   }}>
     <option value="all">All Properties ({props.reduce((s, p) => s + (p.totalUnits || 0), 0)} units)</option>
@@ -10297,21 +10351,21 @@ const DateRangeFilter = ({ value, onChange, mobile }) => {
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
       {DATE_RANGE_PRESETS.map(p => (
         <button key={p.value} onClick={() => { setCustom(false); onChange({ preset: p.value, ...getDateRange(p.value) }); }}
-          style={{ ...s.btn(value.preset === p.value && !custom ? "primary" : "ghost"), fontSize: 11, padding: mobile ? "8px 12px" : "4px 10px", minHeight: mobile ? 36 : undefined }}>
+          style={{ ...s.btn(value.preset === p.value && !custom ? "primary" : "ghost"), fontSize: 13, padding: mobile ? "8px 12px" : "4px 10px", minHeight: mobile ? 36 : undefined }}>
           {p.label}
         </button>
       ))}
       <button onClick={() => setCustom(c => !c)}
-        style={{ ...s.btn(custom ? "primary" : "ghost"), fontSize: 11, padding: mobile ? "8px 12px" : "4px 10px", minHeight: mobile ? 36 : undefined }}>
+        style={{ ...s.btn(custom ? "primary" : "ghost"), fontSize: 13, padding: mobile ? "8px 12px" : "4px 10px", minHeight: mobile ? 36 : undefined }}>
         Custom
       </button>
       {custom && (
         <div style={{ display: "flex", gap: 6, alignItems: "center", marginLeft: 4 }}>
           <input type="date" value={value.from || ""} onChange={e => onChange({ preset: "custom", from: e.target.value, to: value.to })}
-            style={{ ...s.input, fontSize: 12, padding: "4px 8px", width: 130 }} />
-          <span style={{ color: T.muted, fontSize: 12 }}>to</span>
+            style={{ ...s.input, fontSize: 13, padding: "4px 8px", width: 130 }} />
+          <span style={{ color: T.muted, fontSize: 13 }}>to</span>
           <input type="date" value={value.to || ""} onChange={e => onChange({ preset: "custom", from: value.from, to: e.target.value })}
-            style={{ ...s.input, fontSize: 12, padding: "4px 8px", width: 130 }} />
+            style={{ ...s.input, fontSize: 13, padding: "4px 8px", width: 130 }} />
         </div>
       )}
     </div>
@@ -10334,20 +10388,20 @@ const MobileTabBar = ({ role, activePage, onNavigate, navBadges, onMoreClick }) 
   const tabs = BOTTOM_TABS[role] || BOTTOM_TABS.resident;
   const isMore = !tabs.some(t => t.id === activePage);
   return (
-    <div data-print-hide style={{ position: "fixed", bottom: 0, left: 0, right: 0, height: 70, background: T.surface, borderTop: `1px solid ${T.border}`, display: "flex", zIndex: 1100, paddingBottom: "env(safe-area-inset-bottom, 20px)", boxShadow: "0 -2px 10px rgba(0,0,0,0.1)" }}>
+    <div data-print-hide style={{ position: "fixed", bottom: 0, left: 0, right: 0, height: 70, background: T.surface, borderTop: `1px solid ${T.border}`, display: "flex", zIndex: 1100, paddingBottom: "env(safe-area-inset-bottom, 20px)", boxShadow: "0 -1px 12px rgba(40,35,25,0.06)" }}>
       {tabs.map(t => {
         const active = activePage === t.id;
         return (
           <button key={t.id} onClick={() => onNavigate(t.id)} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, background: "none", border: "none", cursor: "pointer", color: active ? T.accent : T.muted, padding: 0, position: "relative" }}>
-            <span style={{ fontSize: 20 }}>{t.icon}</span>
-            <span style={{ fontSize: 10, fontWeight: active ? 700 : 500 }}>{t.label}</span>
+            <Icon name={NAV_ICONS[t.id]} size={22} strokeWidth={active ? 2 : 1.75} />
+            <span style={{ fontSize: 13, fontWeight: active ? 700 : 500 }}>{t.label}</span>
             {navBadges[t.id] > 0 && <span style={{ position: "absolute", top: 6, right: "calc(50% - 16px)", width: 8, height: 8, borderRadius: 4, background: T.danger }} />}
           </button>
         );
       })}
       <button onClick={onMoreClick} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, background: "none", border: "none", cursor: "pointer", color: isMore ? T.accent : T.muted, padding: 0 }}>
-        <span style={{ fontSize: 20 }}>⋯</span>
-        <span style={{ fontSize: 10, fontWeight: isMore ? 700 : 500 }}>More</span>
+        <Icon name="more" size={22} strokeWidth={2} />
+        <span style={{ fontSize: 13, fontWeight: isMore ? 700 : 500 }}>More</span>
       </button>
     </div>
   );
@@ -10355,9 +10409,9 @@ const MobileTabBar = ({ role, activePage, onNavigate, navBadges, onMoreClick }) 
 
 const PrintButton = ({ mobile }) => (
   <button data-print-hide onClick={() => window.print()} style={{
-    ...s.btn("ghost"), fontSize: 12, padding: mobile ? "10px 14px" : "6px 12px",
+    ...s.btn("ghost"), fontSize: 13, padding: mobile ? "10px 14px" : "6px 12px",
     display: "inline-flex", alignItems: "center", gap: 6, minHeight: mobile ? 44 : undefined,
-  }}>{"🖨️"} Print</button>
+  }}>Print</button>
 );
 
 const OnboardingChecklist = ({ mobile, selectedProperty, initialRecords }) => {
@@ -10408,7 +10462,7 @@ const OnboardingChecklist = ({ mobile, selectedProperty, initialRecords }) => {
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
-        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 18 : 22 }}>Onboarding Checklist</h1><p style={s.sectionSub}>Track move-in and move-out workflows</p></div>
+        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 25 : 30 }}>Onboarding Checklist</h1><p style={s.sectionSub}>Track move-in and move-out workflows</p></div>
         <PrintButton mobile={mobile} />
       </div>
       <TabBar tabs={tabs} active={tab} onChange={setTab} mobile={mobile} />
@@ -10442,7 +10496,7 @@ const OnboardingChecklist = ({ mobile, selectedProperty, initialRecords }) => {
                 <div style={{ background: T.bg, borderRadius: 6, height: 8, overflow: "hidden", marginBottom: 8 }}>
                   <div style={{ width: `${pct}%`, height: "100%", background: pct === 100 ? T.success : T.accent, borderRadius: 6, transition: "width 0.3s" }} />
                 </div>
-                <div style={{ fontSize: 12, color: T.muted, marginBottom: 10 }}>{done}/{stepEntries.length} steps complete · Target: {rec.targetDate || "TBD"}{isOverdue ? " · OVERDUE" : ""}</div>
+                <div style={{ fontSize: 13, color: T.muted, marginBottom: 10 }}>{done}/{stepEntries.length} steps complete · Target: {rec.targetDate || "TBD"}{isOverdue ? " · OVERDUE" : ""}</div>
                 <div style={{ ...s.grid("1fr 1fr", mobile), gap: 8 }}>
                   {stepEntries.map(([key, val]) => (
                     <div key={key} onClick={() => toggleStep(rec.id, key)} style={{
@@ -10535,15 +10589,15 @@ const LoginPage = ({ accessNotice }) => {
         {accessNotice && (
           <div style={{ background: T.warnLight, border: `1px solid ${T.warn}`, borderRadius: 8, padding: "14px 16px", marginBottom: 20, textAlign: "left" }}>
             <div style={{ fontWeight: 700, fontSize: 13, color: T.warn, marginBottom: 6 }}>Your link worked — but this address has no access yet</div>
-            <div style={{ fontSize: 12.5, color: T.text, lineHeight: 1.5 }}>
+            <div style={{ fontSize: 13, color: T.text, lineHeight: 1.5 }}>
               You signed in as <strong>{accessNotice}</strong>, but it isn't set up for the portal. Ask your property manager to send you an invite for this exact address, then use the link in that email.
             </div>
-            <button onClick={() => signOut()} style={{ ...s.btn("ghost"), fontSize: 12, padding: "5px 10px", marginTop: 10 }}>Try a different email</button>
+            <button onClick={() => signOut()} style={{ ...s.btn("ghost"), fontSize: 13, padding: "5px 10px", marginTop: 10 }}>Try a different email</button>
           </div>
         )}
         {sent ? (
           <div>
-            <div style={{ fontSize: 40, marginBottom: 16 }}>📬</div>
+            <div style={{ fontSize: 40, marginBottom: 16 }}></div>
             <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>Check your email</div>
             <div style={{ color: T.muted, fontSize: 13, lineHeight: 1.5, marginBottom: 20 }}>
               We sent a login link to <strong style={{ color: T.text }}>{email}</strong>. Click the link in the email to sign in.
@@ -10646,7 +10700,7 @@ const PublicMaintenanceForm = ({ unitId, mobile, themeVars }) => {
 
   const cardStyle = { background: "#fff", borderRadius: 12, padding: mobile ? 20 : 28, boxShadow: "0 2px 12px rgba(0,0,0,0.08)", marginBottom: 16 };
   const inputStyle = { width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid #ddd", fontSize: 14, boxSizing: "border-box" };
-  const labelStyle = { display: "block", fontSize: 12, fontWeight: 600, color: "#666", marginBottom: 4, textTransform: "uppercase", letterSpacing: "0.5px" };
+  const labelStyle = { display: "block", fontSize: 13, fontWeight: 600, color: "#666", marginBottom: 4, textTransform: "uppercase", letterSpacing: "0.5px" };
 
   if (submitted) {
     return (
@@ -10724,13 +10778,17 @@ const PublicMaintenanceForm = ({ unitId, mobile, themeVars }) => {
             {submitting ? "Submitting..." : "Submit Request"}
           </button>
         </div>
-        <p style={{ textAlign: "center", fontSize: 12, color: "#999" }}>Bolinas Community Land Trust • Resident Portal</p>
+        <p style={{ textAlign: "center", fontSize: 13, color: "#999" }}>Bolinas Community Land Trust • Resident Portal</p>
       </div>
     </div>
   );
 };
 
 // ── MAIN APP ───────────────────────────────────────────────
+
+const DESIGN_PREVIEW_ROLE = import.meta.env.DEV && typeof window !== "undefined"
+  ? new URLSearchParams(window.location.search).get("design")
+  : null;
 
 export default function App() {
   const [authUser, setAuthUser] = useState(null);
@@ -10810,7 +10868,7 @@ export default function App() {
   // Load custom templates once after auth — fetchInspectionTemplates returns
   // [] gracefully if the table doesn't exist yet, so the app keeps working
   // even before the SQL migration is run.
-  useEffect(() => { if (profile) fetchInspectionTemplates().then(t => setInspectionTemplates(t || [])).catch(() => {}); }, [profile]);
+  useEffect(() => { if (profile && !DESIGN_PREVIEW_ROLE) fetchInspectionTemplates().then(t => setInspectionTemplates(t || [])).catch(() => {}); }, [profile]);
   const [staffMembers, setStaffMembers] = useState([]);
   const [emergencyContacts, setEmergencyContacts] = useState({});
   const [adminNotes, setAdminNotes] = useState({});
@@ -10909,7 +10967,7 @@ export default function App() {
   // Auto-poll threads & messages every 30s so inbound email replies appear
   // without requiring the user to reload. Only runs once authenticated.
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || DESIGN_PREVIEW_ROLE) return;
     const tick = async () => {
       try {
         const [thr, msgs] = await Promise.all([fetchThreads(), fetchMessages()]);
@@ -10940,6 +10998,26 @@ export default function App() {
       console.warn('Profile load failed after 3 attempts for', user.email);
       setAccessNotice(user.email || "this address");
     };
+
+    // Design preview (dev server only): ?design=admin|maintenance|resident
+    // renders the app with invented data and no sign-in, so screens can be
+    // reviewed locally. import.meta.env.DEV is false in the production build,
+    // which drops this branch and the fixtures module entirely.
+    if (import.meta.env.DEV && DESIGN_PREVIEW_ROLE) {
+      import("./lib/designPreview.js").then(f => {
+        LIVE_PROPERTIES = f.properties; LIVE_RESIDENTS = f.residents; LIVE_RESIDENTS_EXTENDED = f.residentsExtended;
+        LIVE_RENT_LEDGER = f.rentLedger; LIVE_RENT_PAYMENTS = f.rentPayments;
+        setSbProperties(f.properties); setSbResidents(f.residents); setSbResidentsExt(f.residentsExtended);
+        setSbRentLedger(f.rentLedger); setMaintenance(f.maintenance); setVendors(f.vendors);
+        setAllUnits(f.allUnits); setStaffMembers(f.staffMembers); setThreads(f.threads); setMessages(f.messages);
+        setOnboardingData([]); setDataReady(true); setDataVersion(v => v + 1);
+        const p = f.profiles[DESIGN_PREVIEW_ROLE] || f.profiles.admin;
+        setAuthUser({ id: p.id, email: p.email });
+        setProfile(p);
+        setAuthLoading(false);
+      });
+      return;
+    }
 
     // L2 fix: Removed getCurrentSession() — onAuthStateChange with
     // INITIAL_SESSION event handles existing sessions, avoiding double loadProfile.
@@ -11381,13 +11459,12 @@ export default function App() {
 
   const sidebarContent = (
     <>
-      <div style={{ padding: "24px 20px 20px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div style={{ padding: "22px 20px 18px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
-          <div style={{ fontFamily: FONT_DISPLAY, fontSize: 21, fontWeight: 600, color: T.accent, letterSpacing: "-0.3px", lineHeight: 1.1 }}>HomeBase</div>
-          <div style={{ fontSize: 12, color: T.muted, marginTop: 3 }}>Bolinas Community Land Trust</div>
+          <div style={{ fontFamily: FONT_DISPLAY, fontSize: 23, fontWeight: 600, color: T.accent, letterSpacing: "-0.3px", lineHeight: 1.1 }}>HomeBase</div>
+          <div style={{ fontSize: 13, color: T.muted, marginTop: 4, whiteSpace: "nowrap" }}>Bolinas Community Land Trust</div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          <button onClick={() => setDarkMode(d => !d)} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: 4, color: T.muted }} title={darkMode ? "Light mode" : "Dark mode"}>{darkMode ? "☀️" : "🌙"}</button>
           <NotificationBell count={unreadCount} onClick={() => setShowNotifPanel(!showNotifPanel)} mobile={mobile} />
           {mobile && <button onClick={() => setSidebarOpen(false)} style={{ background: "none", border: "none", fontSize: 22, color: T.muted, cursor: "pointer", padding: 4 }}>✕</button>}
         </div>
@@ -11395,20 +11472,20 @@ export default function App() {
       {/* View As switcher — only visible to actual admins */}
       {actualRole === "admin" && (
         <div style={{ padding: "10px 12px 0" }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.8px", padding: "0 8px", marginBottom: 7 }}>View As</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.8px", padding: "0 8px", marginBottom: 7 }}>View As</div>
           <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
             {[["admin", "Admin"], ["maintenance", "Maint"], ["resident", "Resident"]].map(([k, label]) => {
               const active = (k === "admin" && !viewAsRole) || viewAsRole === k;
               return (
                 <button key={k} onClick={() => { setViewAsRole(k === "admin" ? null : k); if (k !== "resident") setViewAsResident(null); setPage("dashboard"); }} style={{
-                  flex: 1, padding: "6px 4px", fontSize: 11, fontWeight: 600, borderRadius: T.radiusSm, cursor: "pointer",
+                  flex: 1, padding: "6px 4px", fontSize: 13, fontWeight: 600, borderRadius: T.radiusSm, cursor: "pointer",
                   background: active ? T.accent : T.bg, color: active ? "#fff" : T.text, border: `1px solid ${active ? T.accent : T.border}`,
                 }}>{label}</button>
               );
             })}
           </div>
           {viewAsRole === "resident" && (
-            <select value={viewAsResident || ""} onChange={e => setViewAsResident(e.target.value || null)} style={{ ...s.select, width: "100%", fontSize: 12, marginBottom: 6 }}>
+            <select value={viewAsResident || ""} onChange={e => setViewAsResident(e.target.value || null)} style={{ ...s.select, width: "100%", fontSize: 13, marginBottom: 6 }}>
               <option value="">Pick a resident…</option>
               {LIVE_RESIDENTS.filter(r => (r.status || "active") !== "inactive").map(r => <option key={r.id} value={r.id}>{r.name} — {r.unit}</option>)}
             </select>
@@ -11417,18 +11494,18 @@ export default function App() {
       )}
       {role === "admin" && (
         <div style={{ padding: "10px 12px 0" }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.8px", padding: "0 8px", marginBottom: 7 }}>Property</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.8px", padding: "0 8px", marginBottom: 7 }}>Property</div>
           <PropertySelector value={selectedProperty} onChange={setSelectedProperty} mobile={mobile} properties={sbProperties} />
         </div>
       )}
       <div style={{ padding: "10px 12px 0", position: "relative" }}>
         <div style={{ position: "relative" }}>
-          <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", fontSize: 14, color: T.dim, pointerEvents: "none" }}>🔎</span>
+          <span style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", color: T.dim, pointerEvents: "none" }}><Icon name="search" size={17} /></span>
           <input
             type="text" placeholder="Search..." value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             onFocus={() => setShowSearch(true)}
-            style={{ ...s.input, paddingLeft: 32, fontSize: 13, background: T.bg, minHeight: mobile ? 44 : undefined }}
+            style={{ ...s.input, paddingLeft: 36, fontSize: 14, background: T.bg, minHeight: mobile ? 44 : undefined }}
           />
           {searchQuery && <button onClick={() => { setSearchQuery(""); setShowSearch(false); }} style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", fontSize: 14, color: T.muted, cursor: "pointer", padding: 2 }}>✕</button>}
         </div>
@@ -11443,14 +11520,14 @@ export default function App() {
         {role === "resident" && (
           <div style={{ display: "flex", gap: 4, marginBottom: 14, padding: "0 6px" }}>
             <button onClick={() => setCommPrefs(prev => ({ ...prev, language: "en" }))} style={{
-              flex: 1, padding: "6px 10px", fontSize: 11, fontWeight: 600,
+              flex: 1, padding: "6px 10px", fontSize: 13, fontWeight: 600,
               background: (commPrefs.language || "en") === "en" ? T.accent : "transparent",
               color: (commPrefs.language || "en") === "en" ? T.white : T.muted,
               border: `1px solid ${(commPrefs.language || "en") === "en" ? T.accent : T.border}`,
               borderRadius: T.radiusSm, cursor: "pointer",
             }}>EN</button>
             <button onClick={() => setCommPrefs(prev => ({ ...prev, language: "es" }))} style={{
-              flex: 1, padding: "6px 10px", fontSize: 11, fontWeight: 600,
+              flex: 1, padding: "6px 10px", fontSize: 13, fontWeight: 600,
               background: commPrefs.language === "es" ? T.accent : "transparent",
               color: commPrefs.language === "es" ? T.white : T.muted,
               border: `1px solid ${commPrefs.language === "es" ? T.accent : T.border}`,
@@ -11458,7 +11535,7 @@ export default function App() {
             }}>ES</button>
           </div>
         )}
-        <div style={{ fontSize: 11, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.8px", padding: "0 8px", marginBottom: 8 }}>Navigation</div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: T.dim, textTransform: "uppercase", letterSpacing: "0.8px", padding: "0 8px", marginBottom: 8 }}>Navigation</div>
         {nav.map(item => (
           <button key={item.id} onClick={() => handleNav(item.id)} style={{
             display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left",
@@ -11469,21 +11546,22 @@ export default function App() {
             fontWeight: page === item.id ? 600 : 500,
             minHeight: mobile ? 48 : undefined,
           }}>
-            <span style={{ fontSize: mobile ? 18 : 15, width: 22, textAlign: "center" }}>{item.icon}</span>
+            <Icon name={NAV_ICONS[item.id]} size={mobile ? 21 : 19} strokeWidth={page === item.id ? 2 : 1.75} />
             <span style={{ flex: 1 }}>{labelFor(item)}</span>
-            {navBadges[item.id] > 0 && <span style={{ minWidth: 20, height: 20, borderRadius: 10, background: T.danger, color: T.white, fontSize: 10, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 5px" }}>{navBadges[item.id]}</span>}
+            {navBadges[item.id] > 0 && <span style={{ minWidth: 20, height: 20, borderRadius: 10, background: T.danger, color: T.white, fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 5px" }}>{navBadges[item.id]}</span>}
           </button>
         ))}
       </div>
-      <div style={{ padding: "16px 20px", borderTop: `1px solid ${T.border}`, display: "flex", alignItems: "center", gap: 12 }}>
-        <div style={{ width: 36, height: 36, borderRadius: "50%", background: T.accent, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13, color: T.white }}>
+      <div style={{ padding: "16px 16px 16px 20px", borderTop: `1px solid ${T.border}`, display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ width: 36, height: 36, flexShrink: 0, borderRadius: "50%", background: T.accent, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13, color: T.white }}>
           {(profile?.displayName || profile?.email || "?").slice(0, 2).toUpperCase()}
         </div>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 14, fontWeight: 600 }}>{profile?.displayName || profile?.email?.split("@")[0] || "User"}</div>
-          <div style={{ fontSize: 12, color: T.muted }}>{profile?.role === "resident" ? `Unit ${profile.unit}` : profile?.role === "admin" ? "Management" : "Maintenance"}</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{profile?.displayName || profile?.email?.split("@")[0] || "User"}</div>
+          <div style={{ fontSize: 13, color: T.muted }}>{profile?.role === "resident" ? `Unit ${profile.unit}` : profile?.role === "admin" ? "Management" : "Maintenance"}</div>
         </div>
-        <button onClick={() => signOut()} style={{ ...s.btn("ghost"), fontSize: 12, padding: "5px 10px" }}>Sign Out</button>
+        <button onClick={() => setDarkMode(d => !d)} style={{ background: "none", border: "none", cursor: "pointer", padding: 6, color: T.muted, display: "flex" }} title={darkMode ? "Light mode" : "Dark mode"}><Icon name={darkMode ? "sun" : "moon"} size={19} /></button>
+        <button onClick={() => signOut()} style={{ ...s.btn("ghost"), fontSize: 13, padding: "5px 10px", whiteSpace: "nowrap", flexShrink: 0 }}>Sign Out</button>
       </div>
     </>
   );
@@ -11511,9 +11589,9 @@ export default function App() {
         <div data-print-hide style={{ position: "sticky", top: 0, zIndex: 900, background: T.surface, borderBottom: `1px solid ${T.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 16px", height: 56, flexShrink: 0 }}>
           <div style={{ fontFamily: FONT_DISPLAY, fontWeight: 600, color: T.accent, fontSize: 19 }}>HomeBase</div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button onClick={() => setDarkMode(d => !d)} style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", padding: 4, minHeight: 44, minWidth: 44, display: "flex", alignItems: "center", justifyContent: "center" }} title={darkMode ? "Light mode" : "Dark mode"}>{darkMode ? "☀️" : "🌙"}</button>
+            <button onClick={() => setDarkMode(d => !d)} style={{ background: "none", border: "none", cursor: "pointer", padding: 4, color: T.muted, minHeight: 44, minWidth: 44, display: "flex", alignItems: "center", justifyContent: "center" }} title={darkMode ? "Light mode" : "Dark mode"}><Icon name={darkMode ? "sun" : "moon"} size={22} /></button>
             <NotificationBell count={unreadCount} onClick={() => setShowNotifPanel(!showNotifPanel)} mobile={mobile} />
-            <div style={{ width: 32, height: 32, borderRadius: "50%", background: T.accent, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 12, color: T.white }}>
+            <div style={{ width: 32, height: 32, borderRadius: "50%", background: T.accent, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13, color: T.white }}>
               {(profile?.displayName || profile?.email || "?").slice(0, 2).toUpperCase()}
             </div>
           </div>
@@ -11542,7 +11620,7 @@ export default function App() {
             <div style={{ padding: "16px 20px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span style={{ fontWeight: 700, fontSize: 16 }}>Notifications</span>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                {unreadCount > 0 && <button onClick={markAllRead} style={{ ...s.btn("ghost"), fontSize: 12, padding: "4px 10px" }}>Mark all read</button>}
+                {unreadCount > 0 && <button onClick={markAllRead} style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }}>Mark all read</button>}
                 <button onClick={() => setShowNotifPanel(false)} style={{ background: "none", border: "none", fontSize: 20, color: T.muted, cursor: "pointer", padding: 4 }}>✕</button>
               </div>
             </div>
@@ -11551,10 +11629,10 @@ export default function App() {
                 <div style={{ padding: 40, textAlign: "center", color: T.dim }}>No notifications</div>
               ) : roleNotifs.map(n => (
                 <div key={n.id} style={{ padding: "12px 20px", borderBottom: `1px solid ${T.borderLight}`, display: "flex", gap: 12, background: new Date(n.timestamp) > new Date(notifReadAt[role]) ? T.accentDim : "transparent" }}>
-                  <span style={{ fontSize: 18, width: 28, textAlign: "center", flexShrink: 0, marginTop: 2 }}>{n.icon}</span>
+                  <span style={{ width: 28, color: T.muted, flexShrink: 0, marginTop: 2 }}><EmojiIcon emoji={n.icon} size={19} /></span>
                   <div>
                     <div style={{ fontSize: 13, lineHeight: 1.4 }}>{n.message}</div>
-                    <div style={{ fontSize: 11, color: T.dim, marginTop: 4 }}>{timeAgo(n.timestamp)}</div>
+                    <div style={{ fontSize: 13, color: T.dim, marginTop: 4 }}>{timeAgo(n.timestamp)}</div>
                   </div>
                 </div>
               ))}
