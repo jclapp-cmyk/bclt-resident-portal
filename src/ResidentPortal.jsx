@@ -297,6 +297,10 @@ const EmojiIcon = ({ emoji, size = 20 }) => {
   return name ? <Icon name={name} size={size} /> : null;
 };
 
+// True when a date string is set and falls before today. Used for license and
+// insurance expiry warnings.
+const isPastDate = (d) => !!d && new Date(d) < new Date(new Date().toDateString());
+
 // ── REUSABLE COMPONENTS ────────────────────────────────────
 
 const s = {
@@ -1539,7 +1543,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
         if (isEditing) {
           const totalPhotos = editExistingPhotos.length + editNewPhotoFiles.length;
           return (
-            <div key={m.id} style={{ ...s.card, borderLeft: `4px solid ${T.accent}` }}>
+            <div key={m.id} style={{ ...s.card }}>
               <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 12 }}>Edit Request #{m.id}</div>
               <div style={{ ...s.grid("1fr 1fr", mobile), gap: 12, marginBottom: 12 }}>
                 <div>
@@ -2065,7 +2069,7 @@ const RentPayments = ({ mobile, rc }) => {
         {showPay ? t("btn_cancel") : t("rent_make_payment")}
       </button>
       {showPay && (
-        <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}`, marginBottom: 20 }}>
+        <div style={{ ...s.card, marginBottom: 20 }}>
           <div style={{ fontWeight: 700, marginBottom: 16, fontSize: 15 }}>{t("rent_make_payment")}</div>
           <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
             <div>
@@ -2627,7 +2631,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
         {/* STEP 1: INCOME */}
         {step === 1 && (
           <div>
-            <div style={{ padding: 14, background: T.infoDim, borderLeft: `3px solid ${T.info}`, borderRadius: T.radiusSm, marginBottom: 14, fontSize: 13, color: T.text }}>
+            <div style={{ padding: 14, background: T.infoDim, borderRadius: T.radiusSm, marginBottom: 14, fontSize: 13, color: T.text }}>
               <div style={{ fontWeight: 700, marginBottom: 4 }}>{t("cert_inc_doc_title")}</div>
               <div style={{ color: T.muted }}>{t("cert_inc_doc_intro_1")}<strong>{t("cert_inc_doc_intro_attach")}</strong>{t("cert_inc_doc_intro_2")}</div>
             </div>
@@ -2637,7 +2641,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
               const relKey = { "Head of Household": "cert_rel_head", "Spouse": "cert_rel_spouse", "Co-Head": "cert_rel_cohead", "Child": "cert_rel_child", "Other Adult": "cert_rel_other_adult", "Foster Child": "cert_rel_foster", "Live-in Aide": "cert_rel_aide" }[m.relationship];
               const relDisplay = relKey ? t(relKey) : m.relationship;
               return (
-                <div key={m.id} style={{ ...s.card, borderLeft: `3px solid ${T.accent}`, marginBottom: 12 }}>
+                <div key={m.id} style={{ ...s.card, marginBottom: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                     <span style={{ fontWeight: 700 }}>{m.name} <span style={{ color: T.muted, fontWeight: 400 }}>({relDisplay})</span></span>
                     <span style={{ fontWeight: 600, color: T.accent }}>{t("cert_inc_per_year", { amount: memberTotal.toLocaleString() })}</span>
@@ -2697,7 +2701,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
         {/* STEP 2: ASSETS */}
         {step === 2 && (
           <div>
-            <div style={{ padding: 14, background: T.infoDim, borderLeft: `3px solid ${T.info}`, borderRadius: T.radiusSm, marginBottom: 14, fontSize: 13, lineHeight: 1.55, color: T.text }}>
+            <div style={{ padding: 14, background: T.infoDim, borderRadius: T.radiusSm, marginBottom: 14, fontSize: 13, lineHeight: 1.55, color: T.text }}>
               <div style={{ fontWeight: 700, marginBottom: 6 }}>{t("cert_assets_title")}</div>
               <div style={{ color: T.muted, marginBottom: 8 }}>{t("cert_assets_intro")}</div>
               <ul style={{ margin: "0 0 8px 18px", padding: 0, color: T.text }}>
@@ -2713,7 +2717,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
             {hhMembers.map(m => {
               const memberAssets = assetEntries.filter(e => e.memberId === m.id);
               return (
-                <div key={m.id} style={{ ...s.card, borderLeft: `3px solid ${T.info}`, marginBottom: 12 }}>
+                <div key={m.id} style={{ ...s.card, marginBottom: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                     <span style={{ fontWeight: 700 }}>{m.name}</span>
                     <button onClick={async () => {
@@ -3000,7 +3004,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
       <SuccessMessage message={success} />
 
       {isAdmin ? (
-        <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}`, marginBottom: 16 }}>
+        <div style={{ ...s.card, marginBottom: 16 }}>
           <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Start New Certification</div>
           <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
             <div style={{ flex: 1, minWidth: 200 }}><label style={s.label}>Resident</label>
@@ -3020,7 +3024,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
           </label>
         </div>
       ) : (
-        <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}`, marginBottom: 16 }}>
+        <div style={{ ...s.card, marginBottom: 16 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 14 }}>
             <div>
               <div style={{ fontWeight: 700, fontSize: 15 }}>{t("cert_annual_title")}</div>
@@ -3125,7 +3129,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
       {/* Existing Certifications */}
       <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>Certification History</div>
       {loading ? <div style={{ padding: 40, textAlign: "center", color: T.muted }}>Loading certifications...</div> :
-        filteredCerts.length === 0 ? <EmptyState icon="📋" text="No income certifications yet. Start one for a resident above." /> : (
+        filteredCerts.length === 0 ? <EmptyState icon="📋" text={isResident ? "No past certifications yet." : "No income certifications yet. Start one for a resident above."} /> : (
         <SortableTable mobile={mobile} keyField="id" onRowClick={(row) => { setActiveCert(row); loadCertData(row); setStep(0); }} columns={[
           { key: "residentName", label: "Resident", render: v => <span style={{ fontWeight: 600 }}>{v}</span> },
           { key: "propertySlug", label: "Property", render: v => { const p = LIVE_PROPERTIES.find(pr => pr.id === v); return <span style={{ fontWeight: 600 }}>{p?.name || v || "—"}</span>; }, filterOptions: [...new Set(filteredCerts.map(c => c.propertySlug).filter(Boolean))], filterValue: row => row.propertySlug },
@@ -3559,7 +3563,7 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
 
       {tab === "Household" && (
         <div>
-          <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}` }}>
+          <div style={{ ...s.card }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
               <div style={{ fontWeight: 700, fontSize: 15 }}>{t("household_add")}</div>
               <button onClick={() => setShowAddHh(v => !v)} style={{ ...s.btn(showAddHh ? "ghost" : "primary"), fontSize: 13, padding: "8px 14px" }}>
@@ -4011,7 +4015,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
 
         {tab === "Household" && (
           <div>
-            <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}` }}>
+            <div style={{ ...s.card }}>
               <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Add Household Member</div>
               <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
                 <div><label style={s.label}>Full Name *</label><input style={{ ...s.mInput(mobile), width: "100%" }} placeholder="e.g. Luis Santos" value={hhForm.name} onChange={e => setHhForm(f => ({ ...f, name: e.target.value }))} /></div>
@@ -4060,7 +4064,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
           const residentUuid = selectedResident._uuid;
           return (
             <div>
-              <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}` }}>
+              <div style={{ ...s.card }}>
                 <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 15 }}>Invite to Portal</div>
                 <p style={{ fontSize: 13, color: T.muted, marginTop: 0, marginBottom: 14 }}>
                   Each person you invite here gets their own login but shares this unit's rent ledger, maintenance requests, lease docs, and income certification.
@@ -4405,7 +4409,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
             )}
 
             {/* ── Tenant Deposits ── */}
-            <div style={{ ...s.card, borderLeft: `3px solid ${T.info}`, marginTop: 16 }}>
+            <div style={{ ...s.card, marginTop: 16 }}>
               <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Record Deposit</div>
               <div style={{ ...s.grid("1fr 1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
                 <div><label style={s.label}>Type</label><select style={{ ...s.mSelect(mobile), width: "100%" }} value={depositForm.depositType} onChange={e => setDepositForm(f => ({ ...f, depositType: e.target.value }))}><option value="security">Security Deposit</option><option value="pet">Pet Deposit</option><option value="key">Key Deposit</option><option value="other">Other</option></select></div>
@@ -4552,7 +4556,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
 
         {tab === "Communications" && (
           <div>
-            <div style={{ ...s.card, borderLeft: `3px solid ${T.info}`, marginBottom: 16 }}>
+            <div style={{ ...s.card, marginBottom: 16 }}>
               <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Send Message to {selectedResident.name.split(" ")[0]}</div>
               <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
                 {[{ id: "email", label: "Email" }, { id: "sms", label: "SMS" }, { id: "both", label: "+Both" }].map(ch => (
@@ -4657,7 +4661,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
       </div>
       <p style={{ ...s.sectionSub, marginTop: 4 }}>Click a row to see household members, lease details, and portal access.</p>
       {showAddForm && (
-        <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}`, marginBottom: 16 }}>
+        <div style={{ ...s.card, marginBottom: 16 }}>
           <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>New Resident</div>
           <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
             <div><label style={s.label}>First Name *</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={addForm.firstName || ""} onChange={e => setAddForm(p => ({ ...p, firstName: e.target.value, name: e.target.value + " " + (p.lastName || "") }))} placeholder="First" /></div>
@@ -4797,8 +4801,8 @@ const PropertyCard = ({ p, mobile, onSelect, maintenance = [] }) => {
       </div>
       <div style={{ display: "flex", gap: mobile ? 8 : 12, flexWrap: "wrap", marginBottom: 12 }}>
         {[
-          { label: "Units", value: p.totalUnits, color: T.accent },
-          { label: "Residents", value: residents.length, color: T.info },
+          { label: "Units", value: p.totalUnits, color: T.text },
+          { label: "Residents", value: residents.length, color: T.text },
           { label: "Occupancy", value: `${occupancy}%`, color: occupancy >= 90 ? T.success : T.warn },
           { label: "Open W/O", value: openMaint, color: openMaint > 0 ? T.warn : T.success },
         ].map(stat => (
@@ -4919,7 +4923,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
           </button>
         </div>
         {showAddProp && (
-          <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}`, marginBottom: 16 }}>
+          <div style={{ ...s.card, marginBottom: 16 }}>
             <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>New Property</div>
             <SuccessMessage message={propSuccess} />
             <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
@@ -5265,7 +5269,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
       })()}
 
       {showAddProp && (
-        <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}`, marginBottom: 16 }}>
+        <div style={{ ...s.card, marginBottom: 16 }}>
           <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>New Property</div>
           <SuccessMessage message={propSuccess} />
           <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
@@ -5287,7 +5291,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
         </div>
       )}
       {showAddUnit && (
-        <div style={{ ...s.card, borderLeft: `3px solid ${T.info}`, marginBottom: 16 }}>
+        <div style={{ ...s.card, marginBottom: 16 }}>
           <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Add Unit to {p.name}</div>
           <SuccessMessage message={unitSuccess} />
           <div style={{ ...s.grid("1fr 1fr 1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
@@ -6019,7 +6023,8 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
   const regInsp = selectedProperty && selectedProperty !== "all"
     ? LIVE_REG_INSPECTIONS.filter(i => i.propertyId === selectedProperty)
     : LIVE_REG_INSPECTIONS;
-  const regDueSoon = regInsp.filter(i => new Date(i.nextDue) < new Date("2026-09-01")).length;
+  const sixMonthsOut = new Date(); sixMonthsOut.setMonth(sixMonthsOut.getMonth() + 6);
+  const regDueSoon = regInsp.filter(i => i.nextDue && new Date(i.nextDue) < sixMonthsOut).length;
   // Template names available for scheduling — pulls from the built-in
   // categories (filtered by hide-state) plus any active custom templates,
   // so the Categories tab is no longer needed as a separate source of truth.
@@ -6601,7 +6606,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
             {!activeChecklist && !viewingChecklist && (
               <div>
                 {isAdmin && (
-                  <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}`, marginBottom: 16 }}>
+                  <div style={{ ...s.card, marginBottom: 16 }}>
                     <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Start New Inspection Checklist</div>
                     <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 14 }}>
                       <div style={{ flex: 1, minWidth: 150 }}>
@@ -6825,7 +6830,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
             {activeChecklist && (
               <div>
                 {/* Progress header */}
-                <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}`, marginBottom: 16 }}>
+                <div style={{ ...s.card, marginBottom: 16 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: 16 }}>{currentProc.name}</div>
@@ -7408,9 +7413,9 @@ const Vendors = ({ role, mobile, vendors: vendorData, onAddVendor, onUpdateVendo
             { key: "trade", label: "Trade", render: v => <span style={s.badge(T.infoDim, T.info)}>{v}</span>, filterOptions: [...new Set(vendorData.map(v => v.trade))], filterValue: row => row.trade },
             { key: "phone", label: "Phone", sortable: false, filterable: false },
             { key: "license", label: "License", render: v => <span style={{ fontSize: 13 }}>{v}</span>, filterable: false },
-            { key: "licenseExp", label: "Lic. Exp", render: (v) => `${v}${new Date(v) < new Date("2026-06-01") ? " ⚠" : ""}`, tdStyle: row => ({ color: new Date(row.licenseExp) < new Date("2026-06-01") ? T.danger : T.text, fontWeight: new Date(row.licenseExp) < new Date("2026-06-01") ? 600 : 400 }), filterable: false },
+            { key: "licenseExp", label: "Lic. Exp", render: (v) => v ? `${v}${isPastDate(v) ? " ⚠" : ""}` : "—", tdStyle: row => ({ color: isPastDate(row.licenseExp) ? T.danger : T.text, fontWeight: isPastDate(row.licenseExp) ? 600 : 400 }), filterable: false },
             { key: "insured", label: "Insured", render: (_, row) => <span style={s.badge(row.insured ? T.successDim : T.dangerDim, row.insured ? T.success : T.danger)}>{row.insured ? "Yes" : "No"}</span>, filterOptions: ["Yes", "No"], filterValue: row => row.insured ? "Yes" : "No" },
-            { key: "coiExp", label: "COI Exp", render: (v) => `${v}${new Date(v) < new Date("2026-06-01") ? " ⚠" : ""}`, tdStyle: row => ({ color: new Date(row.coiExp) < new Date("2026-06-01") ? T.danger : T.text, fontWeight: new Date(row.coiExp) < new Date("2026-06-01") ? 600 : 400 }), filterable: false },
+            { key: "coiExp", label: "COI Exp", render: (v) => v ? `${v}${isPastDate(v) ? " ⚠" : ""}` : "—", tdStyle: row => ({ color: isPastDate(row.coiExp) ? T.danger : T.text, fontWeight: isPastDate(row.coiExp) ? 600 : 400 }), filterable: false },
           ]}
           data={vendors}
           rowStyle={row => ({ opacity: row.active ? 1 : 0.55 })}
@@ -7418,7 +7423,7 @@ const Vendors = ({ role, mobile, vendors: vendorData, onAddVendor, onUpdateVendo
         />
       </div>
       {editingVendor && (
-        <div ref={editPanelRef} style={{ ...s.card, borderLeft: `3px solid ${T.info}`, marginTop: 16, position: "sticky", bottom: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.12)", zIndex: 10 }}>
+        <div ref={editPanelRef} style={{ ...s.card, marginTop: 16, position: "sticky", bottom: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.12)", zIndex: 10 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <div style={{ fontWeight: 700, fontSize: 15 }}>Edit Vendor: {editingVendor.company}</div>
             <button style={s.btn("ghost")} onClick={() => setEditingVendor(null)}>Cancel</button>
@@ -7444,10 +7449,10 @@ const Vendors = ({ role, mobile, vendors: vendorData, onAddVendor, onUpdateVendo
           }}>Save Changes</button>
         </div>
       )}
-      {vendorData.some(v => !v.active || new Date(v.licenseExp) < new Date("2026-06-01")) && (
+      {vendorData.some(v => !v.active || isPastDate(v.licenseExp)) && (
         <div style={{ ...s.card, borderLeft: `3px solid ${T.danger}`, background: T.dangerDim }}>
           <div style={{ fontWeight: 700, marginBottom: 8, color: T.danger }}>Vendor Alerts</div>
-          {vendorData.filter(v => !v.active || new Date(v.licenseExp) < new Date("2026-06-01")).map(v => (
+          {vendorData.filter(v => !v.active || isPastDate(v.licenseExp)).map(v => (
             <div key={v.id} style={{ fontSize: 13, marginBottom: 4 }}>
               <span style={{ fontWeight: 600 }}>{v.company}</span> — {v.notes || "License/insurance needs attention"}
             </div>
@@ -9005,7 +9010,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
 
       {tab === "Staff" && (
         <div>
-          <div style={{ ...s.card, borderLeft: `3px solid ${T.accent}` }}>
+          <div style={{ ...s.card }}>
             <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 15 }}>Add Staff Member</div>
             <p style={{ fontSize: 13, color: T.muted, marginTop: 0, marginBottom: 14 }}>
               For admins and maintenance only. To give a resident portal access, open their profile in the Residents section.
@@ -9508,7 +9513,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
 
       {tab === "Payments" && (
         <div>
-          <div style={{ ...s.card, borderLeft: `3px solid ${T.info}` }}>
+          <div style={{ ...s.card }}>
             <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 15 }}>Stripe Connect — Per-Property Payments</div>
             <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>Each property needs its own Stripe connected account so payments route to the correct bank. ACH transfers are free; debit and credit cards carry a 2.9% fee.</div>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginBottom: 14 }}>
@@ -9882,9 +9887,9 @@ const CalendarView = ({ mobile, maintenance, vendors, unitInspections, onNavigat
               const dayEvts = dayNum ? (eventsByDay[dayNum] || []) : [];
               return (
                 <div key={i} onClick={() => dayNum && dayEvts.length > 0 && setSelectedDay(selectedDay === dayNum ? null : dayNum)} style={{
-                  background: isToday(dayNum) ? T.accentDim : T.card, padding: mobile ? "4px 3px" : "6px 8px",
+                  background: !dayNum ? T.bg : isToday(dayNum) ? T.accentDim : T.card, padding: mobile ? "4px 3px" : "6px 8px",
                   minHeight: mobile ? 44 : 68, cursor: dayNum && dayEvts.length > 0 ? "pointer" : "default",
-                  opacity: dayNum ? 1 : 0.3, outline: selectedDay === dayNum ? `2px solid ${T.accent}` : "none", outlineOffset: -2,
+                  outline: dayNum && selectedDay === dayNum ? `2px solid ${T.accent}` : "none", outlineOffset: -2,
                 }}>
                   {dayNum && (<>
                     <div style={{ fontSize: mobile ? 11 : 13, fontWeight: isToday(dayNum) ? 700 : 400, color: isToday(dayNum) ? T.accent : T.text, marginBottom: 3 }}>
