@@ -9448,7 +9448,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
         <div>
           <div style={{ ...s.card, borderLeft: `3px solid ${T.info}` }}>
             <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 15 }}>Stripe Connect — Per-Property Payments</div>
-            <div style={{ fontSize: 12, color: T.muted, marginBottom: 14 }}>Each property needs its own Stripe connected account so payments route to the correct bank. ACH transfers are free, debit $1.50, credit 2.75%.</div>
+            <div style={{ fontSize: 12, color: T.muted, marginBottom: 14 }}>Each property needs its own Stripe connected account so payments route to the correct bank. ACH transfers are free; debit and credit cards carry a 2.9% fee.</div>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginBottom: 14 }}>
               <thead><tr style={{ borderBottom: `2px solid ${T.border}`, textAlign: "left" }}>
                 <th style={s.th}>Property</th><th style={s.th}>Stripe Status</th><th style={s.th}>Actions</th>
