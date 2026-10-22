@@ -20,6 +20,32 @@ const normalizePhone = (raw) => (raw || '').replace(/\D/g, '');
 // Build a TwiML response — Twilio expects 200 with optional XML
 const twimlEmpty = '<?xml version="1.0" encoding="UTF-8"?><Response/>';
 
+// The waitlist app texts applicants through the same Twilio account, so their
+// replies arrive here too. Texts from numbers that are not residents are passed
+// to the waitlist's receive-sms function with Twilio's original signature and
+// the URL it signed, which that function verifies.
+const WAITLIST_SMS_URL = 'https://nkbhimxfsdgattijjgmp.supabase.co/functions/v1/receive-sms';
+
+async function forwardToWaitlist(req) {
+  const proto = (req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(req.body || {})) {
+    for (const item of Array.isArray(v) ? v : [v]) params.append(k, String(item));
+  }
+  const res = await fetch(WAITLIST_SMS_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'X-Twilio-Signature': req.headers['x-twilio-signature'] || '',
+      'X-Twilio-Original-Url': `${proto}://${host}${req.url}`,
+    },
+    body: params.toString(),
+  });
+  if (!res.ok) console.error('Twilio inbound: waitlist forward failed', res.status);
+  return res.ok;
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
@@ -54,7 +80,8 @@ export default async function handler(req, res) {
     const resident = (residents || []).find(r => normalizePhone(r.phone).slice(-10) === last10);
 
     if (!resident) {
-      console.warn('Twilio inbound: unknown phone', fromRaw);
+      // Not a resident — most likely a waitlist applicant answering a text.
+      try { await forwardToWaitlist(req); } catch (e) { console.error('Twilio inbound: waitlist forward error', e.message); }
       res.setHeader('Content-Type', 'text/xml');
       return res.status(200).send(twimlEmpty);
     }
