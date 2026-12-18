@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { QRCodeCanvas } from "qrcode.react";
-import { fetchProperties, fetchResidents, fetchResidentsExtended, fetchLeaseDocsByResident, fetchRentLedger, fetchRentPayments, recordPayment, recordDeposit, fetchMaintenanceRequests, insertMaintenanceRequest, updateMaintenanceRequest, fetchVendors, insertVendor, updateVendor, fetchUnitInspections, insertUnitInspection, updateUnitInspection, deleteUnitInspection, fetchRegInspections, insertRegInspection, updateRegInspection, deleteRegInspection, fetchThreads, fetchMessages, insertThread, insertMessage, updateThread as updateThreadDb, fetchComplianceDocs, fetchOnboardingWorkflows, insertOnboardingWorkflow, updateOnboardingWorkflow, insertResident, insertLease, uploadLeaseFile, getLeaseFileUrl, deleteLeaseFile, uploadInspectionAttachment, getInspectionAttachmentUrl, deleteInspectionAttachment, insertLeaseDocument, deleteLeaseDocument, fetchAuditLog, insertProperty, insertUnit, fetchUnits, updateProperty, updateUnit, deleteUnit, updateResident, updateResidentContact, deleteResident, updateLease, fetchResidentLease, fetchHouseholdMembers, insertHouseholdMember, updateHouseholdMember, deleteHouseholdMember, fetchStaffMembers, insertStaffMember, updateStaffMember, deleteStaffMember, deleteProperty, deleteThread as deleteThreadFromDb, fetchAllUnits, fetchInspectionChecklists, insertInspectionChecklist, updateInspectionChecklist, fetchIncomeCertifications, insertIncomeCertification, updateIncomeCertification, fetchTICMembers, insertTICMember, updateTICMember, deleteTICMember, fetchTICIncome, insertTICIncome, updateTICIncome, deleteTICIncome, fetchTICAssets, insertTICAsset, updateTICAsset, deleteTICAsset, fetchAMIReference, fetchRentLimits, uploadTICDocument, getTICDocumentUrl, fetchEmailTemplates, updateEmailTemplate, insertEmailTemplate, deleteEmailTemplate, fetchAllDeposits, fetchTenantDeposits, insertTenantDeposit, updateTenantDeposit, deleteTenantDeposit, fetchAdminNotes, insertAdminNote, deleteAdminNote, uploadMessageAttachment, uploadMaintenancePhoto, fetchInspectionTemplates, insertInspectionTemplate, updateInspectionTemplate, deleteInspectionTemplate, fetchPropertyDocuments, uploadPropertyDocument, getPropertyDocumentUrl, deletePropertyDocument } from "./lib/data";
+import { fetchProperties, fetchResidents, fetchResidentsExtended, fetchLeaseDocsByResident, fetchRentLedger, fetchRentPayments, recordPayment, recordDeposit, fetchMaintenanceRequests, insertMaintenanceRequest, updateMaintenanceRequest, fetchVendors, insertVendor, updateVendor, fetchUnitInspections, insertUnitInspection, updateUnitInspection, deleteUnitInspection, fetchRegInspections, insertRegInspection, updateRegInspection, deleteRegInspection, fetchThreads, fetchMessages, insertThread, insertMessage, updateThread as updateThreadDb, setThreadsArchived, fetchComplianceDocs, fetchOnboardingWorkflows, insertOnboardingWorkflow, updateOnboardingWorkflow, insertResident, insertLease, uploadLeaseFile, getLeaseFileUrl, deleteLeaseFile, uploadInspectionAttachment, getInspectionAttachmentUrl, deleteInspectionAttachment, insertLeaseDocument, deleteLeaseDocument, fetchAuditLog, insertProperty, insertUnit, fetchUnits, updateProperty, updateUnit, deleteUnit, updateResident, updateResidentContact, deleteResident, updateLease, fetchResidentLease, fetchHouseholdMembers, insertHouseholdMember, updateHouseholdMember, deleteHouseholdMember, fetchStaffMembers, insertStaffMember, updateStaffMember, deleteStaffMember, deleteProperty, deleteThread as deleteThreadFromDb, fetchAllUnits, fetchInspectionChecklists, insertInspectionChecklist, updateInspectionChecklist, fetchIncomeCertifications, insertIncomeCertification, updateIncomeCertification, fetchTICMembers, insertTICMember, updateTICMember, deleteTICMember, fetchTICIncome, insertTICIncome, updateTICIncome, deleteTICIncome, fetchTICAssets, insertTICAsset, updateTICAsset, deleteTICAsset, fetchAMIReference, fetchRentLimits, uploadTICDocument, getTICDocumentUrl, fetchEmailTemplates, updateEmailTemplate, insertEmailTemplate, deleteEmailTemplate, fetchAllDeposits, fetchTenantDeposits, insertTenantDeposit, updateTenantDeposit, deleteTenantDeposit, fetchAdminNotes, insertAdminNote, deleteAdminNote, uploadMessageAttachment, uploadMaintenancePhoto, fetchInspectionTemplates, insertInspectionTemplate, updateInspectionTemplate, deleteInspectionTemplate, fetchPropertyDocuments, uploadPropertyDocument, getPropertyDocumentUrl, deletePropertyDocument } from "./lib/data";
 import { signInWithMagicLink, signOut, onAuthStateChange, getCurrentSession, fetchProfile, fetchUserProfiles, inviteUser, updateUserProfile, deleteUserProfile } from "./lib/auth";
 import { sendNotification, sendSMS, sendBoth, getAuthHeaders } from "./lib/notify";
 import { supabase } from "./lib/supabase";
@@ -269,6 +269,9 @@ const ICON_PATHS = {
   more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  archive: <><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" /></>,
+  restore: <><path d="M4 12a8 8 0 1 0 2.6-5.9" /><path d="M4 4v4.5h4.5" /></>,
+  trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />,
 };
 
 const Icon = ({ name, size = 20, strokeWidth = 1.75, style }) => (
@@ -7771,7 +7774,7 @@ const ThreadView = ({ thread, onBack, mobile, messages: allMessages, onAddMessag
   );
 };
 
-const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: threadData, messages: messageData, staffMembers = [], vendors = [], onAddThread, onAddMessage, onUpdateThread, onDeleteThread, rc, pendingOpenId, onClearPendingOpen }) => {
+const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: threadData, messages: messageData, staffMembers = [], vendors = [], onAddThread, onAddMessage, onUpdateThread, onDeleteThread, onArchiveThreads, rc, pendingOpenId, onClearPendingOpen }) => {
   const { t } = useI18n();
   const isAdmin = role === "admin";
   const isMaint = role === "maintenance";
@@ -7800,6 +7803,9 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
   // Inbox sort + filter (admin only — but keep in shared state for simplicity)
   const [inboxSort, setInboxSort] = useState("recent"); // recent | resident | building
   const [inboxPropertyFilter, setInboxPropertyFilter] = useState("");
+  // Staff inbox shows live conversations; archived ones sit in their own view.
+  const [inboxView, setInboxView] = useState("inbox"); // inbox | archived
+  const [cleanupAge, setCleanupAge] = useState("90");
   // Collapsed-by-default state for the Buildings → Residents tree (admin Compose tab)
   const [collapsedBuildings, setCollapsedBuildings] = useState([]);
   // SMS consent local state (for resident view's Preferences tab) — checkbox needs
@@ -7848,10 +7854,26 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
     return LIVE_PROPERTIES.find(p => p.id === slug)?.name || slug || "";
   };
 
+  // Staff only: archived conversations are out of the inbox. Residents always
+  // see their own history, archived by staff or not.
+  const archivedCount = isStaff ? baseThreads.filter(t => t.archivedAt).length : 0;
+  const viewThreads = !isStaff ? baseThreads
+    : baseThreads.filter(t => inboxView === "archived" ? !!t.archivedAt : !t.archivedAt);
   // Apply staff-only filters
   const filteredThreads = isStaff && inboxPropertyFilter
-    ? baseThreads.filter(t => threadPropertySlug(t) === inboxPropertyFilter)
-    : baseThreads;
+    ? viewThreads.filter(t => threadPropertySlug(t) === inboxPropertyFilter)
+    : viewThreads;
+  // Clean-up: read conversations in the inbox with nothing new for N days.
+  const staleThreads = isStaff
+    ? baseThreads.filter(t => !t.archivedAt && !(t.unread > 0) && t.lastDate && (Date.now() - new Date(t.lastDate).getTime()) > Number(cleanupAge) * 86400000)
+    : [];
+  const archive = async (ids, archived) => {
+    if (!onArchiveThreads || !ids.length) return;
+    const ok = await onArchiveThreads(ids, archived);
+    if (ok) showSuccess(archived
+      ? `${ids.length === 1 ? "Conversation" : `${ids.length} conversations`} archived. Find ${ids.length === 1 ? "it" : "them"} under Archived.`
+      : `${ids.length === 1 ? "Conversation" : `${ids.length} conversations`} moved back to the inbox.`);
+  };
 
   // Sort
   const sortedThreads = [...filteredThreads].sort((a, b) => {
@@ -7914,9 +7936,17 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
               {t.priority === "high" && <span style={s.badge(T.warnDim, T.warn)} title="High priority">High</span>}
               {t.priority === "urgent" && <span style={s.badge(T.dangerDim, T.danger)} title="Urgent">Urgent</span>}
               {t.unread > 0 && <span style={{ width: 8, height: 8, borderRadius: "50%", background: T.accent }} />}
-              {onDeleteThread && (isStaff || (role === "resident" && !t.type?.includes("broadcast") && t.participants?.includes(rc?.id || ""))) && (
-                <button onClick={(e) => { e.stopPropagation(); if (confirm("Delete this thread?")) onDeleteThread(t.id); }} style={{ background: "none", border: "none", cursor: "pointer", color: T.dim, fontSize: 14, padding: "2px 4px", marginLeft: 4 }} title="Delete thread"></button>
-              )}
+              {isStaff && onArchiveThreads && (() => {
+                const iconBtn = { display: "inline-flex", alignItems: "center", gap: 4, background: "none", border: `1px solid ${T.border}`, borderRadius: 6, cursor: "pointer", color: T.muted, fontSize: 13, fontFamily: "inherit", padding: mobile ? "6px 8px" : "3px 8px", marginLeft: 4 };
+                return t.archivedAt ? (<>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); archive([t.id], false); }} style={iconBtn} title="Move back to the inbox"><Icon name="restore" size={14} />{!mobile && "Restore"}</button>
+                  {isAdmin && onDeleteThread && (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); if (confirm("Permanently delete this conversation and all its messages?\n\nThe resident will lose it too. This cannot be undone.")) onDeleteThread(t.id); }} style={{ ...iconBtn, color: T.danger }} title="Delete permanently" aria-label="Delete permanently"><Icon name="trash" size={14} /></button>
+                  )}
+                </>) : (
+                  <button type="button" onClick={(e) => { e.stopPropagation(); archive([t.id], true); }} style={iconBtn} title="Archive: remove from the inbox, keep the record" aria-label="Archive"><Icon name="archive" size={14} />{!mobile && "Archive"}</button>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -7956,6 +7986,33 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 </select>
               </div>
               <span style={{ fontSize: 13, color: T.dim, marginLeft: "auto" }}>{sortedThreads.length} thread{sortedThreads.length === 1 ? "" : "s"}</span>
+            </div>
+          )}
+          {isStaff && onArchiveThreads && (
+            <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
+              <div role="tablist" aria-label="Conversations shown" style={{ display: "inline-flex", border: `1px solid ${T.border}`, borderRadius: T.radiusSm, overflow: "hidden" }}>
+                {[["inbox", "Inbox"], ["archived", `Archived (${archivedCount})`]].map(([k, label]) => (
+                  <button key={k} type="button" role="tab" aria-selected={inboxView === k} onClick={() => setInboxView(k)}
+                    style={{ border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 600, padding: "7px 12px", background: inboxView === k ? T.accent : "transparent", color: inboxView === k ? "#fff" : T.muted }}>{label}</button>
+                ))}
+              </div>
+              {inboxView === "inbox" ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: mobile ? 0 : "auto", flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 13, color: T.muted, fontWeight: 600 }}>Clean up: quiet for</span>
+                  <select aria-label="Archive conversations with no activity for" style={{ ...s.select, fontSize: 13, padding: "6px 8px" }} value={cleanupAge} onChange={e => setCleanupAge(e.target.value)}>
+                    <option value="30">30 days</option>
+                    <option value="90">90 days</option>
+                    <option value="180">6 months</option>
+                    <option value="365">1 year</option>
+                  </select>
+                  <button type="button" disabled={staleThreads.length === 0} style={{ ...s.btn("ghost"), fontSize: 13, padding: "6px 10px", opacity: staleThreads.length === 0 ? 0.5 : 1 }}
+                    onClick={() => { if (confirm(`Archive ${staleThreads.length} conversation${staleThreads.length === 1 ? "" : "s"} with no activity in that time?\n\nNothing is deleted. Unread conversations are left alone, and you can restore any of them from Archived.`)) archive(staleThreads.map(x => x.id), true); }}>
+                    Archive {staleThreads.length}
+                  </button>
+                </div>
+              ) : (
+                <span style={{ fontSize: 13, color: T.muted, marginLeft: mobile ? 0 : "auto" }}>Archived conversations are kept. A new reply moves one back to the inbox.</span>
+              )}
             </div>
           )}
           <div style={{ ...s.card, padding: 0, overflow: "hidden" }}>
@@ -11026,6 +11083,10 @@ const DESIGN_PREVIEW_ROLE = import.meta.env.DEV && typeof window !== "undefined"
   : null;
 
 export default function App() {
+  // App-level notice. The save handlers below call showSuccess when a save
+  // fails; it was never defined here, so those failures threw instead of
+  // telling anyone.
+  const [appNotice, showSuccess] = useSuccess();
   const [authUser, setAuthUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -11346,10 +11407,30 @@ export default function App() {
     setMessages(prev => [...prev, msg]);
     try { await insertMessage(msg); } catch (err) { console.warn('Supabase insert message failed:', err); }
   };
+  // Archive (or restore) conversations. Returns true when saved.
+  const archiveThreads = async (ids, archived) => {
+    const prev = threads;
+    const stamp = archived ? new Date().toISOString() : null;
+    setThreads(p => p.map(t => ids.includes(t.id) ? { ...t, archivedAt: stamp } : t));
+    try { await setThreadsArchived(ids, archived); return true; }
+    catch (err) { setThreads(prev); showSuccess('Error: ' + (err.message || 'Could not update the conversation')); return false; }
+  };
+  // Permanent delete (admin). The conversation only leaves the screen once
+  // the database confirms it is gone.
+  const deleteThreadPermanently = async (threadId) => {
+    try {
+      await deleteThreadFromDb(threadId);
+      setThreads(prev => prev.filter(t => t.id !== threadId));
+      setMessages(prev => prev.filter(m => m.threadId !== threadId));
+    } catch (err) { showSuccess('Error: ' + (err.message || 'Could not delete the conversation')); }
+  };
   const updateThread = async (id, changes) => {
     const prev = threads;
+    // A new message brings an archived conversation back to the inbox.
+    if (changes.lastMessage !== undefined && changes.archivedAt === undefined) changes = { ...changes, archivedAt: null };
     setThreads(p => p.map(t => t.id === id ? { ...t, ...changes } : t));
-    try { await updateThreadDb(id, changes); } catch (err) { setThreads(prev); showSuccess('Error updating thread: ' + err.message); }
+    const { archivedAt: _implicit, ...dbChanges } = changes;
+    try { await updateThreadDb(id, dbChanges); } catch (err) { setThreads(prev); showSuccess('Error updating thread: ' + err.message); }
   };
   const addVendor = async (v) => {
     setVendors(prev => [v, ...prev]);
@@ -11595,7 +11676,7 @@ export default function App() {
   const navBadges = {};
   if (role === "admin") {
     navBadges.maintenance = maintenance.filter(m => MAINT_AWAITING(m)).length;
-    navBadges.communications = threads.filter(t => t.unread > 0).length;
+    navBadges.communications = threads.filter(t => t.unread > 0 && !t.archivedAt).length;
   } else if (role === "maintenance") {
     navBadges["work-orders"] = maintenance.filter(m => !m.assignedTo).length;
     navBadges.messages = threads.filter(t => t.unread > 0 && (t.type === "broadcast" || t.subject.toLowerCase().includes("maintenance"))).length;
@@ -11657,7 +11738,7 @@ export default function App() {
       const fInsp = filterByProperty(unitInspections, sp);
       switch (page) {
         case "dashboard": return mobile
-          ? <AdminMobileHome maintenance={fMaint} threads={threads} selectedProperty={sp} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} onOpenThread={(id) => { setPendingThreadId(id); setPage("communications"); }} onNavigateTo={setPage} />
+          ? <AdminMobileHome maintenance={fMaint} threads={threads.filter(t => !t.archivedAt)} selectedProperty={sp} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} onOpenThread={(id) => { setPendingThreadId(id); setPage("communications"); }} onNavigateTo={setPage} />
           : <AdminDashboard mobile={mobile} maintenance={fMaint} vendors={vendors} notifications={roleNotifs} selectedProperty={sp} onSelectProperty={selectProperty} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} onNavigateTo={setPage} />;
         case "residents": return <AdminResidents mobile={mobile} maintenance={fMaint} threads={threads} emergencyContacts={emergencyContacts} adminNotes={adminNotes} onAddAdminNote={addAdminNote} selectedProperty={sp} onDataChanged={reloadData} leaseDocs={leaseDocs} sbRentLedger={sbRentLedger} pendingResidentView={pendingResidentView} onClearPendingResident={() => setPendingResidentView(null)} onAddThread={addThreadN} onAddMessage={addMessageN} onResidentAdded={async () => {
           try { const [res, resExt] = await Promise.all([fetchResidents(), fetchResidentsExtended()]); LIVE_RESIDENTS = res; LIVE_RESIDENTS_EXTENDED = resExt; setSbResidents(res); setSbResidentsExt(resExt); } catch(e) { console.warn(e); }
@@ -11669,7 +11750,7 @@ export default function App() {
         case "inspections": return <Inspections role="admin" mobile={mobile} unitInspections={fInsp} onSchedule={addInspectionN} onUpdate={updateInspectionN} onDelete={deleteInspectionN} selectedProperty={sp} allUnits={allUnits} savedChecklists={savedChecklists} onSaveChecklist={async (cl) => { const saved = await insertInspectionChecklist(cl); setSavedChecklists(prev => [saved, ...prev]); return saved; }} onUpdateChecklist={async (uuid, changes) => { await updateInspectionChecklist(uuid, changes); setSavedChecklists(prev => prev.map(c => c._uuid === uuid ? { ...c, ...changes } : c)); }} staffMembers={staffMembers} onScheduleReg={scheduleRegInspection} onUpdateReg={updateRegInspectionN} onDeleteReg={deleteRegInspectionN} inspectionTemplates={inspectionTemplates} onSaveTemplate={async (tpl) => { const saved = await insertInspectionTemplate(tpl); setInspectionTemplates(prev => [saved, ...prev]); return saved; }} onUpdateTemplate={async (code, changes) => { await updateInspectionTemplate(code, changes); setInspectionTemplates(prev => prev.map(t => t.id === code ? { ...t, ...changes } : t)); }} onDeleteTemplate={async (code) => { await deleteInspectionTemplate(code); setInspectionTemplates(prev => prev.filter(t => t.id !== code)); }} />;
         case "property": return <PropertyDetails leaseDocs={leaseDocs} setLeaseDocs={setLeaseDocs} mobile={mobile} selectedProperty={sp} onSelectProperty={selectProperty} onDataRefresh={reloadData} settings={settings} maintenance={fMaint} unitInspections={fInsp} threads={threads} setPage={setPage} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} />;
         case "vendors": return <Vendors role="admin" mobile={mobile} vendors={vendors} onAddVendor={addVendorN} onUpdateVendor={(id, changes) => { updateVendor(id, changes).then(() => reloadData()).catch(err => console.warn(err)); setVendors(prev => prev.map(v => v.id === id ? { ...v, ...changes } : v)); }} />;
-        case "communications": return <Communications role="admin" pendingOpenId={pendingThreadId} onClearPendingOpen={() => setPendingThreadId(null)} commPrefs={commPrefs} setCommPrefs={setCommPrefs} mobile={mobile} threads={threads} messages={messages} staffMembers={staffMembers} vendors={vendors} onAddThread={addThreadN} onAddMessage={addMessageN} onUpdateThread={updateThread} onDeleteThread={(threadId) => { deleteThreadFromDb(threadId).catch(err => console.warn("Delete thread failed:", err)); setThreads(prev => prev.filter(t => t.id !== threadId)); setMessages(prev => prev.filter(m => m.threadId !== threadId)); }} />;
+        case "communications": return <Communications role="admin" pendingOpenId={pendingThreadId} onClearPendingOpen={() => setPendingThreadId(null)} commPrefs={commPrefs} setCommPrefs={setCommPrefs} mobile={mobile} threads={threads} messages={messages} staffMembers={staffMembers} vendors={vendors} onAddThread={addThreadN} onAddMessage={addMessageN} onUpdateThread={updateThread} onDeleteThread={deleteThreadPermanently} onArchiveThreads={archiveThreads} />;
         case "financial": return <FinancialOverview mobile={mobile} selectedProperty={sp} onSelectProperty={selectProperty} />;
         case "reports": return <AdminReports mobile={mobile} maintenance={fMaint} vendors={vendors} unitInspections={fInsp} selectedProperty={sp} />;
         case "calendar": return <CalendarView mobile={mobile} maintenance={fMaint} vendors={vendors} unitInspections={fInsp} onNavigate={setPage} threads={threads} />;
@@ -11683,7 +11764,7 @@ export default function App() {
         case "work-orders": return <WorkOrders mobile={mobile} maintenance={maintenance} onUpdate={updateMaintenanceN} onAdd={addMaintenanceN} profile={profile} vendors={vendors} staffMembers={staffMembers} pendingOpenId={pendingMaintenanceId} onClearPendingOpen={() => setPendingMaintenanceId(null)} />;
         case "inspections": return <Inspections role="maintenance" mobile={mobile} unitInspections={unitInspections} onUpdate={updateInspectionN} allUnits={allUnits} staffMembers={staffMembers} onUpdateReg={updateRegInspectionN} inspectionTemplates={inspectionTemplates} savedChecklists={savedChecklists} onSaveChecklist={async (cl) => { const saved = await insertInspectionChecklist(cl); setSavedChecklists(prev => [saved, ...prev]); return saved; }} onUpdateChecklist={async (uuid, changes) => { await updateInspectionChecklist(uuid, changes); setSavedChecklists(prev => prev.map(c => c._uuid === uuid ? { ...c, ...changes } : c)); }} />;
         case "vendors": return <Vendors role="maintenance" mobile={mobile} vendors={vendors} onAddVendor={addVendorN} onUpdateVendor={(id, changes) => { updateVendor(id, changes).then(() => reloadData()).catch(err => console.warn(err)); setVendors(prev => prev.map(v => v.id === id ? { ...v, ...changes } : v)); }} />;
-        case "messages": return <Communications role="maintenance" commPrefs={commPrefs} setCommPrefs={setCommPrefs} mobile={mobile} threads={threads} messages={messages} staffMembers={staffMembers} vendors={vendors} onAddThread={addThreadN} onAddMessage={addMessageN} onUpdateThread={updateThread} onDeleteThread={(threadId) => { deleteThreadFromDb(threadId).catch(err => console.warn("Delete thread failed:", err)); setThreads(prev => prev.filter(t => t.id !== threadId)); setMessages(prev => prev.filter(m => m.threadId !== threadId)); }} />;
+        case "messages": return <Communications role="maintenance" commPrefs={commPrefs} setCommPrefs={setCommPrefs} mobile={mobile} threads={threads} messages={messages} staffMembers={staffMembers} vendors={vendors} onAddThread={addThreadN} onAddMessage={addMessageN} onUpdateThread={updateThread} onArchiveThreads={archiveThreads} />;
         case "schedule": return <CalendarView mobile={mobile} maintenance={maintenance} vendors={vendors} unitInspections={unitInspections} onNavigate={setPage} threads={threads} />;
         case "profile": return <MaintenanceProfile mobile={mobile} profile={profile} staffMembers={staffMembers} />;
         case "maintenance": return <WorkOrders mobile={mobile} maintenance={maintenance} onUpdate={updateMaintenanceN} onAdd={addMaintenanceN} profile={profile} vendors={vendors} staffMembers={staffMembers} pendingOpenId={pendingMaintenanceId} onClearPendingOpen={() => setPendingMaintenanceId(null)} />;
@@ -11879,6 +11960,7 @@ export default function App() {
       {/* MAIN CONTENT */}
       <div style={{ ...s.main, padding: mobile ? 16 : "36px 48px", paddingBottom: mobile ? 100 : 48 }}>
         <div style={{ maxWidth: 1280, margin: "0 auto" }}>
+          <SuccessMessage message={appNotice} />
           {renderPage()}
         </div>
       </div>

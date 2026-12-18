@@ -100,8 +100,7 @@ A full review found the app open in several places. What changed:
 
 Still open from the review: the public QR maintenance form cannot save (the
 database rejects signed-out inserts) and drops the submitter's contact details;
-`showSuccess` is called in `App` where it does not exist, so failed updates
-roll back silently; resident balance differs from `arrearsByResident`;
+resident balance differs from `arrearsByResident`;
 hard-coded 2026/2027 dates; UTC used for "today"; emergency contacts never saved; `deleteResident` destroys payment
 history first.
 
@@ -131,6 +130,17 @@ instead of `AdminDashboard`; bottom tabs are Home / Requests / Messages /
 Residents / More; `AdminMaintenance` lists `MaintRequestCard`s instead of the
 table. Desktop and the maintenance role are unchanged. Checked in the design
 preview only.
+
+### Archiving conversations — Dec 18 2026
+
+`supabase/message-thread-archive.sql` adds `message_threads.archived_at`
+(check it has been run: until then Archive shows "not set up yet"). Staff
+archive from the Communications inbox, singly or everything quiet for N days;
+archived threads live under the Archived switch, return to the inbox on any new
+message (portal, email or text), and stay visible to the resident. Permanent
+delete is admin-only, from Archived. `App` now has a working `showSuccess`, so
+failed saves there show a notice instead of throwing. Real archive / restore /
+return-on-reply were not exercised before deploy.
 
 Not built: staff replying to a resident by text from a maintenance alert
 (replies must be written in HomeBase); refusing a second resident with the same

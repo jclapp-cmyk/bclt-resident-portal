@@ -79,6 +79,9 @@ export const threads = [
   { id: "T-210", _uuid: "t1", participants: ["maya-chen", "staff"], subject: "Sink repair timing", lastMessage: "Thursday morning works for me, thank you!", lastDate: daysAgo(1), unread: true, channel: "email", type: "maintenance", priority: "normal" },
   { id: "T-209", _uuid: "t2", participants: ["ruth-adler", "staff"], subject: "Income certification documents", lastMessage: "I uploaded my pay stubs this morning.", lastDate: daysAgo(2), unread: false, channel: "email", type: "general", priority: "normal" },
   { id: "T-207", _uuid: "t3", participants: ["all"], subject: "Water shutoff on Mesa Rd", lastMessage: "Water will be off Saturday 9am–noon.", lastDate: daysAgo(6), unread: false, channel: "email", type: "broadcast", priority: "high" },
+  // An old quiet conversation and an archived one, so the inbox clean-up and the Archived view have something to show.
+  { id: "T-150", _uuid: "t4", participants: ["luis-ortega", "staff"], subject: "Parking permit renewal", lastMessage: "Got it, thanks.", lastDate: daysAgo(140), unread: false, channel: "email", type: "general", priority: "normal" },
+  { id: "T-120", _uuid: "t5", participants: ["dev-patel", "staff"], subject: "Laundry room hours", lastMessage: "Thanks for letting us know.", lastDate: daysAgo(200), unread: false, channel: "sms", type: "general", priority: "normal", archivedAt: daysAgo(60) },
 ];
 
 export const messages = [

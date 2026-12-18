@@ -471,6 +471,7 @@ export async function fetchThreads() {
     id: t.code, _uuid: t.id, participants: t.participants || [],
     subject: t.subject, lastMessage: t.last_message, lastDate: t.last_date,
     unread: t.unread, channel: t.channel, type: t.type, priority: t.priority,
+    archivedAt: t.archived_at || null,
   }));
 }
 
@@ -520,22 +521,47 @@ export async function updateThread(code, changes) {
   if (changes.unread !== undefined) updateData.unread = changes.unread;
   if (changes.lastMessage !== undefined) updateData.last_message = changes.lastMessage;
   if (changes.lastDate !== undefined) updateData.last_date = changes.lastDate;
+  if (changes.archivedAt !== undefined) updateData.archived_at = changes.archivedAt;
   const { error } = await supabase.from('message_threads').update(updateData).eq('code', code);
-  if (error) throw error;
+  if (error) {
+    if (changes.archivedAt !== undefined && (error.code === 'PGRST204' || error.code === '42703')) {
+      throw new Error('Archiving is not set up yet: run supabase/message-thread-archive.sql.');
+    }
+    throw error;
+  }
+  // A new message brings an archived conversation back to the inbox. Kept as a
+  // separate best-effort call so replies still save where the column is missing.
+  if (changes.lastMessage !== undefined && changes.archivedAt === undefined) {
+    await supabase.from('message_threads').update({ archived_at: null }).eq('code', code).not('archived_at', 'is', null);
+  }
 }
 
-export async function deleteThread(code) {
-  // Get the thread UUID from code
-  const { data: thread, error: findErr } = await supabase.from('message_threads').select('id').eq('code', code).single();
-  if (findErr) console.warn('Find thread failed:', findErr);
-  if (thread) {
-    // Delete messages first (FK constraint)
-    const { error: msgErr } = await supabase.from('messages').delete().eq('thread_id', thread.id);
-    if (msgErr) console.warn('Delete messages failed:', msgErr);
-    // Delete the thread
-    const { error: thrErr } = await supabase.from('message_threads').delete().eq('id', thread.id);
-    if (thrErr) console.warn('Delete thread failed:', thrErr);
+// Archive or restore several conversations at once.
+export async function setThreadsArchived(codes, archived) {
+  if (!codes?.length) return;
+  const { error } = await supabase.from('message_threads')
+    .update({ archived_at: archived ? new Date().toISOString() : null })
+    .in('code', codes);
+  if (error) {
+    if (error.code === 'PGRST204' || error.code === '42703') {
+      throw new Error('Archiving is not set up yet: run supabase/message-thread-archive.sql.');
+    }
+    throw error;
   }
+}
+
+// Permanently delete a conversation and its messages (admins only, by
+// database rule). Throws unless the conversation is really gone, so the
+// screen never shows something as deleted when it is not.
+export async function deleteThread(code) {
+  const { data: thread, error: findErr } = await supabase.from('message_threads').select('id').eq('code', code).maybeSingle();
+  if (findErr) throw findErr;
+  if (!thread) return;
+  const { error: msgErr } = await supabase.from('messages').delete().eq('thread_id', thread.id);
+  if (msgErr) throw msgErr;
+  const { data: gone, error: thrErr } = await supabase.from('message_threads').delete().eq('id', thread.id).select('id');
+  if (thrErr) throw thrErr;
+  if (!gone?.length) throw new Error('Only an admin can permanently delete a conversation.');
 }
 
 export async function fetchCommTemplates() {

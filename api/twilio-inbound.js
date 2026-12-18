@@ -184,6 +184,9 @@ export default async function handler(req, res) {
       last_date: sentAt,
       unread: (thread.unread || 0) + 1,
     }).eq('id', thread.id);
+    // A reply brings an archived conversation back to the inbox (best effort:
+    // harmless where the archived_at column does not exist yet).
+    await supabase.from('message_threads').update({ archived_at: null }).eq('id', thread.id).not('archived_at', 'is', null);
 
     console.log('Twilio inbound: stored message', { from: resident.slug, threadCode: thread.code, messageSid });
     res.setHeader('Content-Type', 'text/xml');

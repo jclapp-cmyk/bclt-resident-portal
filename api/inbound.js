@@ -104,6 +104,9 @@ export default async function handler(req, res) {
       last_date: sentAt,
       unread: (thread.unread || 0) + 1,
     }).eq('code', threadId);
+    // A reply brings an archived conversation back to the inbox (best effort:
+    // harmless where the archived_at column does not exist yet).
+    await supabase.from('message_threads').update({ archived_at: null }).eq('code', threadId).not('archived_at', 'is', null);
 
     return res.status(200).json({ success: true, messageCode: msgCode, threadCode: threadId });
   } catch (err) {
