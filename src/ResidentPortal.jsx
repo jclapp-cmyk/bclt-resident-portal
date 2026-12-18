@@ -777,11 +777,13 @@ const BOTTOM_TABS = {
     { id: "maintenance", label: "Repairs", icon: "🔧" },
     { id: "messages", label: "Messages", icon: "💬" },
   ],
+  // On a phone, admins mostly triage requests and answer messages; finance,
+  // reports and the rest stay one tap away under More.
   admin: [
     { id: "dashboard", label: "Home", icon: "◉" },
+    { id: "maintenance", label: "Requests", icon: "🔧" },
+    { id: "communications", label: "Messages", icon: "💬" },
     { id: "residents", label: "Residents", icon: "👥" },
-    { id: "maintenance", label: "Work", icon: "🔧" },
-    { id: "financial", label: "Finance", icon: "💰" },
   ],
   maintenance: [
     { id: "dashboard", label: "Home", icon: "◉" },
@@ -1105,6 +1107,105 @@ const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitIn
 };
 
 // --- ADMIN DASHBOARD ---
+// One maintenance request as a tappable card — the phone replacement for a
+// table row. The left edge carries the priority.
+const MaintRequestCard = ({ m, onClick }) => (
+  <button type="button" onClick={onClick} style={{ display: "block", width: "100%", textAlign: "left", fontFamily: "inherit", cursor: "pointer", padding: 14, marginBottom: 8, borderRadius: T.radius, border: `1px solid ${T.border}`, borderLeft: `4px solid ${m.priority === "critical" ? T.danger : m.priority === "urgent" ? T.warn : T.border}`, background: T.surface, color: T.text }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+      <div style={{ fontWeight: 600, fontSize: 15, lineHeight: 1.35, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{m.description || m.category}</div>
+      <span style={{ flexShrink: 0 }}><Badge status={m.priority} type="priority" /></span>
+    </div>
+    <div style={{ fontSize: 13, color: T.muted, marginTop: 6 }}>
+      {[m.unit && `Unit ${m.unit}`, m.residentName || m.requesterName, m.category].filter(Boolean).join(" · ")}
+    </div>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, fontSize: 13, color: T.dim }}>
+      <span>{m.submitted ? timeAgo(m.submitted) : ""}</span>
+      <span>{MAINT_AWAITING(m) ? <Badge status={m.status} /> : (m.assignedTo || "Unassigned")}</span>
+    </div>
+  </button>
+);
+
+// Phone home screen for admins: what needs an answer right now — maintenance
+// requests and messages. The full dashboard (financials, performance, charts)
+// is the desktop view; on a phone those pages are under More.
+const AdminMobileHome = ({ maintenance, threads = [], selectedProperty, onOpenMaintenance, onOpenThread, onNavigateTo }) => {
+  const propLabel = selectedProperty === "all" ? "All properties" : getProperty(selectedProperty).name;
+  const rank = { critical: 0, urgent: 1, routine: 2 };
+  const byUrgency = (a, b) => (rank[a.priority] ?? 3) - (rank[b.priority] ?? 3) || new Date(b.submitted || 0) - new Date(a.submitted || 0);
+  const open = maintenance.filter(m => MAINT_OPEN(m));
+  const toReview = open.filter(m => MAINT_AWAITING(m)).sort(byUrgency);
+  const inProgress = open.filter(m => MAINT_ACTIVE_WO(m)).sort(byUrgency);
+  const critical = open.filter(m => m.priority === "critical").length;
+  const unread = threads.filter(t => t.unread > 0);
+  const recentThreads = [...threads].sort((a, b) => (b.unread > 0) - (a.unread > 0) || new Date(b.lastDate) - new Date(a.lastDate)).slice(0, 5);
+  const threadName = (t) => {
+    if (t.type === "broadcast") return "All Residents";
+    const names = LIVE_RESIDENTS.filter(r => (t.participants || []).includes(r.id)).map(r => r.name);
+    return names.length ? (names.length > 2 ? `${names[0]} + ${names.length - 1} more` : names.join(", ")) : "Unknown";
+  };
+  const tile = (label, value, color, onClick) => (
+    <button type="button" onClick={onClick} style={{ flex: 1, minWidth: 0, textAlign: "left", fontFamily: "inherit", cursor: "pointer", padding: "14px 14px", borderRadius: T.radius, border: `1px solid ${T.border}`, background: T.surface, color: T.text }}>
+      <div style={{ fontSize: 30, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1, fontVariantNumeric: "tabular-nums", color: value > 0 ? color : T.dim }}>{value}</div>
+      <div style={{ fontSize: 13, color: T.muted, marginTop: 6, lineHeight: 1.3 }}>{label}</div>
+    </button>
+  );
+  const sectionHead = (title, action, onClick) => (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "22px 0 10px" }}>
+      <div style={{ fontWeight: 700, fontSize: 16 }}>{title}</div>
+      {action && <button type="button" onClick={onClick} style={{ ...s.btn("ghost"), fontSize: 13, padding: "6px 10px" }}>{action}</button>}
+    </div>
+  );
+  const requestCard = (m) => <MaintRequestCard key={m.id} m={m} onClick={() => onOpenMaintenance && onOpenMaintenance(m.id)} />;
+  return (
+    <div>
+      <h1 style={{ ...s.sectionTitle, fontSize: 22 }}>Today</h1>
+      <p style={s.sectionSub}>{propLabel}</p>
+
+      <div style={{ display: "flex", gap: 10 }}>
+        {tile(toReview.length === 1 ? "Request to review" : "Requests to review", toReview.length, T.danger, () => onNavigateTo("maintenance"))}
+        {tile(unread.length === 1 ? "Unread conversation" : "Unread conversations", unread.length, T.danger, () => onNavigateTo("communications"))}
+      </div>
+      <div style={{ fontSize: 13, color: T.muted, marginTop: 10 }}>
+        {inProgress.length} in progress{critical > 0 && <> · <strong style={{ color: T.danger }}>{critical} critical open</strong></>}
+      </div>
+
+      {sectionHead("Requests to review", "All requests", () => onNavigateTo("maintenance"))}
+      {toReview.length === 0
+        ? <div style={{ ...s.card, color: T.muted, fontSize: 14 }}>Nothing is waiting for review.</div>
+        : toReview.slice(0, 6).map(requestCard)}
+      {toReview.length > 6 && <button type="button" onClick={() => onNavigateTo("maintenance")} style={{ ...s.btn("ghost"), width: "100%" }}>See all {toReview.length}</button>}
+
+      {inProgress.length > 0 && <>
+        {sectionHead("In progress")}
+        {inProgress.slice(0, 4).map(requestCard)}
+        {inProgress.length > 4 && <button type="button" onClick={() => onNavigateTo("maintenance")} style={{ ...s.btn("ghost"), width: "100%" }}>See all {inProgress.length}</button>}
+      </>}
+
+      {sectionHead("Messages", "New message", () => onOpenThread && onOpenThread("compose"))}
+      {recentThreads.length === 0
+        ? <div style={{ ...s.card, color: T.muted, fontSize: 14 }}>No messages yet.</div>
+        : <div style={{ border: `1px solid ${T.border}`, borderRadius: T.radius, background: T.surface, overflow: "hidden" }}>
+            {recentThreads.map((t, i) => (
+              <button type="button" key={t.id} onClick={() => onOpenThread && onOpenThread(t.id)} style={{ display: "flex", gap: 10, alignItems: "flex-start", width: "100%", textAlign: "left", fontFamily: "inherit", cursor: "pointer", padding: "12px 14px", border: "none", borderTop: i ? `1px solid ${T.borderLight}` : "none", background: t.unread > 0 ? T.accentDim : "transparent", color: T.text }}>
+                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, marginTop: 7, flexShrink: 0, background: t.unread > 0 ? T.accent : "transparent" }} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                    <span style={{ fontWeight: t.unread > 0 ? 700 : 600, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{threadName(t)}</span>
+                    <span style={{ fontSize: 13, color: T.dim, flexShrink: 0 }}>{t.lastDate ? timeAgo(t.lastDate) : ""}</span>
+                  </span>
+                  <span style={{ display: "block", fontSize: 13, color: T.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.subject}</span>
+                  <span style={{ display: "block", fontSize: 13, color: T.dim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.lastMessage}</span>
+                </span>
+              </button>
+            ))}
+          </div>}
+      <button type="button" onClick={() => onNavigateTo("communications")} style={{ ...s.btn("ghost"), width: "100%", marginTop: 8 }}>All messages</button>
+
+      <div style={{ fontSize: 13, color: T.dim, textAlign: "center", margin: "22px 0 4px" }}>Finance, reports and everything else are under More.</div>
+    </div>
+  );
+};
+
 const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notifications, selectedProperty, onSelectProperty, onOpenMaintenance, onNavigateTo }) => {
   const [dashCerts, setDashCerts] = useState([]);
   useEffect(() => { fetchIncomeCertifications().then(c => setDashCerts(c || [])).catch((err) => { console.error('Failed to fetch certifications:', err); }); }, []);
@@ -7670,7 +7771,7 @@ const ThreadView = ({ thread, onBack, mobile, messages: allMessages, onAddMessag
   );
 };
 
-const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: threadData, messages: messageData, staffMembers = [], vendors = [], onAddThread, onAddMessage, onUpdateThread, onDeleteThread, rc }) => {
+const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: threadData, messages: messageData, staffMembers = [], vendors = [], onAddThread, onAddMessage, onUpdateThread, onDeleteThread, rc, pendingOpenId, onClearPendingOpen }) => {
   const { t } = useI18n();
   const isAdmin = role === "admin";
   const isMaint = role === "maintenance";
@@ -7683,6 +7784,13 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
   // Tabs may be strings (staff) or {id,label} objects (resident); store the id string either way
   const [tab, setTab] = useState(typeof tabs[0] === "string" ? tabs[0] : tabs[0].id);
   const [selectedThread, setSelectedThread] = useState(null);
+  // Arriving from the phone home screen: open that conversation, or Compose.
+  useEffect(() => {
+    if (!pendingOpenId) return;
+    if (pendingOpenId === "compose") { setSelectedThread(null); setTab("Compose"); }
+    else { const th = threadData.find(x => x.id === pendingOpenId); if (th) setSelectedThread(th); }
+    onClearPendingOpen && onClearPendingOpen();
+  }, [pendingOpenId]);
   const [composeData, setComposeData] = useState({ to: "", broadcast: false, channel: "auto", subject: "", body: "", priority: "normal", audience: "people", recipients: [], staffIds: [], vendorIds: [], customEmails: [], propertyIds: [] });
   // Local-only buffer for the custom-email input
   const [customEmailDraft, setCustomEmailDraft] = useState("");
@@ -8864,7 +8972,7 @@ const AdminMaintenance = ({ mobile, maintenance, onUpdate, onAdd, staffMembers =
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10 }}>
-        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Maintenance</h1><p style={s.sectionSub}>Triage intake requests and manage work orders</p></div>
+        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>{mobile ? "Requests" : "Maintenance"}</h1>{!mobile && <p style={s.sectionSub}>Triage intake requests and manage work orders</p>}</div>
         <div style={{ display: "flex", gap: 8 }}>
           <button onClick={() => setShowCreate(v => !v)} style={{ ...s.btn(showCreate ? "ghost" : "primary"), fontSize: 13 }}>{showCreate ? "Cancel" : "New Work Order"}</button>
           <ExportButton mobile={mobile} onClick={csvExport} />
@@ -8935,7 +9043,7 @@ const AdminMaintenance = ({ mobile, maintenance, onUpdate, onAdd, staffMembers =
       {/* Top tabs */}
       <div style={{ display: "flex", gap: 8, marginBottom: 14, borderBottom: `1px solid ${T.border}` }}>
         {[
-          ["intake", `Intake (${intakeRows.length})`],
+          ["intake", `${mobile ? "To review" : "Intake"} (${intakeRows.length})`],
           ["workorders", `Work Orders (${todoRows.length})`],
           ["archive", `Archive (${archiveRows.length})`],
         ].map(([k, label]) => (
@@ -8951,8 +9059,8 @@ const AdminMaintenance = ({ mobile, maintenance, onUpdate, onAdd, staffMembers =
         </div>
       )}
 
-      {/* Stats */}
-      <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap", marginBottom: 24 }}>
+      {/* Stats — desktop only; on a phone the tab counts say the same thing */}
+      <div style={{ display: mobile ? "none" : "flex", gap: 14, flexWrap: "wrap", marginBottom: 24 }}>
         {topTab === "intake" && (
           <>
             <StatCard label="New" value={maintenance.filter(m => m.status === "new").length} accent={T.warn} mobile={mobile} />
@@ -8975,9 +9083,19 @@ const AdminMaintenance = ({ mobile, maintenance, onUpdate, onAdd, staffMembers =
         )}
       </div>
 
-      <div style={s.card}>
-        <SortableTable mobile={mobile} columns={currentCols} data={currentRows} onRowClick={setSelected} />
-      </div>
+      {mobile ? (
+        // Phone: cards, most urgent first, instead of a ten-column table.
+        currentRows.length === 0
+          ? <div style={{ ...s.card, color: T.muted, fontSize: 14 }}>{topTab === "intake" ? "Nothing is waiting for review." : topTab === "archive" ? "Nothing archived yet." : (assigneeFilter === "mine" && isMaintStaff && todoRows.length > 0) ? `None assigned to you. Tap All to see the ${todoRows.length} open.` : "No open work orders."}</div>
+          : [...currentRows].sort((a, b) => topTab === "archive"
+              ? new Date(b.completedDate || b.submitted || 0) - new Date(a.completedDate || a.submitted || 0)
+              : ({ critical: 0, urgent: 1, routine: 2 }[a.priority] ?? 3) - ({ critical: 0, urgent: 1, routine: 2 }[b.priority] ?? 3) || new Date(b.submitted || 0) - new Date(a.submitted || 0)
+            ).map(m => <MaintRequestCard key={m.id} m={m} onClick={() => setSelected(m)} />)
+      ) : (
+        <div style={s.card}>
+          <SortableTable mobile={mobile} columns={currentCols} data={currentRows} onRowClick={setSelected} />
+        </div>
+      )}
 
       {selected && (
         <MaintenanceDetailModal
@@ -10511,7 +10629,7 @@ const MobileTabBar = ({ role, activePage, onNavigate, navBadges, onMoreClick }) 
           <button key={t.id} onClick={() => onNavigate(t.id)} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, background: "none", border: "none", cursor: "pointer", color: active ? T.accent : T.muted, padding: 0, position: "relative" }}>
             <Icon name={NAV_ICONS[t.id]} size={22} strokeWidth={active ? 2 : 1.75} />
             <span style={{ fontSize: 13, fontWeight: active ? 700 : 500 }}>{t.label}</span>
-            {navBadges[t.id] > 0 && <span style={{ position: "absolute", top: 6, right: "calc(50% - 16px)", width: 8, height: 8, borderRadius: 4, background: T.danger }} />}
+            {navBadges[t.id] > 0 && <span aria-label={`${navBadges[t.id]} waiting`} style={{ position: "absolute", top: 4, left: "calc(50% + 4px)", minWidth: 18, height: 18, padding: "0 5px", boxSizing: "border-box", borderRadius: 9, background: T.danger, color: "#fff", fontSize: 11, fontWeight: 700, lineHeight: "18px", textAlign: "center" }}>{navBadges[t.id] > 99 ? "99+" : navBadges[t.id]}</span>}
           </button>
         );
       })}
@@ -11019,6 +11137,7 @@ export default function App() {
   const [selectedProperty, setSelectedProperty] = useState("all");
   const [pendingResidentView, setPendingResidentView] = useState(null);
   const [pendingMaintenanceId, setPendingMaintenanceId] = useState(null);
+  const [pendingThreadId, setPendingThreadId] = useState(null); // thread code, or "compose"
   const [sbProperties, setSbProperties] = useState(null);
   const [sbResidents, setSbResidents] = useState(null);
   const [sbResidentsExt, setSbResidentsExt] = useState(null);
@@ -11537,7 +11656,9 @@ export default function App() {
       const fMaint = filterByProperty(maintenance, sp);
       const fInsp = filterByProperty(unitInspections, sp);
       switch (page) {
-        case "dashboard": return <AdminDashboard mobile={mobile} maintenance={fMaint} vendors={vendors} notifications={roleNotifs} selectedProperty={sp} onSelectProperty={selectProperty} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} onNavigateTo={setPage} />;
+        case "dashboard": return mobile
+          ? <AdminMobileHome maintenance={fMaint} threads={threads} selectedProperty={sp} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} onOpenThread={(id) => { setPendingThreadId(id); setPage("communications"); }} onNavigateTo={setPage} />
+          : <AdminDashboard mobile={mobile} maintenance={fMaint} vendors={vendors} notifications={roleNotifs} selectedProperty={sp} onSelectProperty={selectProperty} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} onNavigateTo={setPage} />;
         case "residents": return <AdminResidents mobile={mobile} maintenance={fMaint} threads={threads} emergencyContacts={emergencyContacts} adminNotes={adminNotes} onAddAdminNote={addAdminNote} selectedProperty={sp} onDataChanged={reloadData} leaseDocs={leaseDocs} sbRentLedger={sbRentLedger} pendingResidentView={pendingResidentView} onClearPendingResident={() => setPendingResidentView(null)} onAddThread={addThreadN} onAddMessage={addMessageN} onResidentAdded={async () => {
           try { const [res, resExt] = await Promise.all([fetchResidents(), fetchResidentsExtended()]); LIVE_RESIDENTS = res; LIVE_RESIDENTS_EXTENDED = resExt; setSbResidents(res); setSbResidentsExt(resExt); } catch(e) { console.warn(e); }
         }} />;
@@ -11548,7 +11669,7 @@ export default function App() {
         case "inspections": return <Inspections role="admin" mobile={mobile} unitInspections={fInsp} onSchedule={addInspectionN} onUpdate={updateInspectionN} onDelete={deleteInspectionN} selectedProperty={sp} allUnits={allUnits} savedChecklists={savedChecklists} onSaveChecklist={async (cl) => { const saved = await insertInspectionChecklist(cl); setSavedChecklists(prev => [saved, ...prev]); return saved; }} onUpdateChecklist={async (uuid, changes) => { await updateInspectionChecklist(uuid, changes); setSavedChecklists(prev => prev.map(c => c._uuid === uuid ? { ...c, ...changes } : c)); }} staffMembers={staffMembers} onScheduleReg={scheduleRegInspection} onUpdateReg={updateRegInspectionN} onDeleteReg={deleteRegInspectionN} inspectionTemplates={inspectionTemplates} onSaveTemplate={async (tpl) => { const saved = await insertInspectionTemplate(tpl); setInspectionTemplates(prev => [saved, ...prev]); return saved; }} onUpdateTemplate={async (code, changes) => { await updateInspectionTemplate(code, changes); setInspectionTemplates(prev => prev.map(t => t.id === code ? { ...t, ...changes } : t)); }} onDeleteTemplate={async (code) => { await deleteInspectionTemplate(code); setInspectionTemplates(prev => prev.filter(t => t.id !== code)); }} />;
         case "property": return <PropertyDetails leaseDocs={leaseDocs} setLeaseDocs={setLeaseDocs} mobile={mobile} selectedProperty={sp} onSelectProperty={selectProperty} onDataRefresh={reloadData} settings={settings} maintenance={fMaint} unitInspections={fInsp} threads={threads} setPage={setPage} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} />;
         case "vendors": return <Vendors role="admin" mobile={mobile} vendors={vendors} onAddVendor={addVendorN} onUpdateVendor={(id, changes) => { updateVendor(id, changes).then(() => reloadData()).catch(err => console.warn(err)); setVendors(prev => prev.map(v => v.id === id ? { ...v, ...changes } : v)); }} />;
-        case "communications": return <Communications role="admin" commPrefs={commPrefs} setCommPrefs={setCommPrefs} mobile={mobile} threads={threads} messages={messages} staffMembers={staffMembers} vendors={vendors} onAddThread={addThreadN} onAddMessage={addMessageN} onUpdateThread={updateThread} onDeleteThread={(threadId) => { deleteThreadFromDb(threadId).catch(err => console.warn("Delete thread failed:", err)); setThreads(prev => prev.filter(t => t.id !== threadId)); setMessages(prev => prev.filter(m => m.threadId !== threadId)); }} />;
+        case "communications": return <Communications role="admin" pendingOpenId={pendingThreadId} onClearPendingOpen={() => setPendingThreadId(null)} commPrefs={commPrefs} setCommPrefs={setCommPrefs} mobile={mobile} threads={threads} messages={messages} staffMembers={staffMembers} vendors={vendors} onAddThread={addThreadN} onAddMessage={addMessageN} onUpdateThread={updateThread} onDeleteThread={(threadId) => { deleteThreadFromDb(threadId).catch(err => console.warn("Delete thread failed:", err)); setThreads(prev => prev.filter(t => t.id !== threadId)); setMessages(prev => prev.filter(m => m.threadId !== threadId)); }} />;
         case "financial": return <FinancialOverview mobile={mobile} selectedProperty={sp} onSelectProperty={selectProperty} />;
         case "reports": return <AdminReports mobile={mobile} maintenance={fMaint} vendors={vendors} unitInspections={fInsp} selectedProperty={sp} />;
         case "calendar": return <CalendarView mobile={mobile} maintenance={fMaint} vendors={vendors} unitInspections={fInsp} onNavigate={setPage} threads={threads} />;

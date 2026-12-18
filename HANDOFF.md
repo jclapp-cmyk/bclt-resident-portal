@@ -102,9 +102,39 @@ Still open from the review: the public QR maintenance form cannot save (the
 database rejects signed-out inserts) and drops the submitter's contact details;
 `showSuccess` is called in `App` where it does not exist, so failed updates
 roll back silently; resident balance differs from `arrearsByResident`;
-hard-coded 2026/2027 dates; UTC used for "today"; SMS consent wiped by admin
-edits; emergency contacts never saved; `deleteResident` destroys payment
+hard-coded 2026/2027 dates; UTC used for "today"; emergency contacts never saved; `deleteResident` destroys payment
 history first.
+
+### Contact details and "Auto" sends — Dec 18 2026
+
+`supabase/resident-contact-self-update.sql` is applied. Residents cannot UPDATE
+`residents` (admin-only rule, kept that way); their phone, email, SMS consent
+and preferred contact method save through `update_resident_contact`, which
+touches only those four fields on the caller's own record. The preferred
+method used to live in localStorage only; it is now `residents.preferred_channel`.
+
+Compose → "Auto" resolves per resident from that column (`resolveAutoChannels`
+in `ResidentPortal.jsx`): a text needs a phone number and `sms_consent`,
+otherwise the resident is emailed and the confirmation says why. Jeff confirmed
+Auto sends both email and text for a resident set to Email+SMS. Every other
+resident is still on "email" until they or staff change it. Compose hides
+inactive residents, and inbound texts prefer the active record when a phone
+number is on two records (20 Wharf Rd Unit 1 has an inactive and an active
+record for the same person, each with its own login).
+
+### Admin phone layout — Dec 18 2026
+
+Jeff: on a phone, admins care about maintenance requests and communications,
+not financials. Below the mobile breakpoint the admin dashboard route renders
+`AdminMobileHome` (requests to review, in progress, recent conversations)
+instead of `AdminDashboard`; bottom tabs are Home / Requests / Messages /
+Residents / More; `AdminMaintenance` lists `MaintRequestCard`s instead of the
+table. Desktop and the maintenance role are unchanged. Checked in the design
+preview only.
+
+Not built: staff replying to a resident by text from a maintenance alert
+(replies must be written in HomeBase); refusing a second resident with the same
+name in the same unit.
 
 ## Open
 
