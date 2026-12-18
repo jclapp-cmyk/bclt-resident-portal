@@ -98,9 +98,7 @@ A full review found the app open in several places. What changed:
   admins can fill in a certification; the resident wizard is rejected by the
   database.
 
-Still open from the review: the public QR maintenance form cannot save (the
-database rejects signed-out inserts) and drops the submitter's contact details;
-resident balance differs from `arrearsByResident`;
+Still open from the review: resident balance differs from `arrearsByResident`;
 emergency contacts never saved; `deleteResident` destroys payment
 history first.
 
@@ -153,6 +151,22 @@ file that is not in the future, not a year in the code: **each year's HUD limits
 still have to be loaded into `ami_reference` / `ami_rent_limits` by hand**, and
 until they are, certifications are checked against the previous year's.
 `resident-self-certification.sql` was applied Dec 18 (Jeff).
+
+### Public QR maintenance form — Dec 18 2026
+
+The form at `?maintenance=<unit number>&p=<property slug>` is used by people who
+are not signed in, so it cannot talk to the database from the browser. It goes
+through `api/public-maintenance.js`, the **one deliberately unauthenticated
+endpoint** (11 of 12 functions on the Hobby plan now). It uses the service key,
+so keep it narrow: GET returns only unit number + property name; POST creates
+one request with status `new`, source `qr_code`, `resident_id` null (a
+stranger's report is never filed under a resident's account), contact details
+in a note. Limits: honeypot field, 5 per unit per hour, 40 overall per hour.
+Staff notification helpers moved to `api/_lib/notifications.js`. QR links now
+carry the building because unit numbers repeat; old printed codes with only a
+number still work and ask which building when it is ambiguous. Tested offline
+with stubbed services (scratch tests, not in the repo); not yet run against
+production.
 
 Decided against (Jeff, Dec 18): staff replying to a resident by text from a
 maintenance alert. Staff reply in HomeBase; do not build or re-offer it.

@@ -813,6 +813,11 @@ const threadVisibleToResident = (t, slug) => {
   return (!!slug && p.includes(slug)) || p.includes("all") || (t?.type === "broadcast" && p.length === 0);
 };
 
+// Link encoded in a unit's maintenance QR code. Unit numbers repeat across
+// buildings ("Unit 1" exists at several), so the link names the building too.
+const maintenanceQrUrl = (unitNumber, propertySlug) =>
+  window.location.origin + window.location.pathname + "?maintenance=" + encodeURIComponent(unitNumber) + (propertySlug ? "&p=" + encodeURIComponent(propertySlug) : "");
+
 // How a resident wants to be reached, resolved for "Auto" sends.
 // Texts need a phone number and recorded consent; otherwise fall back to email
 // so the message still arrives. "phone" means they prefer a call — email keeps
@@ -1700,7 +1705,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
           <div style={{ fontSize: 13, color: T.muted, marginBottom: 12 }}>{t("maint_qr_anyone")}</div>
           <QRCodeCanvas
             id="resident-qr"
-            value={window.location.origin + window.location.pathname + "?maintenance=" + encodeURIComponent(rc.unit)}
+            value={maintenanceQrUrl(rc.unit, rc.propertyId)}
             size={180}
             level="M"
             includeMargin
@@ -5910,13 +5915,13 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                 <div style={{ fontSize: 13, color: "#666", marginBottom: 14 }}>Scan to submit a maintenance request</div>
                 <QRCodeCanvas
                   id={"qr-unit-popup-" + qrUnit}
-                  value={window.location.origin + window.location.pathname + "?maintenance=" + encodeURIComponent(qrUnit)}
+                  value={maintenanceQrUrl(qrUnit, p?.id)}
                   size={200}
                   level="M"
                   includeMargin
                 />
                 <div style={{ fontSize: 13, color: "#999", marginTop: 8, wordBreak: "break-all" }}>
-                  {window.location.origin + window.location.pathname + "?maintenance=" + encodeURIComponent(qrUnit)}
+                  {maintenanceQrUrl(qrUnit, p?.id)}
                 </div>
                 <div style={{ marginTop: 14, display: "flex", gap: 8, justifyContent: "center" }}>
                   <button style={{ padding: "8px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: 6, cursor: "pointer", fontSize: 13 }} onClick={() => {
@@ -8750,7 +8755,7 @@ const MaintenanceDetailModal = ({ row, onClose, onUpdate, staffMembers, vendors,
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
               <Badge status={row.priority} type="priority" />
               <Badge status={row.status} />
-              <span style={{ fontSize: 13, color: T.dim }}>{row.id} · {row.source === "resident" ? "Resident-submitted" : "Staff-created"}</span>
+              <span style={{ fontSize: 13, color: T.dim }}>{row.id} · {row.source === "resident" ? "Resident-submitted" : row.source === "qr_code" ? "QR code (not signed in)" : "Staff-created"}</span>
             </div>
             <h2 style={{ margin: 0, fontSize: 18 }}>{row.description}</h2>
           </div>
@@ -8963,7 +8968,7 @@ const AdminMaintenance = ({ mobile, maintenance, onUpdate, onAdd, staffMembers =
     render: (v, row) => (
       <div>
         <div style={{ fontWeight: 600, color: T.accent }}>{v}</div>
-        <div style={{ fontSize: 13, color: T.dim, marginTop: 2 }}>{row.id} · {row.source === "resident" ? "From resident" : "Staff"}</div>
+        <div style={{ fontSize: 13, color: T.dim, marginTop: 2 }}>{row.id} · {row.source === "resident" ? "From resident" : row.source === "qr_code" ? "QR code" : "Staff"}</div>
       </div>
     ),
     sortValue: row => (row.description || "").toLowerCase(),
@@ -9659,14 +9664,15 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                 const allUnits = (parentAllUnits || []).map(u => ({
                   unit: u.number,
                   property: u.propertyName || "—",
+                  slug: u.propertyId || "",
                   id: u._uuid || u.id,
                 }));
                 allUnits.forEach(u => {
-                  const url = baseUrl + "?maintenance=" + encodeURIComponent(u.unit);
+                  const url = maintenanceQrUrl(u.unit, u.slug);
                   const canvas = document.createElement("canvas");
                   const size = 180;
                   // Use a simple inline QR generation via the existing QRCodeCanvas
-                  const qrEl = document.getElementById("qr-gen-" + CSS.escape(u.unit));
+                  const qrEl = document.getElementById("qr-gen-" + u.id);
                   const dataUrl = qrEl ? qrEl.toDataURL() : "";
                   html += `<div class="qr-card">
                     <h3>${u.property} — Unit ${u.unit}</h3>
@@ -9683,6 +9689,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
               const allUnits = (parentAllUnits || []).map(u => ({
                 unit: u.number,
                 property: u.propertyName || "—",
+                slug: u.propertyId || "",
                 id: u._uuid || u.id,
               }));
               const baseUrl = window.location.origin + window.location.pathname;
@@ -9690,12 +9697,12 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
               return (
                 <div style={{ display: "grid", gridTemplateColumns: mobile ? "1fr" : "repeat(3, 1fr)", gap: 16 }}>
                   {allUnits.map(u => {
-                    const url = baseUrl + "?maintenance=" + encodeURIComponent(u.unit);
+                    const url = maintenanceQrUrl(u.unit, u.slug);
                     return (
-                      <div key={u.unit + u.property} style={{ textAlign: "center", border: `2px solid ${T.border}`, borderRadius: T.radius, padding: 16 }}>
+                      <div key={u.id || (u.unit + u.property)} style={{ textAlign: "center", border: `2px solid ${T.border}`, borderRadius: T.radius, padding: 16 }}>
                         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>{u.property} — Unit {u.unit}</div>
                         <QRCodeCanvas
-                          id={"qr-gen-" + u.unit}
+                          id={"qr-gen-" + u.id}
                           value={url}
                           size={160}
                           level="M"
@@ -10927,71 +10934,52 @@ const LoginPage = ({ accessNotice }) => {
 
 // ── PUBLIC MAINTENANCE REQUEST FORM (no auth) ─────────────
 
-const PublicMaintenanceForm = ({ unitId, mobile, themeVars }) => {
-  const [form, setForm] = useState({ name: "", phone: "", email: "", category: "General", priority: "routine", description: "" });
-  const [submitted, setSubmitted] = useState(false);
+const PublicMaintenanceForm = ({ unitId, propertySlug, mobile, themeVars }) => {
+  const blank = { name: "", phone: "", email: "", category: "General", priority: "routine", description: "", website: "" };
+  const [form, setForm] = useState(blank);
+  const [submitted, setSubmitted] = useState(null); // request code once saved
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [unitInfo, setUnitInfo] = useState(null);
+  const [unitInfo, setUnitInfo] = useState(null);   // { id, number, propertyName }
+  const [choices, setChoices] = useState(null);     // same unit number in several buildings
+  const [lookup, setLookup] = useState("loading");  // loading | ready | unknown | failed
+  const [attempt, setAttempt] = useState(0);        // bumped by "Try again"
 
+  // The visitor is not signed in, so the database will not answer the browser
+  // directly. /api/public-maintenance does the lookup and the save.
   useEffect(() => {
-    // Look up unit info from Supabase
+    let cancelled = false;
+    setLookup("loading");
     (async () => {
       try {
-        const { data } = await supabase.from("units").select("*, properties(name, slug)").or(`id.eq.${unitId},number.eq.${unitId}`).limit(1).single();
-        if (data) setUnitInfo(data);
-      } catch (e) {
-        // Try by number match
-        try {
-          const { data } = await supabase.from("units").select("*, properties(name)").eq("number", unitId).limit(1).single();
-          if (data) setUnitInfo(data);
-        } catch (e2) { console.warn("Unit lookup failed"); }
-      }
+        const qs = new URLSearchParams({ unit: unitId, ...(propertySlug ? { property: propertySlug } : {}) });
+        const resp = await fetch(`/api/public-maintenance?${qs}`);
+        const data = await resp.json().catch(() => ({}));
+        if (cancelled) return;
+        if (resp.ok && data.unit) { setUnitInfo(data.unit); setLookup("ready"); }
+        else if (resp.ok && data.choices?.length) { setChoices(data.choices); setLookup("ready"); }
+        else setLookup(resp.status === 404 || resp.status === 400 ? "unknown" : "failed");
+      } catch { if (!cancelled) setLookup("failed"); }
     })();
-  }, [unitId]);
+    return () => { cancelled = true; };
+  }, [unitId, propertySlug, attempt]);
 
   const handleSubmit = async () => {
-    if (!form.description.trim()) { setError("Please describe the issue"); return; }
+    if (!unitInfo) { setError("Please choose your building first"); return; }
+    if (form.description.trim().length < 5) { setError("Please describe the issue"); return; }
     setSubmitting(true);
     setError("");
     try {
-      const requestId = `MR-${Date.now().toString().slice(-4)}`;
-      await insertMaintenanceRequest({
-        id: requestId,
-        unit: unitInfo?.number || unitId,
-        category: form.category,
-        priority: form.priority,
-        description: form.description.trim(),
-        status: "submitted",
-        date: todayPT(),
-        assignedTo: "",
-        notes: form.name ? `Submitted by: ${form.name}${form.phone ? ` | Phone: ${form.phone}` : ""}${form.email ? ` | Email: ${form.email}` : ""}` : "",
-        source: "qr_code",
+      const resp = await fetch("/api/public-maintenance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ unitId: unitInfo.id, ...form, description: form.description.trim() }),
       });
-
-      // Send email + SMS notifications to staff/admin
-      fetch('/api/notify', {
-        method: 'POST',
-        headers: await getAuthHeaders(),
-        body: JSON.stringify({
-          type: 'maintenance_new',
-          data: {
-            requestId,
-            unit: unitInfo?.number || unitId,
-            category: form.category,
-            priority: form.priority,
-            description: form.description.trim(),
-            propertyName: unitInfo?.properties?.name || '',
-            propertySlug: unitInfo?.properties?.slug || '',
-            residentName: form.name || 'QR Code Submission',
-            source: 'qr_code',
-          },
-        }),
-      }).catch(err => console.warn('Maintenance notification failed:', err));
-
-      setSubmitted(true);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.success) throw new Error(data.error || "Please try again, or call the office.");
+      setSubmitted(data.requestId || "sent");
     } catch (err) {
-      setError("Failed to submit: " + (err.message || "Please try again"));
+      setError(err.message || "Please try again, or call the office.");
     } finally {
       setSubmitting(false);
     }
@@ -11007,8 +10995,9 @@ const PublicMaintenanceForm = ({ unitId, mobile, themeVars }) => {
         <div style={{ ...cardStyle, maxWidth: 480, textAlign: "center" }}>
           <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
           <h2 style={{ margin: "0 0 8px", fontSize: 22 }}>Request Submitted!</h2>
-          <p style={{ color: "#666", fontSize: 14, marginBottom: 20 }}>Your maintenance request for <strong>{unitInfo?.number || unitId}</strong> has been received. Our team will review it and get back to you.</p>
-          <button onClick={() => { setSubmitted(false); setForm({ name: "", phone: "", email: "", category: "General", priority: "routine", description: "" }); }}
+          <p style={{ color: "#666", fontSize: 14, marginBottom: 20 }}>Your maintenance request for <strong>{unitInfo?.propertyName ? `${unitInfo.propertyName}, ` : ""}Unit {unitInfo?.number || unitId}</strong> has been received{submitted !== "sent" ? <> (reference <strong>{submitted}</strong>)</> : null}. Our team will review it{form.phone || form.email ? " and get back to you" : ""}.</p>
+          {!form.phone && !form.email && <p style={{ color: "#666", fontSize: 13, marginBottom: 20 }}>You did not leave a phone number or email, so we cannot contact you about it. If you need a reply, please call the office.</p>}
+          <button onClick={() => { setSubmitted(null); setForm(blank); }}
             style={{ padding: "10px 24px", background: "#2563eb", color: "#fff", border: "none", borderRadius: 8, fontSize: 14, cursor: "pointer" }}>
             Submit Another Request
           </button>
@@ -11023,11 +11012,37 @@ const PublicMaintenanceForm = ({ unitId, mobile, themeVars }) => {
         <div style={{ textAlign: "center", marginBottom: 24 }}>
           <div style={{ fontWeight: 800, fontSize: 20, color: "#2563eb", marginBottom: 4 }}>BCLT HomeBase</div>
           <h1 style={{ margin: "0 0 4px", fontSize: mobile ? 22 : 26 }}>Maintenance Request</h1>
-          {unitInfo && <p style={{ color: "#666", fontSize: 14, margin: 0 }}>{unitInfo.properties?.name || ""} — Unit {unitInfo.number}</p>}
-          {!unitInfo && <p style={{ color: "#666", fontSize: 14, margin: 0 }}>Unit: {unitId}</p>}
+          {unitInfo && <p style={{ color: "#666", fontSize: 14, margin: 0 }}>{unitInfo.propertyName ? `${unitInfo.propertyName} — ` : ""}Unit {unitInfo.number}</p>}
+          {!unitInfo && lookup === "loading" && <p style={{ color: "#666", fontSize: 14, margin: 0 }}>Finding your unit…</p>}
         </div>
 
-        <div style={cardStyle}>
+        {lookup === "unknown" && (
+          <div style={cardStyle}>
+            <p style={{ margin: 0, fontSize: 14, color: "#444" }}>This code does not match a unit we know. It may be out of date. Please call the office to report the problem, or ask for a new code.</p>
+          </div>
+        )}
+        {lookup === "failed" && (
+          <div style={cardStyle}>
+            <p style={{ margin: "0 0 14px", fontSize: 14, color: "#444" }}>We could not load this form. Check your connection and try again. If it is urgent, call the office.</p>
+            <button onClick={() => setAttempt(n => n + 1)} style={{ padding: "10px 24px", background: "#2563eb", color: "#fff", border: "none", borderRadius: 8, fontSize: 14, cursor: "pointer" }}>Try again</button>
+          </div>
+        )}
+        {!unitInfo && choices && (
+          <div style={cardStyle}>
+            <label style={labelStyle}>Which building is Unit {choices[0].number} in?</label>
+            <div style={{ display: "grid", gap: 8 }}>
+              {choices.map(c => (
+                <button key={c.id} onClick={() => { setUnitInfo(c); setError(""); }} style={{ padding: "12px 14px", textAlign: "left", background: "#fff", border: "1px solid #ddd", borderRadius: 8, fontSize: 15, cursor: "pointer" }}>{c.propertyName || "Unit " + c.number}</button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {unitInfo && <div style={cardStyle}>
+          {/* Hidden from people; simple bots fill it in and are ignored. */}
+          <div aria-hidden="true" style={{ position: "absolute", left: -9999, width: 1, height: 1, overflow: "hidden" }}>
+            <label>Website<input tabIndex={-1} autoComplete="off" value={form.website} onChange={e => setForm(p => ({ ...p, website: e.target.value }))} /></label>
+          </div>
           <div style={{ marginBottom: 16 }}>
             <label style={labelStyle}>Your Name</label>
             <input style={inputStyle} placeholder="Optional" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} />
@@ -11035,7 +11050,7 @@ const PublicMaintenanceForm = ({ unitId, mobile, themeVars }) => {
           <div style={{ display: "grid", gridTemplateColumns: mobile ? "1fr" : "1fr 1fr", gap: 14, marginBottom: 16 }}>
             <div>
               <label style={labelStyle}>Phone</label>
-              <input style={inputStyle} placeholder="Optional" value={form.phone} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))} />
+              <input type="tel" style={inputStyle} placeholder="So we can reach you" value={form.phone} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))} />
             </div>
             <div>
               <label style={labelStyle}>Email</label>
@@ -11063,21 +11078,21 @@ const PublicMaintenanceForm = ({ unitId, mobile, themeVars }) => {
               <select style={inputStyle} value={form.priority} onChange={e => setForm(p => ({ ...p, priority: e.target.value }))}>
                 <option value="routine">Routine</option>
                 <option value="urgent">Urgent</option>
-                <option value="emergency">Emergency</option>
+                <option value="critical">Emergency</option>
               </select>
             </div>
           </div>
           <div style={{ marginBottom: 16 }}>
             <label style={labelStyle}>Describe the Issue *</label>
-            <textarea style={{ ...inputStyle, minHeight: 120, resize: "vertical" }} placeholder="Please describe the maintenance issue in detail..." value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} />
+            <textarea style={{ ...inputStyle, minHeight: 120, resize: "vertical" }} maxLength={2000} placeholder="Please describe the maintenance issue in detail..." value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} />
           </div>
           {error && <div style={{ padding: 10, background: "#fee2e2", color: "#dc2626", borderRadius: 8, fontSize: 13, marginBottom: 14 }}>{error}</div>}
           <button disabled={submitting} onClick={handleSubmit}
             style={{ width: "100%", padding: 14, background: submitting ? "#94a3b8" : "#2563eb", color: "#fff", border: "none", borderRadius: 8, fontSize: 16, fontWeight: 600, cursor: submitting ? "not-allowed" : "pointer" }}>
             {submitting ? "Submitting..." : "Submit Request"}
           </button>
-        </div>
-        <p style={{ textAlign: "center", fontSize: 13, color: "#999" }}>Bolinas Community Land Trust • Resident Portal</p>
+        </div>}
+        <p style={{ textAlign: "center", fontSize: 13, color: "#999" }}>Bolinas Community Land Trust • HomeBase</p>
       </div>
     </div>
   );
@@ -11894,7 +11909,7 @@ export default function App() {
   const urlParams = new URLSearchParams(window.location.search);
   const publicMaintUnit = urlParams.get("maintenance");
   if (publicMaintUnit) {
-    return <PublicMaintenanceForm unitId={publicMaintUnit} mobile={mobile} themeVars={themeVars} />;
+    return <PublicMaintenanceForm unitId={publicMaintUnit} propertySlug={urlParams.get("p") || ""} mobile={mobile} themeVars={themeVars} />;
   }
 
   // Auth gate
