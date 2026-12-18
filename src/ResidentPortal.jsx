@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { QRCodeCanvas } from "qrcode.react";
-import { fetchProperties, fetchResidents, fetchResidentsExtended, fetchLeaseDocsByResident, fetchRentLedger, fetchRentPayments, recordPayment, recordDeposit, fetchMaintenanceRequests, insertMaintenanceRequest, updateMaintenanceRequest, fetchVendors, insertVendor, updateVendor, fetchUnitInspections, insertUnitInspection, updateUnitInspection, deleteUnitInspection, fetchRegInspections, insertRegInspection, updateRegInspection, deleteRegInspection, fetchThreads, fetchMessages, insertThread, insertMessage, updateThread as updateThreadDb, fetchComplianceDocs, fetchOnboardingWorkflows, insertOnboardingWorkflow, updateOnboardingWorkflow, insertResident, insertLease, uploadLeaseFile, getLeaseFileUrl, deleteLeaseFile, uploadInspectionAttachment, getInspectionAttachmentUrl, deleteInspectionAttachment, insertLeaseDocument, deleteLeaseDocument, fetchAuditLog, insertProperty, insertUnit, fetchUnits, updateProperty, updateUnit, deleteUnit, updateResident, deleteResident, updateLease, fetchResidentLease, fetchHouseholdMembers, insertHouseholdMember, updateHouseholdMember, deleteHouseholdMember, fetchStaffMembers, insertStaffMember, updateStaffMember, deleteStaffMember, deleteProperty, deleteThread as deleteThreadFromDb, fetchAllUnits, fetchInspectionChecklists, insertInspectionChecklist, updateInspectionChecklist, fetchIncomeCertifications, insertIncomeCertification, updateIncomeCertification, fetchTICMembers, insertTICMember, updateTICMember, deleteTICMember, fetchTICIncome, insertTICIncome, updateTICIncome, deleteTICIncome, fetchTICAssets, insertTICAsset, updateTICAsset, deleteTICAsset, fetchAMIReference, fetchRentLimits, uploadTICDocument, getTICDocumentUrl, fetchEmailTemplates, updateEmailTemplate, insertEmailTemplate, deleteEmailTemplate, fetchAllDeposits, fetchTenantDeposits, insertTenantDeposit, updateTenantDeposit, deleteTenantDeposit, fetchAdminNotes, insertAdminNote, deleteAdminNote, uploadMessageAttachment, uploadMaintenancePhoto, fetchInspectionTemplates, insertInspectionTemplate, updateInspectionTemplate, deleteInspectionTemplate, fetchPropertyDocuments, uploadPropertyDocument, getPropertyDocumentUrl, deletePropertyDocument } from "./lib/data";
+import { fetchProperties, fetchResidents, fetchResidentsExtended, fetchLeaseDocsByResident, fetchRentLedger, fetchRentPayments, recordPayment, recordDeposit, fetchMaintenanceRequests, insertMaintenanceRequest, updateMaintenanceRequest, fetchVendors, insertVendor, updateVendor, fetchUnitInspections, insertUnitInspection, updateUnitInspection, deleteUnitInspection, fetchRegInspections, insertRegInspection, updateRegInspection, deleteRegInspection, fetchThreads, fetchMessages, insertThread, insertMessage, updateThread as updateThreadDb, fetchComplianceDocs, fetchOnboardingWorkflows, insertOnboardingWorkflow, updateOnboardingWorkflow, insertResident, insertLease, uploadLeaseFile, getLeaseFileUrl, deleteLeaseFile, uploadInspectionAttachment, getInspectionAttachmentUrl, deleteInspectionAttachment, insertLeaseDocument, deleteLeaseDocument, fetchAuditLog, insertProperty, insertUnit, fetchUnits, updateProperty, updateUnit, deleteUnit, updateResident, updateResidentContact, deleteResident, updateLease, fetchResidentLease, fetchHouseholdMembers, insertHouseholdMember, updateHouseholdMember, deleteHouseholdMember, fetchStaffMembers, insertStaffMember, updateStaffMember, deleteStaffMember, deleteProperty, deleteThread as deleteThreadFromDb, fetchAllUnits, fetchInspectionChecklists, insertInspectionChecklist, updateInspectionChecklist, fetchIncomeCertifications, insertIncomeCertification, updateIncomeCertification, fetchTICMembers, insertTICMember, updateTICMember, deleteTICMember, fetchTICIncome, insertTICIncome, updateTICIncome, deleteTICIncome, fetchTICAssets, insertTICAsset, updateTICAsset, deleteTICAsset, fetchAMIReference, fetchRentLimits, uploadTICDocument, getTICDocumentUrl, fetchEmailTemplates, updateEmailTemplate, insertEmailTemplate, deleteEmailTemplate, fetchAllDeposits, fetchTenantDeposits, insertTenantDeposit, updateTenantDeposit, deleteTenantDeposit, fetchAdminNotes, insertAdminNote, deleteAdminNote, uploadMessageAttachment, uploadMaintenancePhoto, fetchInspectionTemplates, insertInspectionTemplate, updateInspectionTemplate, deleteInspectionTemplate, fetchPropertyDocuments, uploadPropertyDocument, getPropertyDocumentUrl, deletePropertyDocument } from "./lib/data";
 import { signInWithMagicLink, signOut, onAuthStateChange, getCurrentSession, fetchProfile, fetchUserProfiles, inviteUser, updateUserProfile, deleteUserProfile } from "./lib/auth";
 import { sendNotification, sendSMS, sendBoth, getAuthHeaders } from "./lib/notify";
 import { supabase } from "./lib/supabase";
@@ -3436,11 +3436,14 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
     }).catch(() => setLoadingHousehold(false));
   }, [residentUuid]);
 
+  // No resident record behind this view: an admin in View As who has not picked
+  // a resident, or a login that is not linked yet. Nothing here can be saved.
+  const noResident = !myRes._uuid;
   const saveContact = async () => {
+    if (noResident) return;
     try {
-      if (myRes._uuid) {
-        await updateResident(myRes._uuid, { phone: contactForm.phone, email: contactForm.email });
-      }
+      await updateResidentContact(myRes._uuid, { phone: contactForm.phone, email: contactForm.email });
+      myRes.phone = contactForm.phone; myRes.email = contactForm.email;
       setEditingContact(false);
       showSuccess("Contact information updated!");
     } catch (err) {
@@ -3478,13 +3481,18 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
       <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>{t("profile_title")}</h1>
       <p style={s.sectionSub}>{rc?.name || "Resident"} — {t("word_unit")} {rc?.unit || "—"}</p>
       <SuccessMessage message={success} />
+      {noResident && (
+        <div style={{ ...s.card, marginBottom: 16, borderLeft: `3px solid ${T.warn}`, fontSize: 14, lineHeight: 1.5 }}>
+          {t("profile_no_resident")}
+        </div>
+      )}
       <TabBar tabs={tabs} active={tab} onChange={setTab} mobile={mobile} />
 
       {tab === "Contact" && (
         <div style={s.card}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <div style={{ fontWeight: 700, fontSize: 15 }}>{t("profile_contact_info")}</div>
-            <button style={s.btn(editingContact ? "ghost" : "primary")} onClick={() => setEditingContact(!editingContact)}>{editingContact ? t("btn_cancel") : t("btn_edit")}</button>
+            <button disabled={noResident} style={{ ...s.btn(editingContact ? "ghost" : "primary"), ...(noResident ? { opacity: 0.5, cursor: "not-allowed" } : {}) }} onClick={() => setEditingContact(!editingContact)}>{editingContact ? t("btn_cancel") : t("btn_edit")}</button>
           </div>
           {editingContact ? (
             <div>
@@ -3506,11 +3514,12 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
               {(commPrefs.preferredChannel === "sms" || commPrefs.preferredChannel === "both") && (
                 <div style={{ marginBottom: 14, padding: "12px 14px", background: T.bg, borderRadius: T.radiusSm, border: `1px solid ${T.border}` }}>
                   <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
-                    <input type="checkbox" checked={myRes.smsConsent || false} onChange={async (e) => {
+                    <input type="checkbox" checked={smsConsent} disabled={noResident} onChange={async (e) => {
                       const consent = e.target.checked;
                       try {
-                        await updateResident(myRes._uuid, { smsConsent: consent });
+                        await updateResidentContact(myRes._uuid, { smsConsent: consent });
                         myRes.smsConsent = consent;
+                        setSmsConsent(consent);
                         showSuccess(consent ? t("prefs_sms_consent_recorded_short") : t("prefs_sms_consent_removed_short"));
                       } catch (err) { showSuccess("Error: " + err.message); }
                     }} style={{ marginTop: 3, width: 18, height: 18 }} />
@@ -3722,12 +3731,12 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
             <div style={{ marginBottom: 14, padding: "12px 14px", background: T.bg, borderRadius: T.radiusSm, border: `1px solid ${T.border}` }}>
               <div style={{ fontWeight: 600, marginBottom: 8, fontSize: 13 }}>{t("prefs_sms_consent")}</div>
               <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
-                <input type="checkbox" checked={smsConsent} onChange={async (e) => {
+                <input type="checkbox" checked={smsConsent} disabled={noResident} onChange={async (e) => {
                   const consent = e.target.checked;
                   const prev = smsConsent;
                   setSmsConsent(consent); // optimistic
                   try {
-                    await updateResident(myRes._uuid, { smsConsent: consent });
+                    await updateResidentContact(myRes._uuid, { smsConsent: consent });
                     myRes.smsConsent = consent;
                     showSuccess(consent ? t("prefs_sms_consent_recorded_long") : t("prefs_sms_consent_removed_long"));
                   } catch (err) {
@@ -8364,7 +8373,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                   const prev = smsConsent;
                   setSmsConsent(consent); // optimistic
                   try {
-                    await updateResident(myRes._uuid, { smsConsent: consent });
+                    await updateResidentContact(myRes._uuid, { smsConsent: consent });
                     myRes.smsConsent = consent;
                     showSuccess(consent ? t("prefs_sms_consent_recorded_short") : t("prefs_sms_consent_removed_short"));
                   } catch (err) {

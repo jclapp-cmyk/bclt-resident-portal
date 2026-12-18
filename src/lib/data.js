@@ -234,6 +234,7 @@ export async function fetchResidents() {
     phone: r.phone,
     email: r.email,
     preferredChannel: r.preferred_channel,
+    smsConsent: !!r.sms_consent,
     status: r.status || 'active',
     mailingStreet: r.mailing_street || '',
     mailingCity: r.mailing_city || '',
@@ -243,6 +244,40 @@ export async function fetchResidents() {
     businessName: r.business_name || '',
     startingBalance: Number(r.starting_balance) || 0,
   }));
+}
+
+// A resident saving their own phone, email or SMS consent. Residents cannot
+// UPDATE the residents table directly (the update silently touches no rows), so
+// this goes through the update_resident_contact database function, which only
+// changes those fields on the caller's own record.
+export async function updateResidentContact(residentUuid, { phone, email, smsConsent } = {}) {
+  if (!residentUuid) throw new Error('No resident record is linked to this login.');
+  const { error } = await supabase.rpc('update_resident_contact', {
+    p_resident_id: residentUuid,
+    p_phone: phone ?? null,
+    p_email: email ?? null,
+    p_sms_consent: smsConsent ?? null,
+  });
+  if (!error) return;
+  // Function not installed yet (supabase/resident-contact-self-update.sql):
+  // fall back to the direct update, which works for admins only.
+  if (error.code === 'PGRST202' || error.code === '42883') {
+    const changes = {};
+    if (phone !== undefined) changes.phone = phone;
+    if (email !== undefined) changes.email = email;
+    if (smsConsent !== undefined) changes.smsConsent = smsConsent;
+    const { data, error: updErr } = await supabase.from('residents')
+      .update({
+        ...(changes.phone !== undefined ? { phone: changes.phone } : {}),
+        ...(changes.email !== undefined ? { email: changes.email } : {}),
+        ...(changes.smsConsent !== undefined ? { sms_consent: changes.smsConsent } : {}),
+      })
+      .eq('id', residentUuid).select('id');
+    if (updErr) throw updErr;
+    if (!data?.length) throw new Error('Your changes could not be saved. Please contact the office.');
+    return;
+  }
+  throw error;
 }
 
 // ── RESIDENTS EXTENDED (keyed by slug, includes lease data) ──

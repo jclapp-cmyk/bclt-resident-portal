@@ -91,8 +91,9 @@ A full review found the app open in several places. What changed:
   residents no longer shows the thread to everyone.
 - The resident Recertification page shows only that resident's certifications.
 - `supabase/security-hardening-2026-12.sql` holds the database side: sign-in
-  function, messages, staff-only writes, storage buckets. Sections 1–5 need
-  running by hand after the code deploys; section 0 was applied Dec 18.
+  function, messages, staff-only writes, storage buckets. All of it was
+  applied to production on Dec 18, and signed-out requests were confirmed
+  rejected afterwards.
 - `supabase/resident-self-certification.sql` is optional. Without it only
   admins can fill in a certification; the resident wizard is rejected by the
   database.
