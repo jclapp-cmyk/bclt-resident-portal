@@ -250,27 +250,31 @@ export async function fetchResidents() {
 // UPDATE the residents table directly (the update silently touches no rows), so
 // this goes through the update_resident_contact database function, which only
 // changes those fields on the caller's own record.
-export async function updateResidentContact(residentUuid, { phone, email, smsConsent } = {}) {
+export async function updateResidentContact(residentUuid, { phone, email, smsConsent, preferredChannel } = {}) {
   if (!residentUuid) throw new Error('No resident record is linked to this login.');
-  const { error } = await supabase.rpc('update_resident_contact', {
+  const missing = (e) => e && (e.code === 'PGRST202' || e.code === '42883');
+  const args = {
     p_resident_id: residentUuid,
     p_phone: phone ?? null,
     p_email: email ?? null,
     p_sms_consent: smsConsent ?? null,
-  });
+  };
+  let { error } = await supabase.rpc('update_resident_contact', { ...args, p_preferred_channel: preferredChannel ?? null });
   if (!error) return;
-  // Function not installed yet (supabase/resident-contact-self-update.sql):
-  // fall back to the direct update, which works for admins only.
-  if (error.code === 'PGRST202' || error.code === '42883') {
-    const changes = {};
-    if (phone !== undefined) changes.phone = phone;
-    if (email !== undefined) changes.email = email;
-    if (smsConsent !== undefined) changes.smsConsent = smsConsent;
+  // Older install of the function, without the preferred-channel argument.
+  if (missing(error) && preferredChannel === undefined) {
+    ({ error } = await supabase.rpc('update_resident_contact', args));
+    if (!error) return;
+  }
+  // Function not installed (supabase/resident-contact-self-update.sql): fall
+  // back to the direct update, which works for admins only.
+  if (missing(error)) {
     const { data, error: updErr } = await supabase.from('residents')
       .update({
-        ...(changes.phone !== undefined ? { phone: changes.phone } : {}),
-        ...(changes.email !== undefined ? { email: changes.email } : {}),
-        ...(changes.smsConsent !== undefined ? { sms_consent: changes.smsConsent } : {}),
+        ...(phone !== undefined ? { phone } : {}),
+        ...(email !== undefined ? { email } : {}),
+        ...(smsConsent !== undefined ? { sms_consent: smsConsent } : {}),
+        ...(preferredChannel !== undefined ? { preferred_channel: preferredChannel } : {}),
       })
       .eq('id', residentUuid).select('id');
     if (updErr) throw updErr;

@@ -109,10 +109,13 @@ export default async function handler(req, res) {
     // the +1 prefix difference between Twilio and stored numbers).
     const { data: residents, error: resErr } = await supabase
       .from('residents')
-      .select('id, slug, name, phone, unit_id');
+      .select('id, slug, name, phone, unit_id, status');
     if (resErr) throw resErr;
 
-    const resident = (residents || []).find(r => normalizePhone(r.phone).slice(-10) === last10);
+    // A number can sit on an old inactive record as well as a current one;
+    // the current record wins.
+    const matches = (residents || []).filter(r => last10.length === 10 && normalizePhone(r.phone).slice(-10) === last10);
+    const resident = matches.find(r => r.status !== 'inactive') || matches[0];
 
     if (!resident) {
       // Not a resident — most likely a waitlist applicant answering a text.

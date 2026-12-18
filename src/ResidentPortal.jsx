@@ -798,6 +798,34 @@ const threadVisibleToResident = (t, slug) => {
   return (!!slug && p.includes(slug)) || p.includes("all") || (t?.type === "broadcast" && p.length === 0);
 };
 
+// How a resident wants to be reached, resolved for "Auto" sends.
+// Texts need a phone number and recorded consent; otherwise fall back to email
+// so the message still arrives. "phone" means they prefer a call — email keeps
+// a written copy.
+const resolveAutoChannels = (r) => {
+  const pref = r?.preferredChannel || "email";
+  const canText = !!r?.phone && !!r?.smsConsent;
+  const wantsText = pref === "sms" || pref === "both";
+  const sms = wantsText && canText;
+  const email = pref === "email" || pref === "both" || pref === "phone" || (wantsText && !canText);
+  return { email, sms, textSkipped: wantsText && !canText ? (r?.phone ? "no text consent on file" : "no phone on file") : null };
+};
+
+// Save a resident's preferred contact method to their record (it used to live
+// only in the browser, so staff and "Auto" sends never saw it).
+const savePreferredChannel = async (myRes, ch, setCommPrefs, showSuccess) => {
+  const prev = myRes?.preferredChannel;
+  setCommPrefs(p => ({ ...p, preferredChannel: ch }));
+  if (!myRes?._uuid) return;
+  try {
+    await updateResidentContact(myRes._uuid, { preferredChannel: ch });
+    myRes.preferredChannel = ch;
+  } catch (err) {
+    setCommPrefs(p => ({ ...p, preferredChannel: prev || "email" }));
+    showSuccess("Error: " + (err.message || "Could not save your preference"));
+  }
+};
+
 // Page id from the URL hash. Stripe returns to "#/rent?payment=success" and
 // "#/settings?stripe_return=…", so drop a leading slash and any query.
 const pageFromHash = () => {
@@ -3417,6 +3445,9 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
   // SMS consent in local state so the checkbox actually updates after save
   const [smsConsent, setSmsConsent] = useState(!!myRes.smsConsent);
   useEffect(() => { setSmsConsent(!!myRes.smsConsent); }, [myRes._uuid, myRes.smsConsent]);
+  useEffect(() => {
+    if (myRes._uuid && myRes.preferredChannel) setCommPrefs(p => p.preferredChannel === myRes.preferredChannel ? p : { ...p, preferredChannel: myRes.preferredChannel });
+  }, [myRes._uuid, myRes.preferredChannel]);
   const myContacts = emergencyContacts[rc?.id || ""] || [];
   const [householdMembers, setHouseholdMembers] = useState([]);
   const [loadingHousehold, setLoadingHousehold] = useState(false);
@@ -3506,7 +3537,7 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
                   {["email", "sms", "both", "phone"].map(ch => {
                     const key = ch === "email" ? "profile_ch_short_email" : ch === "sms" ? "profile_ch_short_sms" : ch === "both" ? "profile_ch_short_both" : "profile_ch_short_phone";
                     return (
-                      <button key={ch} onClick={() => setCommPrefs(prev => ({ ...prev, preferredChannel: ch }))} style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, fontSize: 13, textTransform: ch === "both" ? "none" : "uppercase" }}>{t(key)}</button>
+                      <button key={ch} onClick={() => savePreferredChannel(myRes, ch, setCommPrefs, showSuccess)} style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, fontSize: 13, textTransform: ch === "both" ? "none" : "uppercase" }}>{t(key)}</button>
                     );
                   })}
                 </div>
@@ -3721,7 +3752,7 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
               <label style={s.label}>{t("prefs_preferred_channel")}</label>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 {["email", "sms", "both", "phone"].map(ch => (
-                  <button key={ch} onClick={() => setCommPrefs(prev => ({ ...prev, preferredChannel: ch }))}
+                  <button key={ch} onClick={() => savePreferredChannel(myRes, ch, setCommPrefs, showSuccess)}
                     style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, minWidth: 90, textTransform: ch === "both" ? "none" : "uppercase", fontSize: 13 }}>
                     {ch === "sms" ? t("prefs_ch_sms") : ch === "email" ? t("prefs_ch_email") : ch === "both" ? t("prefs_ch_both") : t("prefs_ch_phone")}
                   </button>
@@ -7614,6 +7645,9 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
   const myResForPrefs = !isStaff ? (LIVE_RESIDENTS.find(r => r.id === rc?.id) || {}) : {};
   const [smsConsent, setSmsConsent] = useState(!!myResForPrefs.smsConsent);
   useEffect(() => { setSmsConsent(!!myResForPrefs.smsConsent); }, [myResForPrefs._uuid, myResForPrefs.smsConsent]);
+  useEffect(() => {
+    if (role === "resident" && myResForPrefs._uuid && myResForPrefs.preferredChannel) setCommPrefs(p => p.preferredChannel === myResForPrefs.preferredChannel ? p : { ...p, preferredChannel: myResForPrefs.preferredChannel });
+  }, [role, myResForPrefs._uuid, myResForPrefs.preferredChannel]);
   const [emailTemplates, setEmailTemplates] = useState([]);
   const [editingTemplate, setEditingTemplate] = useState(null);
   const [creatingTemplate, setCreatingTemplate] = useState(false);
@@ -7800,7 +7834,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
           .filter((st, i, arr) => arr.findIndex(x => x.name === st.name) === i);
         // Active vendors with at least one contact method.
         const activeVendors = (vendors || []).filter(v => v.active !== false && (v.email || v.phone));
-        const selectedResidents = LIVE_RESIDENTS.filter(r => composeData.recipients.includes(r.id));
+        const selectedResidents = LIVE_RESIDENTS.filter(r => r.status !== "inactive" && composeData.recipients.includes(r.id));
         const selectedStaff = activeStaff.filter(st => composeData.staffIds.includes(st.id));
         const selectedVendors = activeVendors.filter(v => composeData.vendorIds.includes(v.id));
         const selectedCustomEmails = (composeData.customEmails || []).filter(e => e && e.includes("@"));
@@ -7841,7 +7875,8 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
             <div style={{ maxHeight: 320, overflowY: "auto", border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: 6 }}>
               {propertyList.length === 0 && <div style={{ fontSize: 13, color: T.dim, padding: 8 }}>No properties on file.</div>}
               {propertyList.map(p => {
-                const propResidents = LIVE_RESIDENTS.filter(r => r.propertyId === p.id);
+                // Inactive (moved-out) residents are not offered as recipients.
+                const propResidents = LIVE_RESIDENTS.filter(r => r.propertyId === p.id && r.status !== "inactive");
                 const propResidentIds = propResidents.map(r => r.id);
                 const selectedCount = propResidentIds.filter(id => composeData.recipients.includes(id)).length;
                 const allSelected = propResidents.length > 0 && selectedCount === propResidents.length;
@@ -8033,7 +8068,9 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
               if (recipients.length === 0) { showSuccess("No recipients selected."); return; }
               setSending(true);
               const threadId = `THR-${Date.now()}`;
-              const ch = composeData.channel === "auto" ? "email" : composeData.channel;
+              const isAuto = composeData.channel === "auto";
+              // Channel recorded on the thread; per-recipient delivery is decided below.
+              const ch = isAuto ? "email" : composeData.channel;
               const isBroadcast = isBroadcastLike;
               // Save thread + message to database
               await onAddThread({
@@ -8055,7 +8092,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 date: new Date().toISOString(),
               });
               // Deliver via SMS/email
-              const deliveryReport = { emailSent: 0, emailFailed: 0, smsSent: 0, smsFailed: 0, errors: [] };
+              const deliveryReport = { emailSent: 0, emailFailed: 0, smsSent: 0, smsFailed: 0, errors: [], notes: [] };
               const trySend = async (label, fn) => {
                 try { const res = await fn(); if (res && res.success === false) throw new Error(res.error || "send failed"); return true; }
                 catch (err) { deliveryReport.errors.push(`${label}: ${err.message || err}`); return false; }
@@ -8065,17 +8102,18 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
                 if (!r) return;
                 // Staff & vendors have no preference field — always email-only.
                 const externalContact = r._kind === "staff" || r._kind === "vendor";
-                const wantsEmail = externalContact || ch === "email" || ch === "auto";
-                const wantsSms = !externalContact && (ch === "sms" || ch === "auto");
+                // Auto = each resident's own preference. An explicit choice applies to all residents.
+                const auto = !externalContact && isAuto ? resolveAutoChannels(r) : null;
+                const wantsEmail = externalContact || (auto ? auto.email : ch === "email");
+                const wantsSms = !externalContact && (auto ? auto.sms : ch === "sms");
+                if (auto?.textSkipped) deliveryReport.notes.push(`${r.name || r.id}: emailed instead of texted (${auto.textSkipped})`);
                 if (wantsEmail) {
                   if (!r.email) { deliveryReport.emailFailed++; deliveryReport.errors.push(`${r.name || r.id}: no email on file`); }
                   else (await trySend(`email to ${r.email}`, () => sendNotification("custom", { ...emailData, to: r.email }))) ? deliveryReport.emailSent++ : deliveryReport.emailFailed++;
                 }
-                if (wantsSms && ch === "sms") {
+                if (wantsSms) {
                   if (!r.phone) { deliveryReport.smsFailed++; deliveryReport.errors.push(`${r.name || r.id}: no phone on file`); }
                   else (await trySend(`sms to ${r.phone}`, () => sendSMS(r.phone, composeData.body.trim()))) ? deliveryReport.smsSent++ : deliveryReport.smsFailed++;
-                } else if (wantsSms && ch === "auto" && r.phone) {
-                  (await trySend(`sms to ${r.phone}`, () => sendSMS(r.phone, composeData.body.trim()))) ? deliveryReport.smsSent++ : deliveryReport.smsFailed++;
                 }
               };
               for (const r of recipients) await sendToRecipient(r);
@@ -8090,7 +8128,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
               } else if (totalSent === 0) {
                 showSuccess("Saved to inbox, but no email/phone on file to deliver to.");
               } else {
-                showSuccess(`Message sent to ${recipients.length} recipient${recipients.length > 1 ? "s" : ""}! ${deliveryReport.emailSent ? `${deliveryReport.emailSent} email${deliveryReport.emailSent > 1 ? "s" : ""}` : ""}${deliveryReport.emailSent && deliveryReport.smsSent ? " · " : ""}${deliveryReport.smsSent ? `${deliveryReport.smsSent} SMS` : ""}`);
+                showSuccess(`Message sent to ${recipients.length} recipient${recipients.length > 1 ? "s" : ""}! ${deliveryReport.emailSent ? `${deliveryReport.emailSent} email${deliveryReport.emailSent > 1 ? "s" : ""}` : ""}${deliveryReport.emailSent && deliveryReport.smsSent ? " · " : ""}${deliveryReport.smsSent ? `${deliveryReport.smsSent} SMS` : ""}${deliveryReport.notes.length ? ` — ${deliveryReport.notes.slice(0, 2).join("; ")}${deliveryReport.notes.length > 2 ? "…" : ""}` : ""}`);
               }
             }}>{sending ? "Sending..." : `Send to ${recipientCount} recipient${recipientCount === 1 ? "" : "s"}`}</button>
             <button style={s.btn("ghost")} onClick={() => setComposeData({ to: "", broadcast: false, channel: "auto", subject: "", body: "", priority: "normal", audience: "people", recipients: [], staffIds: [], vendorIds: [], customEmails: [], propertyIds: [] })}>Clear</button>
@@ -8337,7 +8375,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
               <label style={s.label}>{t("prefs_preferred_channel")}</label>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 {["email", "sms", "both", "phone"].map(ch => (
-                  <button key={ch} onClick={() => setCommPrefs(prev => ({ ...prev, preferredChannel: ch }))}
+                  <button key={ch} onClick={() => savePreferredChannel(myRes, ch, setCommPrefs, showSuccess)}
                     style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, minWidth: 100, textTransform: ch === "both" ? "none" : "uppercase", fontSize: 13 }}>
                     {ch === "sms" ? t("prefs_ch_sms_emoji") : ch === "email" ? t("prefs_ch_email_emoji") : ch === "both" ? t("prefs_ch_both_emoji") : t("prefs_ch_phone_emoji")}
                   </button>
