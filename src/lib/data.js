@@ -1706,6 +1706,50 @@ export async function getTICDocumentUrl(path, opts = {}) {
 
 // ── ADMIN NOTES ──
 
+// ── EMERGENCY CONTACTS ──
+// Table and access rules: supabase/emergency-contacts.sql. A resident sees
+// only their own; staff see all. Returned grouped by resident uuid.
+const emergencyContactsMissing = (e) => e && (e.code === 'PGRST205' || e.code === '42P01');
+const shapeEmergencyContact = (c) => ({ id: c.id, name: c.name, relationship: c.relationship || '', phone: c.phone, email: c.email || '' });
+
+export async function fetchEmergencyContacts() {
+  const { data, error } = await supabase.from('emergency_contacts').select('*').order('created_at');
+  if (error) {
+    if (emergencyContactsMissing(error)) return {}; // table not created yet
+    throw error;
+  }
+  const grouped = {};
+  for (const c of (data || [])) (grouped[c.resident_id] = grouped[c.resident_id] || []).push(shapeEmergencyContact(c));
+  return grouped;
+}
+
+// Insert when `contact.id` is absent, otherwise update. Returns the saved row.
+export async function saveEmergencyContact(residentUuid, contact) {
+  if (!residentUuid) throw new Error('No resident record is linked to this login.');
+  const fields = {
+    name: (contact.name || '').trim(),
+    relationship: (contact.relationship || '').trim() || null,
+    phone: (contact.phone || '').trim(),
+    email: (contact.email || '').trim() || null,
+  };
+  const query = contact.id
+    ? supabase.from('emergency_contacts').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', contact.id).select()
+    : supabase.from('emergency_contacts').insert({ ...fields, resident_id: residentUuid }).select();
+  const { data, error } = await query;
+  if (error) {
+    if (emergencyContactsMissing(error)) throw new Error('Emergency contacts are not set up yet: run supabase/emergency-contacts.sql.');
+    throw error;
+  }
+  if (!data?.length) throw new Error('Your changes could not be saved. Please contact the office.');
+  return shapeEmergencyContact(data[0]);
+}
+
+export async function deleteEmergencyContact(contactId) {
+  const { data, error } = await supabase.from('emergency_contacts').delete().eq('id', contactId).select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('That contact could not be removed. Please contact the office.');
+}
+
 export async function fetchAdminNotes() {
   const { data, error } = await supabase
     .from('admin_notes')

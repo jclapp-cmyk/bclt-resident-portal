@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { QRCodeCanvas } from "qrcode.react";
-import { fetchProperties, fetchResidents, fetchResidentsExtended, fetchLeaseDocsByResident, fetchRentLedger, fetchRentPayments, recordPayment, recordDeposit, fetchMaintenanceRequests, insertMaintenanceRequest, updateMaintenanceRequest, fetchVendors, insertVendor, updateVendor, fetchUnitInspections, insertUnitInspection, updateUnitInspection, deleteUnitInspection, fetchRegInspections, insertRegInspection, updateRegInspection, deleteRegInspection, fetchThreads, fetchMessages, insertThread, insertMessage, updateThread as updateThreadDb, setThreadsArchived, fetchComplianceDocs, fetchOnboardingWorkflows, insertOnboardingWorkflow, updateOnboardingWorkflow, insertResident, insertLease, uploadLeaseFile, getLeaseFileUrl, deleteLeaseFile, uploadInspectionAttachment, getInspectionAttachmentUrl, deleteInspectionAttachment, insertLeaseDocument, deleteLeaseDocument, fetchAuditLog, insertProperty, insertUnit, fetchUnits, updateProperty, updateUnit, deleteUnit, updateResident, updateResidentContact, deleteResident, updateLease, fetchResidentLease, fetchHouseholdMembers, insertHouseholdMember, updateHouseholdMember, deleteHouseholdMember, fetchStaffMembers, insertStaffMember, updateStaffMember, deleteStaffMember, deleteProperty, deleteThread as deleteThreadFromDb, fetchAllUnits, fetchInspectionChecklists, insertInspectionChecklist, updateInspectionChecklist, fetchIncomeCertifications, insertIncomeCertification, updateIncomeCertification, fetchTICMembers, insertTICMember, updateTICMember, deleteTICMember, fetchTICIncome, insertTICIncome, updateTICIncome, deleteTICIncome, fetchTICAssets, insertTICAsset, updateTICAsset, deleteTICAsset, fetchAMIReference, fetchRentLimits, uploadTICDocument, getTICDocumentUrl, fetchEmailTemplates, updateEmailTemplate, insertEmailTemplate, deleteEmailTemplate, fetchAllDeposits, fetchTenantDeposits, insertTenantDeposit, updateTenantDeposit, deleteTenantDeposit, fetchAdminNotes, insertAdminNote, deleteAdminNote, uploadMessageAttachment, uploadMaintenancePhoto, fetchInspectionTemplates, insertInspectionTemplate, updateInspectionTemplate, deleteInspectionTemplate, fetchPropertyDocuments, uploadPropertyDocument, getPropertyDocumentUrl, deletePropertyDocument } from "./lib/data";
+import { fetchProperties, fetchResidents, fetchResidentsExtended, fetchLeaseDocsByResident, fetchRentLedger, fetchRentPayments, recordPayment, recordDeposit, fetchMaintenanceRequests, insertMaintenanceRequest, updateMaintenanceRequest, fetchVendors, insertVendor, updateVendor, fetchUnitInspections, insertUnitInspection, updateUnitInspection, deleteUnitInspection, fetchRegInspections, insertRegInspection, updateRegInspection, deleteRegInspection, fetchThreads, fetchMessages, insertThread, insertMessage, updateThread as updateThreadDb, setThreadsArchived, fetchComplianceDocs, fetchOnboardingWorkflows, insertOnboardingWorkflow, updateOnboardingWorkflow, insertResident, insertLease, uploadLeaseFile, getLeaseFileUrl, deleteLeaseFile, uploadInspectionAttachment, getInspectionAttachmentUrl, deleteInspectionAttachment, insertLeaseDocument, deleteLeaseDocument, fetchAuditLog, insertProperty, insertUnit, fetchUnits, updateProperty, updateUnit, deleteUnit, updateResident, updateResidentContact, fetchEmergencyContacts, saveEmergencyContact, deleteEmergencyContact, deleteResident, updateLease, fetchResidentLease, fetchHouseholdMembers, insertHouseholdMember, updateHouseholdMember, deleteHouseholdMember, fetchStaffMembers, insertStaffMember, updateStaffMember, deleteStaffMember, deleteProperty, deleteThread as deleteThreadFromDb, fetchAllUnits, fetchInspectionChecklists, insertInspectionChecklist, updateInspectionChecklist, fetchIncomeCertifications, insertIncomeCertification, updateIncomeCertification, fetchTICMembers, insertTICMember, updateTICMember, deleteTICMember, fetchTICIncome, insertTICIncome, updateTICIncome, deleteTICIncome, fetchTICAssets, insertTICAsset, updateTICAsset, deleteTICAsset, fetchAMIReference, fetchRentLimits, uploadTICDocument, getTICDocumentUrl, fetchEmailTemplates, updateEmailTemplate, insertEmailTemplate, deleteEmailTemplate, fetchAllDeposits, fetchTenantDeposits, insertTenantDeposit, updateTenantDeposit, deleteTenantDeposit, fetchAdminNotes, insertAdminNote, deleteAdminNote, uploadMessageAttachment, uploadMaintenancePhoto, fetchInspectionTemplates, insertInspectionTemplate, updateInspectionTemplate, deleteInspectionTemplate, fetchPropertyDocuments, uploadPropertyDocument, getPropertyDocumentUrl, deletePropertyDocument } from "./lib/data";
 import { signInWithMagicLink, signOut, onAuthStateChange, getCurrentSession, fetchProfile, fetchUserProfiles, inviteUser, updateUserProfile, deleteUserProfile } from "./lib/auth";
 import { sendNotification, sendSMS, sendBoth, getAuthHeaders } from "./lib/notify";
 import { supabase } from "./lib/supabase";
@@ -3674,21 +3674,34 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
     setEditingEC("new");
     setEcForm({ name: "", relationship: "", phone: "", email: "" });
   };
-  const saveEC = () => {
-    if (!ecForm.name.trim() || !ecForm.phone.trim()) return;
-    let updated;
-    if (editingEC === "new") {
-      updated = [...myContacts, { id: `EC-${Date.now()}`, ...ecForm }];
-    } else {
-      updated = myContacts.map(ec => ec.id === editingEC ? { ...ec, ...ecForm } : ec);
+  const [savingEC, setSavingEC] = useState(false);
+  const saveEC = async () => {
+    if (noResident || savingEC) return;
+    if (!ecForm.name.trim() || !ecForm.phone.trim()) { showSuccess("Error: " + t("ec_need_name_phone")); return; }
+    const isNew = editingEC === "new";
+    setSavingEC(true);
+    try {
+      const saved = await saveEmergencyContact(myRes._uuid, isNew ? ecForm : { ...ecForm, id: editingEC });
+      onUpdateEmergencyContacts(rc?.id || "", isNew ? [...myContacts, saved] : myContacts.map(ec => ec.id === editingEC ? saved : ec));
+      setEditingEC(null);
+      showSuccess(isNew ? t("ec_added") : t("ec_updated"));
+    } catch (err) {
+      showSuccess("Error: " + (err.message || "Could not save the contact"));
+    } finally {
+      setSavingEC(false);
     }
-    onUpdateEmergencyContacts(rc?.id || "", updated);
-    setEditingEC(null);
-    showSuccess(editingEC === "new" ? t("ec_added") : t("ec_updated"));
   };
-  const deleteEC = (id) => {
-    onUpdateEmergencyContacts(rc?.id || "", myContacts.filter(ec => ec.id !== id));
-    showSuccess(t("ec_removed"));
+  const deleteEC = async (id) => {
+    if (noResident) return;
+    const ec = myContacts.find(x => x.id === id);
+    if (!confirm(t("ec_confirm_remove", { name: ec?.name || "" }))) return;
+    try {
+      await deleteEmergencyContact(id);
+      onUpdateEmergencyContacts(rc?.id || "", myContacts.filter(x => x.id !== id));
+      showSuccess(t("ec_removed"));
+    } catch (err) {
+      showSuccess("Error: " + (err.message || "Could not remove the contact"));
+    }
   };
 
   return (
@@ -3759,19 +3772,19 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <div style={{ fontSize: 13, color: T.muted }}>{t("ec_subtitle")}</div>
-            <button style={s.btn()} onClick={startAddEC}>{t("ec_add_btn")}</button>
+            <button style={{ ...s.btn(), opacity: noResident ? 0.5 : 1 }} disabled={noResident} onClick={startAddEC}>{t("ec_add_btn")}</button>
           </div>
           {editingEC && (
             <div style={{ ...s.card, borderColor: T.accent }}>
               <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>{editingEC === "new" ? t("ec_form_add_title") : t("ec_form_edit_title")}</div>
               <div style={{ ...s.grid("1fr 1fr", mobile), marginBottom: 14 }}>
-                <div><label style={s.label}>{t("ec_form_name")}</label><input style={s.mInput(mobile)} value={ecForm.name} onChange={e => setEcForm(p => ({ ...p, name: e.target.value }))} placeholder={t("ec_form_name_placeholder")} /></div>
+                <div><label style={s.label}>{t("ec_form_name")}</label><input style={s.mInput(mobile)} maxLength={120} value={ecForm.name} onChange={e => setEcForm(p => ({ ...p, name: e.target.value }))} placeholder={t("ec_form_name_placeholder")} /></div>
                 <div><label style={s.label}>{t("ec_form_relationship")}</label><select style={{ ...s.mSelect(mobile), width: "100%" }} value={ecForm.relationship} onChange={e => setEcForm(p => ({ ...p, relationship: e.target.value }))}><option value="">{t("ec_form_relationship_select")}</option><option value="Spouse">{t("ec_rel_spouse")}</option><option value="Parent">{t("ec_rel_parent")}</option><option value="Mother">{t("ec_rel_mother")}</option><option value="Father">{t("ec_rel_father")}</option><option value="Sibling">{t("ec_rel_sibling")}</option><option value="Sister">{t("ec_rel_sister")}</option><option value="Brother">{t("ec_rel_brother")}</option><option value="Child">{t("ec_rel_child")}</option><option value="Friend">{t("ec_rel_friend")}</option><option value="Other">{t("ec_rel_other")}</option></select></div>
-                <div><label style={s.label}>{t("ec_form_phone")}</label><input style={s.mInput(mobile)} value={ecForm.phone} onChange={e => setEcForm(p => ({ ...p, phone: e.target.value }))} placeholder={t("ec_form_phone_placeholder")} /></div>
+                <div><label style={s.label}>{t("ec_form_phone")}</label><input style={s.mInput(mobile)} type="tel" maxLength={40} value={ecForm.phone} onChange={e => setEcForm(p => ({ ...p, phone: e.target.value }))} placeholder={t("ec_form_phone_placeholder")} /></div>
                 <div><label style={s.label}>{t("ec_form_email_optional")}</label><input style={s.mInput(mobile)} type="email" value={ecForm.email} onChange={e => setEcForm(p => ({ ...p, email: e.target.value }))} placeholder={t("ec_form_email_placeholder")} /></div>
               </div>
               <div style={{ display: "flex", gap: 10 }}>
-                <button style={s.btn()} onClick={saveEC}>{t("ec_form_save")}</button>
+                <button style={{ ...s.btn(), opacity: savingEC ? 0.6 : 1 }} disabled={savingEC} onClick={saveEC}>{savingEC ? t("prefs_method_saving") : t("ec_form_save")}</button>
                 <button style={s.btn("ghost")} onClick={() => setEditingEC(null)}>{t("ec_form_cancel")}</button>
               </div>
             </div>
@@ -4237,7 +4250,10 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                       <span style={{ fontWeight: 600, marginRight: 10 }}>{ec.name}</span>
                       <span style={s.badge(T.accentDim, T.accent)}>{ec.relationship}</span>
                     </div>
-                    <span style={{ color: T.muted, fontSize: 13 }}>{ec.phone}</span>
+                    <span style={{ fontSize: 13, textAlign: "right" }}>
+                      <a href={`tel:${String(ec.phone).replace(/[^0-9+]/g, "")}`} style={{ color: T.accent, textDecoration: "none", fontWeight: 600 }}>{ec.phone}</a>
+                      {ec.email && <span style={{ display: "block", color: T.muted }}>{ec.email}</span>}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -11235,12 +11251,12 @@ export default function App() {
   const reloadData = useCallback(async () => {
     try {
       const safe = (fn) => fn().catch(err => { console.warn('Fetch failed:', err.message); return null; });
-      const [props, res, resExt, docs, ledger, maint, vend, uInsp, rInsp, thr, msgs, compDocs, onboard, staff, notes, aUnits, checklists, deposits, rentPays, userProfs] = await Promise.all([
+      const [props, res, resExt, docs, ledger, maint, vend, uInsp, rInsp, thr, msgs, compDocs, onboard, staff, notes, aUnits, checklists, deposits, rentPays, userProfs, emContacts] = await Promise.all([
         safe(fetchProperties), safe(fetchResidents), safe(fetchResidentsExtended), safe(fetchLeaseDocsByResident),
         safe(fetchRentLedger), safe(fetchMaintenanceRequests), safe(fetchVendors),
         safe(fetchUnitInspections), safe(fetchRegInspections), safe(fetchThreads), safe(fetchMessages),
         safe(fetchComplianceDocs), safe(fetchOnboardingWorkflows), safe(fetchStaffMembers), safe(fetchAdminNotes), safe(fetchAllUnits), safe(fetchInspectionChecklists),
-        safe(fetchAllDeposits), safe(fetchRentPayments), safe(fetchUserProfiles),
+        safe(fetchAllDeposits), safe(fetchRentPayments), safe(fetchUserProfiles), safe(fetchEmergencyContacts),
       ]);
       LIVE_PROPERTIES = props || []; LIVE_RESIDENTS = res || []; LIVE_RESIDENTS_EXTENDED = resExt || {};
       LIVE_RENT_LEDGER = ledger || [];
@@ -11269,6 +11285,16 @@ export default function App() {
           if (r) mapped[r.id] = noteList;
         }
         setAdminNotes(mapped);
+      }
+      // Emergency contacts arrive keyed by resident uuid; screens look them up by slug.
+      if (emContacts) {
+        const bySlug = {};
+        const allRes = res || LIVE_RESIDENTS;
+        for (const [uuid, list] of Object.entries(emContacts)) {
+          const r = allRes.find(r => r._uuid === uuid);
+          if (r) bySlug[r.id] = list;
+        }
+        setEmergencyContacts(bySlug);
       }
       setDataReady(true);
       setDataVersion(v => v + 1);

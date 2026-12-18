@@ -99,7 +99,7 @@ A full review found the app open in several places. What changed:
   database.
 
 Still open from the review: resident balance differs from `arrearsByResident`;
-emergency contacts never saved; `deleteResident` destroys payment
+`deleteResident` destroys payment
 history first.
 
 ### Contact details and "Auto" sends — Dec 18 2026
@@ -167,6 +167,15 @@ carry the building because unit numbers repeat; old printed codes with only a
 number still work and ask which building when it is ambiguous. Tested offline
 with stubbed services (scratch tests, not in the repo); not yet run against
 production.
+
+### Emergency contacts — Dec 18 2026
+
+They were held only in React state, never stored. `supabase/emergency-contacts.sql`
+adds the `emergency_contacts` table (**check it has been run**: until then saving
+shows "not set up yet"). Rules: a resident reads and edits only their own;
+admins all; maintenance staff read-only; signed-out nothing. Loaded with the
+rest of the app data and shown on the admin resident page. Not yet exercised
+against production.
 
 Decided against (Jeff, Dec 18): staff replying to a resident by text from a
 maintenance alert. Staff reply in HomeBase; do not build or re-offer it.
