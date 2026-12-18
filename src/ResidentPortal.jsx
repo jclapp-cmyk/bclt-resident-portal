@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { fetchProperties, fetchResidents, fetchResidentsExtended, fetchLeaseDocsByResident, fetchRentLedger, fetchRentPayments, recordPayment, recordDeposit, fetchMaintenanceRequests, insertMaintenanceRequest, updateMaintenanceRequest, fetchVendors, insertVendor, updateVendor, fetchUnitInspections, insertUnitInspection, updateUnitInspection, deleteUnitInspection, fetchRegInspections, insertRegInspection, updateRegInspection, deleteRegInspection, fetchThreads, fetchMessages, insertThread, insertMessage, updateThread as updateThreadDb, fetchComplianceDocs, fetchOnboardingWorkflows, insertOnboardingWorkflow, updateOnboardingWorkflow, insertResident, insertLease, uploadLeaseFile, getLeaseFileUrl, deleteLeaseFile, uploadInspectionAttachment, getInspectionAttachmentUrl, deleteInspectionAttachment, insertLeaseDocument, deleteLeaseDocument, fetchAuditLog, insertProperty, insertUnit, fetchUnits, updateProperty, updateUnit, deleteUnit, updateResident, deleteResident, updateLease, fetchResidentLease, fetchHouseholdMembers, insertHouseholdMember, updateHouseholdMember, deleteHouseholdMember, fetchStaffMembers, insertStaffMember, updateStaffMember, deleteStaffMember, deleteProperty, deleteThread as deleteThreadFromDb, fetchAllUnits, fetchInspectionChecklists, insertInspectionChecklist, updateInspectionChecklist, fetchIncomeCertifications, insertIncomeCertification, updateIncomeCertification, fetchTICMembers, insertTICMember, updateTICMember, deleteTICMember, fetchTICIncome, insertTICIncome, updateTICIncome, deleteTICIncome, fetchTICAssets, insertTICAsset, updateTICAsset, deleteTICAsset, fetchAMIReference, fetchRentLimits, uploadTICDocument, getTICDocumentUrl, fetchEmailTemplates, updateEmailTemplate, insertEmailTemplate, deleteEmailTemplate, fetchAllDeposits, fetchTenantDeposits, insertTenantDeposit, updateTenantDeposit, deleteTenantDeposit, fetchAdminNotes, insertAdminNote, deleteAdminNote, uploadMessageAttachment, uploadMaintenancePhoto, fetchInspectionTemplates, insertInspectionTemplate, updateInspectionTemplate, deleteInspectionTemplate, fetchPropertyDocuments, uploadPropertyDocument, getPropertyDocumentUrl, deletePropertyDocument } from "./lib/data";
 import { signInWithMagicLink, signOut, onAuthStateChange, getCurrentSession, fetchProfile, fetchUserProfiles, inviteUser, updateUserProfile, deleteUserProfile } from "./lib/auth";
-import { sendNotification, sendSMS, sendBoth } from "./lib/notify";
+import { sendNotification, sendSMS, sendBoth, getAuthHeaders } from "./lib/notify";
 import { supabase } from "./lib/supabase";
 import { I18nProvider, useI18n, TRANSLATIONS } from "./lib/i18n";
 
@@ -790,6 +790,21 @@ const BOTTOM_TABS = {
   ],
 };
 
+// Whether a resident should see a thread. A thread belongs to the residents it
+// lists; "all" (or a broadcast with no list) is the only thing everyone sees.
+// Sending to several residents does NOT make a thread visible to the rest.
+const threadVisibleToResident = (t, slug) => {
+  const p = Array.isArray(t?.participants) ? t.participants : [];
+  return (!!slug && p.includes(slug)) || p.includes("all") || (t?.type === "broadcast" && p.length === 0);
+};
+
+// Page id from the URL hash. Stripe returns to "#/rent?payment=success" and
+// "#/settings?stripe_return=…", so drop a leading slash and any query.
+const pageFromHash = () => {
+  if (typeof window === "undefined") return "dashboard";
+  return window.location.hash.replace(/^#\/?/, "").split("?")[0].trim() || "dashboard";
+};
+
 // ── PAGE COMPONENTS ────────────────────────────────────────
 
 // --- RESIDENT DASHBOARD ---
@@ -851,7 +866,7 @@ const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitIn
   );
 
   // Pre-compute for the Messages card (3 most recent threads with sender/subject)
-  const myThreads = threads.filter(t => t.type === "broadcast" || t.participants.includes(rc?.id || ""));
+  const myThreads = threads.filter(t => threadVisibleToResident(t, rc?.id));
   const recentThreads = [...myThreads].sort((a, b) => new Date(b.lastDate) - new Date(a.lastDate)).slice(0, 3);
   const unreadCount = myThreads.reduce((sum, t) => sum + (t.unread || 0), 0);
   const formatMsgTime = (d) => {
@@ -2010,12 +2025,12 @@ const RentPayments = ({ mobile, rc }) => {
       const ptypeLabel = ptype ? t(ptype.labelKey) : "Rent";
       const resp = await fetch("/api/create-checkout", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: await getAuthHeaders(),
         body: JSON.stringify({
           amount: amt,
           fee,
           method: payForm.method,
-          payType: ptypeLabel,
+          payType: payForm.payType,
           residentId: rc?.id,
           residentName: rc?.name || "",
           unit: rc?.unit || "",
@@ -2992,7 +3007,11 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
   }
 
   // LIST VIEW
-  const filteredCerts = selectedProperty === "all" ? certs : certs.filter(c => c.propertySlug === selectedProperty);
+  // In resident mode show only this resident's certifications. An admin using
+  // View As still holds an admin session, so the database returns everyone's.
+  const filteredCerts = isResident
+    ? certs.filter(c => rc && ((rc._uuid && c.residentId === rc._uuid) || (rc.id && c.residentSlug === rc.id)))
+    : selectedProperty === "all" ? certs : certs.filter(c => c.propertySlug === selectedProperty);
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
@@ -3031,7 +3050,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
               <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>{t("cert_annual_intro")}</div>
             </div>
             <button onClick={async () => {
-              const me = rc ? LIVE_RESIDENTS.find(r => r.id === rc.id || r.name === rc.name) : LIVE_RESIDENTS[0];
+              const me = rc?.id ? LIVE_RESIDENTS.find(r => r.id === rc.id || (rc._uuid && r._uuid === rc._uuid)) : null;
               if (!me) return;
               try {
                 const cert = await insertIncomeCertification({ residentId: me._uuid, certType: "annual", effectiveDate: new Date().toISOString().slice(0, 10) });
@@ -7610,7 +7629,7 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
 
   // Filter threads by role
   const baseThreads = isStaff ? threadData
-    : threadData.filter(t => t.type === "broadcast" || t.participants.includes(rc?.id || ""));
+    : threadData.filter(t => threadVisibleToResident(t, rc?.id));
 
   // Helpers used for sort/filter and headers
   const threadResident = (t) => t.participants
@@ -9540,7 +9559,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                                 showSuccess("Creating Stripe account...");
                                 const resp = await fetch("/api/stripe-connect", {
                                   method: "POST",
-                                  headers: { "Content-Type": "application/json" },
+                                  headers: await getAuthHeaders(),
                                   body: JSON.stringify({ action: "create", propertyId: p.id, propertyName: p.name }),
                                 });
                                 const data = await resp.json();
@@ -9556,7 +9575,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                               try {
                                 const resp = await fetch("/api/stripe-connect", {
                                   method: "POST",
-                                  headers: { "Content-Type": "application/json" },
+                                  headers: await getAuthHeaders(),
                                   body: JSON.stringify({ action: "onboarding-link", accountId: p.stripeAccountId, propertyId: p.id }),
                                 });
                                 const data = await resp.json();
@@ -9570,7 +9589,7 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                               try {
                                 const resp = await fetch("/api/stripe-connect", {
                                   method: "POST",
-                                  headers: { "Content-Type": "application/json" },
+                                  headers: await getAuthHeaders(),
                                   body: JSON.stringify({ action: "status", accountId: p.stripeAccountId, propertyId: p.id }),
                                 });
                                 const data = await resp.json();
@@ -9585,8 +9604,8 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
                               try {
                                 const resp = await fetch("/api/stripe-connect", {
                                   method: "POST",
-                                  headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({ action: "dashboard-link", accountId: p.stripeAccountId }),
+                                  headers: await getAuthHeaders(),
+                                  body: JSON.stringify({ action: "dashboard-link", propertyId: p.id }),
                                 });
                                 const data = await resp.json();
                                 if (!resp.ok) throw new Error(data.error);
@@ -10681,7 +10700,7 @@ const PublicMaintenanceForm = ({ unitId, mobile, themeVars }) => {
       // Send email + SMS notifications to staff/admin
       fetch('/api/notify', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders(),
         body: JSON.stringify({
           type: 'maintenance_new',
           data: {
@@ -10822,8 +10841,7 @@ export default function App() {
   // comes from the current hash (if any) so deep-links also work.
   const [page, setPageState] = useState(() => {
     if (typeof window === "undefined") return "dashboard";
-    const h = window.location.hash.replace(/^#/, "").trim();
-    return h || "dashboard";
+    return pageFromHash();
   });
   const setPage = useCallback((id) => {
     setPageState(id);
@@ -10839,8 +10857,7 @@ export default function App() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onPop = () => {
-      const h = window.location.hash.replace(/^#/, "").trim();
-      setPageState(h || "dashboard");
+      setPageState(pageFromHash());
     };
     window.addEventListener("popstate", onPop);
     window.addEventListener("hashchange", onPop);
@@ -11084,10 +11101,10 @@ export default function App() {
       if (saved?.code) setMaintenance(prev => prev.map(m => m.id === optimistic.id ? { ...optimistic, id: saved.code } : m));
 
       // Send email + SMS notifications to staff/admin
-      const propName = properties.find(p => p.id === req.propertyId)?.name || req.propertyId || '';
+      const propName = LIVE_PROPERTIES.find(p => p.id === req.propertyId)?.name || req.propertyId || '';
       fetch('/api/notify', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders(),
         body: JSON.stringify({
           type: 'maintenance_new',
           data: {
@@ -11245,7 +11262,7 @@ export default function App() {
     if (role === "resident") {
       fetch('/api/notify', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders(),
         body: JSON.stringify({
           type: 'message_new',
           data: { subject: t.subject, body: t.lastMessage || '', senderName: residentCtx?.name || 'Resident', senderRole: 'resident', threadId: t.id },
@@ -11261,7 +11278,7 @@ export default function App() {
     if (role === "resident") {
       fetch('/api/notify', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getAuthHeaders(),
         body: JSON.stringify({
           type: 'message_new',
           data: { subject: thread?.subject || 'Message', body: msg.text || '', senderName: residentCtx?.name || 'Resident', senderRole: 'resident', threadId: msg.threadId },
@@ -11412,7 +11429,7 @@ export default function App() {
           }
           return false;
         });
-      const myThreads = rc?.id ? threads.filter(t => t.type === "broadcast" || t.participants.includes(rc.id)) : threads;
+      const myThreads = threads.filter(t => threadVisibleToResident(t, rc?.id));
       switch (page) {
         case "dashboard": return <ResidentDashboard mobile={mobile} maintenance={myMaint} threads={myThreads} messages={messages} unitInspections={unitInspections} notifications={roleNotifs} rc={rc} onNavigate={handleNav} />;
         case "maintenance": return <ResidentMaintenance mobile={mobile} maintenance={myMaint} onSubmit={addMaintenanceN} onUpdate={updateMaintenanceN} rc={rc} />;

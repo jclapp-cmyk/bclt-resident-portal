@@ -72,6 +72,39 @@ happened to name their address. `inviteUser` now verifies the profile exists and
 throws without sending mail if it does not; the login page explains the state;
 the Residents list has a **Portal** column showing "Can sign in" / "No access".
 
+## Security review — Dec 18 2026
+
+A full review found the app open in several places. What changed:
+
+- Every function in `api/` except the two webhooks now requires a signed-in
+  user (`api/_lib/auth.js`); browser calls send the session token. Stripe
+  Connect and invites are admin-only. Checkout takes the resident and the card
+  fee from the server, not the browser. The Stripe diagnostics, `transfer` and
+  `setup-webhook` actions were removed.
+- `/api/twilio-inbound` checks Twilio's signature. `/api/inbound` refuses
+  everything unless `INBOUND_WEBHOOK_SECRET` is set in Vercel.
+- The Stripe webhook records bank (ACH) payments when they settle, ignores
+  repeat deliveries, and returns an error so Stripe retries if recording fails.
+  The Stripe webhook endpoint must also be subscribed to
+  `checkout.session.async_payment_succeeded` and `…async_payment_failed`.
+- Residents see a message thread only if it lists them. Sending to several
+  residents no longer shows the thread to everyone.
+- The resident Recertification page shows only that resident's certifications.
+- `supabase/security-hardening-2026-12.sql` holds the database side: sign-in
+  function, messages, staff-only writes, storage buckets. Sections 1–5 need
+  running by hand after the code deploys; section 0 was applied Dec 18.
+- `supabase/resident-self-certification.sql` is optional. Without it only
+  admins can fill in a certification; the resident wizard is rejected by the
+  database.
+
+Still open from the review: the public QR maintenance form cannot save (the
+database rejects signed-out inserts) and drops the submitter's contact details;
+`showSuccess` is called in `App` where it does not exist, so failed updates
+roll back silently; resident balance differs from `arrearsByResident`;
+hard-coded 2026/2027 dates; UTC used for "today"; SMS consent wiped by admin
+edits; emergency contacts never saved; `deleteResident` destroys payment
+history first.
+
 ## Open
 
 1. **Ten of twelve active residents have no portal profile.** Residents →

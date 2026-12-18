@@ -3,10 +3,16 @@
 // The recipient signs in with their email (magic link flow) — same as every future visit.
 // Env vars required: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY
 
+import { requireUser, serviceSelect, esc, ADMIN_ROLES } from './_lib/auth.js';
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+
+  // Only admins invite people.
+  const caller = await requireUser(req, res, ADMIN_ROLES);
+  if (!caller) return;
 
   const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.Supabase_service_role_key || '').trim();
@@ -18,8 +24,23 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'RESEND_API_KEY not configured' });
   }
 
-  const { email, displayName, role } = req.body || {};
-  if (!email) return res.status(400).json({ error: 'Missing email' });
+  const { displayName } = req.body || {};
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!email || !/^[^\s@<>"'*%,()]+@[^\s@<>"'*%,()]+\.[^\s@<>"'*%,()]+$/.test(email)) {
+    return res.status(400).json({ error: 'Missing or invalid email' });
+  }
+
+  // Only invite addresses that already have a portal profile, and take the role
+  // from that profile. This stops the endpoint creating stray sign-ins.
+  const [invitee] = await serviceSelect(
+    `user_profiles?email=ilike.${encodeURIComponent(email)}&select=role&limit=1`
+  );
+  if (!invitee) return res.status(400).json({ error: 'No portal profile exists for this email' });
+  // Resident vs staff comes from the profile; the caller only picks the staff wording.
+  const staffWording = ['admin', 'maintenance', 'property_manager'];
+  const role = invitee.role === 'resident'
+    ? 'resident'
+    : (staffWording.includes(req.body?.role) ? req.body.role : invitee.role);
 
   try {
     // Ensure the user exists in Supabase Auth so they can sign in
@@ -40,7 +61,7 @@ export default async function handler(req, res) {
     }
 
     // Build the welcome email — try database template first, fall back to hardcoded
-    const firstName = (displayName || '').split(' ')[0] || 'there';
+    const firstName = esc(String(displayName || '').trim().split(/\s+/)[0]) || 'there';
     const isStaff = role === 'admin' || role === 'maintenance' || role === 'property_manager';
     const templateKey = isStaff ? 'staff_welcome' : 'resident_welcome';
     const roleLabel = role === 'maintenance' ? 'maintenance' : role === 'property_manager' ? 'property management' : 'administrator';
@@ -74,7 +95,7 @@ export default async function handler(req, res) {
     if (!sendResp.ok) {
       const err = await sendResp.text();
       console.error('Resend error:', err);
-      return res.status(500).json({ error: 'Email send failed', details: err });
+      return res.status(500).json({ error: 'Email send failed' });
     }
 
     const result = await sendResp.json();

@@ -1,10 +1,19 @@
 // Vercel Serverless Function — Email Notifications via Resend
 // Env vars required: RESEND_API_KEY
 
+import { requireUser, serviceSelect, isStaff } from './_lib/auth.js';
+
+const PORTAL_MAILBOX = 'residentportal@bolinaslandtrust.org';
+// Types a resident may trigger: both only notify staff.
+const RESIDENT_TYPES = ['maintenance_new', 'message_new'];
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+
+  const caller = await requireUser(req, res);
+  if (!caller) return;
 
   const apiKey = (process.env.RESEND_API_KEY || '').trim();
   if (!apiKey) {
@@ -14,9 +23,25 @@ export default async function handler(req, res) {
   const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.Supabase_service_role_key || '').trim();
 
-  const { type, data } = req.body;
-  if (!type || !data) {
+  const { type, data } = req.body || {};
+  if (!type || !data || typeof data !== 'object') {
     return res.status(400).json({ error: 'Missing type or data' });
+  }
+
+  // Staff may send any notification. A resident may notify staff, and may send
+  // a 'custom' email only to the portal mailbox or to their own address.
+  if (!isStaff(caller)) {
+    if (type === 'custom') {
+      const allowed = new Set([PORTAL_MAILBOX, caller.email]);
+      if (caller.residentId) {
+        const [own] = await serviceSelect(`residents?id=eq.${encodeURIComponent(caller.residentId)}&select=email&limit=1`);
+        if (own?.email) allowed.add(own.email.toLowerCase());
+      }
+      const to = typeof data.to === 'string' ? data.to.trim().toLowerCase() : '';
+      if (!to || !allowed.has(to)) return res.status(403).json({ error: 'Not allowed' });
+    } else if (!RESIDENT_TYPES.includes(type)) {
+      return res.status(403).json({ error: 'Not allowed' });
+    }
   }
 
   const fromEmail = process.env.FROM_EMAIL || 'BCLT HomeBase <residentportal@bolinaslandtrust.org>';
@@ -47,17 +72,21 @@ export default async function handler(req, res) {
         email = buildInspectionNoticeEmail(data);
         break;
       case 'custom':
-        email = { to: data.to, subject: data.subject || 'BCLT HomeBase Message', body: data.body || '' };
+        email = { to: data.to, subject: String(data.subject || 'BCLT HomeBase Message').slice(0, 300), body: String(data.body || '') };
         break;
       default:
         return res.status(400).json({ error: `Unknown notification type: ${type}` });
+    }
+
+    if (!email.to || (Array.isArray(email.to) && email.to.length === 0)) {
+      return res.status(400).json({ error: 'Missing recipient' });
     }
 
     // Encode the thread code in the reply-to address via Gmail plus-addressing.
     // Replies go to "residentportal+THR-xxx@bolinaslandtrust.org" which Gmail routes
     // to the base inbox while preserving the +tag in the To: header — the Apps Script
     // reads it back to match the thread. Keeps the visible subject clean.
-    const threadCode = data.threadCode;
+    const threadCode = /^[A-Za-z0-9_-]{1,64}$/.test(String(data.threadCode || '')) ? data.threadCode : null;
     const replyTo = threadCode
       ? `residentportal+${threadCode}@bolinaslandtrust.org`
       : 'residentportal@bolinaslandtrust.org';
@@ -80,7 +109,7 @@ export default async function handler(req, res) {
     if (!response.ok) {
       const err = await response.text();
       console.error('Resend error:', err);
-      return res.status(500).json({ error: 'Email send failed', details: err });
+      return res.status(500).json({ error: 'Email send failed' });
     }
 
     const result = await response.json();
@@ -318,9 +347,11 @@ async function handleMaintenanceNew(req, res, data, apiKey, fromEmail, supabaseU
   const emails = await sendEmails(recipients, { apiKey, fromEmail, subject, htmlBody: emailBody });
   const sms = await sendSmsMessages(recipients, smsBody);
 
+  const errors = [...emails.errors, ...sms.errors];
+  if (errors.length) console.warn('Staff notification errors:', errors);
   return res.status(200).json({
     success: true,
-    sent: { emails: emails.sent, sms: sms.sent, errors: [...emails.errors, ...sms.errors] },
+    sent: { emails: emails.sent.length, sms: sms.sent.length, errors: errors.length },
   });
 }
 
@@ -351,9 +382,11 @@ async function handleMessageNew(req, res, data, apiKey, fromEmail, supabaseUrl, 
   const emails = await sendEmails(recipients, { apiKey, fromEmail, subject: emailSubject, htmlBody: emailBody });
   const sms = await sendSmsMessages(recipients, smsBody);
 
+  const errors = [...emails.errors, ...sms.errors];
+  if (errors.length) console.warn('Staff notification errors:', errors);
   return res.status(200).json({
     success: true,
-    sent: { emails: emails.sent, sms: sms.sent, errors: [...emails.errors, ...sms.errors] },
+    sent: { emails: emails.sent.length, sms: sms.sent.length, errors: errors.length },
   });
 }
 

@@ -1,4 +1,7 @@
 import Stripe from 'stripe';
+import { requireUser, serviceSelect, isStaff } from './_lib/auth.js';
+
+const CARD_FEE_RATE = 0.029;
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -6,8 +9,6 @@ export default async function handler(req, res) {
   }
 
   const stripeKey = (process.env.STRIPE_SECRET_KEY || '').trim();
-  const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
-  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.Supabase_service_role_key || '').trim();
 
   if (!stripeKey) {
     return res.status(500).json({ error: 'STRIPE_SECRET_KEY not configured' });
@@ -16,40 +17,61 @@ export default async function handler(req, res) {
   const stripe = new Stripe(stripeKey);
   const portalUrl = (process.env.PORTAL_URL || 'https://bclt-resident-portal.vercel.app').trim();
 
-  const { amount, fee, method, payType, residentId, residentName, unit, propertyId } = req.body || {};
-  if (!amount || !residentId) {
-    return res.status(400).json({ error: 'Missing amount or residentId' });
+  const caller = await requireUser(req, res);
+  if (!caller) return;
+
+  const body = req.body || {};
+  const method = ['ach', 'debit', 'credit'].includes(body.method) ? body.method : 'credit';
+  const PAY_TYPES = { rent: 'Rent', late_fee: 'Late Fee', deposit: 'Deposit', utility: 'Utility', other: 'Other' };
+  const payType = PAY_TYPES[body.payType] ? body.payType : 'rent';
+
+  const amount = Math.round(parseFloat(body.amount) * 100) / 100;
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ error: 'Enter a valid amount' });
+  }
+  if (amount > 25000) {
+    return res.status(400).json({ error: 'Amount is too large for an online payment' });
   }
 
-  const totalCents = Math.round((parseFloat(amount) + parseFloat(fee || 0)) * 100);
+  // Who is being paid for: a resident pays for their own household only.
+  // Staff (e.g. an admin using View As) may name the resident.
+  let residentFilter;
+  if (caller.role === 'resident') {
+    if (!caller.residentId) return res.status(403).json({ error: 'Your login is not linked to a resident record' });
+    residentFilter = `id=eq.${encodeURIComponent(caller.residentId)}`;
+  } else if (isStaff(caller) && body.residentId) {
+    residentFilter = `slug=eq.${encodeURIComponent(body.residentId)}`;
+  } else {
+    return res.status(400).json({ error: 'Missing resident' });
+  }
+  const [resident] = await serviceSelect(
+    `residents?${residentFilter}&select=slug,name,units(number),properties(slug,stripe_account_id,stripe_onboarded)&limit=1`
+  );
+  if (!resident) return res.status(404).json({ error: 'Resident not found' });
+
+  const residentId = resident.slug;
+  const residentName = resident.name || '';
+  const unit = resident.units?.number || '';
+  const propertyId = resident.properties?.slug || '';
+
+  // The card fee is set here, not by the browser.
+  const fee = method !== 'ach' ? Math.round(amount * CARD_FEE_RATE * 100) / 100 : 0;
+  const totalCents = Math.round((amount + fee) * 100);
   if (totalCents < 50) {
     return res.status(400).json({ error: 'Amount must be at least $0.50' });
   }
 
-  // Look up the property's Stripe connected account
-  let stripeAccountId = null;
-  if (supabaseUrl && serviceKey && propertyId) {
-    try {
-      const resp = await fetch(
-        `${supabaseUrl}/rest/v1/properties?slug=eq.${encodeURIComponent(propertyId)}&select=stripe_account_id,stripe_onboarded&limit=1`,
-        { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
-      );
-      const props = await resp.json();
-      if (props?.[0]?.stripe_account_id && props[0].stripe_onboarded) {
-        stripeAccountId = props[0].stripe_account_id;
-      }
-    } catch (err) {
-      console.warn('Failed to look up property Stripe account:', err.message);
-    }
-  }
+  const stripeAccountId = resident.properties?.stripe_account_id && resident.properties?.stripe_onboarded
+    ? resident.properties.stripe_account_id
+    : null;
 
   if (!stripeAccountId) {
     return res.status(400).json({ error: 'Online payments are not set up for this property yet. Contact your property manager.' });
   }
 
   const paymentMethodTypes = method === 'ach' ? ['us_bank_account'] : ['card'];
-  const description = `${payType || 'Rent'} payment — ${residentName || 'Resident'} (${unit || 'N/A'})`;
-  const feeCents = Math.round(parseFloat(fee || 0) * 100);
+  const description = `${PAY_TYPES[payType]} payment — ${residentName || 'Resident'} (${unit || 'N/A'})`;
+  const feeCents = Math.round(fee * 100);
 
   try {
     const sessionParams = {
@@ -60,7 +82,7 @@ export default async function handler(req, res) {
           currency: 'usd',
           unit_amount: totalCents,
           product_data: {
-            name: `${payType || 'Rent'} Payment`,
+            name: `${PAY_TYPES[payType]} Payment`,
             description,
           },
         },
@@ -74,13 +96,13 @@ export default async function handler(req, res) {
       },
       metadata: {
         residentId,
-        residentName: residentName || '',
-        unit: unit || '',
-        payType: payType || 'rent',
-        method: method || 'ach',
+        residentName,
+        unit,
+        payType,
+        method,
         baseAmount: String(amount),
-        fee: String(fee || 0),
-        propertyId: propertyId || '',
+        fee: String(fee),
+        propertyId,
       },
       success_url: `${portalUrl}/#/rent?payment=success`,
       cancel_url: `${portalUrl}/#/rent?payment=cancelled`,

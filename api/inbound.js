@@ -1,6 +1,7 @@
 // Vercel Serverless Function — Inbound email webhook
 // Called by Google Apps Script when replies arrive in Gmail
 import { createClient } from '@supabase/supabase-js';
+import { safeEqual } from './_lib/auth.js';
 
 function getSupabase() {
   // Trim defensively — Vercel UI sometimes captures stray newlines on paste,
@@ -20,19 +21,24 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const secret = process.env.INBOUND_WEBHOOK_SECRET;
-  if (secret && req.headers['x-webhook-secret'] !== secret) {
+  // Fail closed: without a configured secret nobody can post messages in.
+  const secret = (process.env.INBOUND_WEBHOOK_SECRET || '').trim();
+  if (!secret) {
+    console.error('Inbound webhook: INBOUND_WEBHOOK_SECRET is not set — rejecting');
+    return res.status(500).json({ error: 'Webhook not configured' });
+  }
+  if (!safeEqual(req.headers['x-webhook-secret'], secret)) {
     return res.status(401).json({ error: 'Invalid webhook secret' });
   }
 
-  const { from, subject, body, threadCode, date } = req.body;
-  if (!from || !body) {
+  const { from, subject, body, threadCode, date } = req.body || {};
+  if (typeof from !== 'string' || typeof body !== 'string' || !from || !body) {
     return res.status(400).json({ error: 'Missing from or body' });
   }
 
   const { client: supabase, keySource } = getSupabase();
   if (!supabase) {
-    return res.status(500).json({ error: 'Supabase not configured', keySource });
+    return res.status(500).json({ error: 'Supabase not configured' });
   }
 
   try {
@@ -56,29 +62,23 @@ export default async function handler(req, res) {
       .maybeSingle();
 
     if (threadErr) {
-      return res.status(500).json({ error: 'Thread lookup failed', details: threadErr.message, keySource });
+      console.error('Inbound webhook: thread lookup failed', threadErr.message, { keySource });
+      return res.status(500).json({ error: 'Thread lookup failed' });
     }
     if (!thread) {
-      // Diagnostic: count threads + sample to confirm we're connected to the right project
-      const { count } = await supabase.from('message_threads').select('*', { count: 'exact', head: true });
-      const { data: sample } = await supabase.from('message_threads').select('code').order('created_at', { ascending: false }).limit(3);
-      const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-      return res.status(404).json({
-        error: `Thread ${threadId} not found`,
-        keySource,
-        supabaseUrl: url,
-        threadCountInDb: count,
-        recentCodes: (sample || []).map(s => s.code),
-      });
+      return res.status(404).json({ error: `Thread ${threadId} not found` });
     }
 
     // Determine sender slug from email
     const { data: residents } = await supabase
       .from('residents')
       .select('slug, email')
-      .eq('email', from.toLowerCase());
+      .ilike('email', from.trim().replace(/[%_\\]/g, '\\$&'));
 
-    const senderSlug = residents?.[0]?.slug || from;
+    // A sender we can't match to a resident is recorded by address, never as a
+    // bare name, so a reply can't pose as "admin" or as another resident.
+    const fromAddr = from.trim().toLowerCase();
+    const senderSlug = residents?.[0]?.slug || (fromAddr.includes('@') ? fromAddr : `email:${fromAddr}`);
 
     // Insert the reply message
     const msgCode = `MSG-${Date.now()}`;
@@ -95,7 +95,7 @@ export default async function handler(req, res) {
 
     if (insertErr) {
       console.error('Message insert failed:', insertErr);
-      return res.status(500).json({ error: 'Failed to insert message', details: insertErr.message });
+      return res.status(500).json({ error: 'Failed to insert message' });
     }
 
     // Update thread's last message
@@ -108,6 +108,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true, messageCode: msgCode, threadCode: threadId });
   } catch (err) {
     console.error('Inbound webhook error:', err);
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: 'Inbound processing failed' });
   }
 }

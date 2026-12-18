@@ -34,66 +34,25 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Invalid signature' });
   }
 
-  if (event.type === 'checkout.session.completed') {
-    const session = event.data.object;
-    const meta = session.metadata || {};
+  // Card payments arrive paid on checkout.session.completed. Bank (ACH) payments
+  // complete as 'unpaid' and settle days later on async_payment_succeeded.
+  const isPaidCheckout =
+    (event.type === 'checkout.session.completed' &&
+      (event.data.object.payment_status === 'paid' || event.data.object.payment_status === 'no_payment_required')) ||
+    event.type === 'checkout.session.async_payment_succeeded';
 
-    if (session.payment_status === 'paid' || session.payment_status === 'no_payment_required') {
-      try {
-        const residentSlug = meta.residentId;
-        const baseAmount = parseFloat(meta.baseAmount) || 0;
-        const fee = parseFloat(meta.fee) || 0;
-        const method = meta.method || 'ach';
-        const payType = meta.payType || 'rent';
-        const now = new Date().toISOString();
-
-        const resResp = await fetch(
-          `${supabaseUrl}/rest/v1/residents?slug=eq.${encodeURIComponent(residentSlug)}&select=id,property_id&limit=1`,
-          { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
-        );
-        const residents = await resResp.json();
-        if (!residents?.[0]) {
-          console.error('Resident not found for slug:', residentSlug);
-          return res.status(200).json({ received: true, warning: 'resident not found' });
-        }
-
-        const resident = residents[0];
-        const feeNote = fee > 0 ? ` (fee: $${fee.toFixed(2)})` : '';
-        const payTypeLabels = { rent: 'Rent', late_fee: 'Late Fee', deposit: 'Deposit', utility: 'Utility', other: 'Other' };
-
-        const paymentRow = {
-          resident_id: resident.id,
-          property_id: resident.property_id,
-          amount: baseAmount,
-          method,
-          payment_date: now.slice(0, 10),
-          month: now.slice(0, 7),
-          note: `${payTypeLabels[payType] || payType} — online payment${feeNote}`,
-          recorded_by: 'Stripe',
-          stripe_session_id: session.id,
-        };
-
-        const insertResp = await fetch(`${supabaseUrl}/rest/v1/rent_payments`, {
-          method: 'POST',
-          headers: {
-            apikey: serviceKey,
-            Authorization: `Bearer ${serviceKey}`,
-            'Content-Type': 'application/json',
-            Prefer: 'return=minimal',
-          },
-          body: JSON.stringify(paymentRow),
-        });
-
-        if (!insertResp.ok) {
-          const errText = await insertResp.text();
-          console.error('Failed to record payment:', errText);
-        } else {
-          console.log(`Payment recorded: $${baseAmount} for ${residentSlug} via ${method}`);
-        }
-      } catch (err) {
-        console.error('Error processing payment webhook:', err);
-      }
+  if (isPaidCheckout) {
+    try {
+      await recordCheckoutPayment(event.data.object, { supabaseUrl, serviceKey });
+    } catch (err) {
+      // A non-2xx makes Stripe retry, so a paid rent payment is not lost.
+      console.error('Failed to record payment for session', event.data.object.id, err.message);
+      return res.status(500).json({ error: 'Could not record payment' });
     }
+  }
+
+  if (event.type === 'checkout.session.async_payment_failed') {
+    console.warn('Bank payment failed for session', event.data.object.id);
   }
 
   if (event.type === 'account.updated') {
@@ -120,4 +79,66 @@ export default async function handler(req, res) {
   }
 
   return res.status(200).json({ received: true });
+}
+
+// Calendar date in the office's timezone, so an evening payment on the last day
+// of the month is not booked to the next month.
+function pacificDate(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+async function recordCheckoutPayment(session, { supabaseUrl, serviceKey }) {
+  const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
+  const meta = session.metadata || {};
+
+  // Stripe can deliver the same event more than once.
+  const dupResp = await fetch(
+    `${supabaseUrl}/rest/v1/rent_payments?stripe_session_id=eq.${encodeURIComponent(session.id)}&select=id&limit=1`,
+    { headers }
+  );
+  if (!dupResp.ok) throw new Error(`duplicate check failed (${dupResp.status})`);
+  if ((await dupResp.json()).length > 0) return;
+
+  const residentSlug = meta.residentId;
+  const baseAmount = parseFloat(meta.baseAmount) || 0;
+  const fee = parseFloat(meta.fee) || 0;
+  const method = meta.method || 'ach';
+  const payTypeLabels = { rent: 'Rent', late_fee: 'Late Fee', deposit: 'Deposit', utility: 'Utility', other: 'Other' };
+  // Older sessions carried a display label here; anything unrecognised is rent.
+  const payType = payTypeLabels[meta.payType] ? meta.payType : 'rent';
+
+  const resResp = await fetch(
+    `${supabaseUrl}/rest/v1/residents?slug=eq.${encodeURIComponent(residentSlug)}&select=id,property_id&limit=1`,
+    { headers }
+  );
+  if (!resResp.ok) throw new Error(`resident lookup failed (${resResp.status})`);
+  const resident = (await resResp.json())[0];
+  if (!resident) {
+    // Retrying will not help; this needs a person. Acknowledge and flag loudly.
+    console.error('PAYMENT NOT RECORDED - resident not found for Stripe session', session.id);
+    return;
+  }
+
+  const today = pacificDate();
+  const feeNote = fee > 0 ? ` (fee: $${fee.toFixed(2)})` : '';
+  const insertResp = await fetch(`${supabaseUrl}/rest/v1/rent_payments`, {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      resident_id: resident.id,
+      property_id: resident.property_id,
+      amount: baseAmount,
+      method,
+      // rent_payments uses rent / late_fee / utility / other. An online deposit
+      // is kept out of rent collections and labelled in the note.
+      pay_type: payType === 'deposit' ? 'other' : payType,
+      payment_date: today,
+      month: today.slice(0, 7),
+      note: `${payTypeLabels[payType]} — online payment${feeNote}`,
+      recorded_by: 'Stripe',
+      stripe_session_id: session.id,
+    }),
+  });
+  if (!insertResp.ok) throw new Error(`insert failed (${insertResp.status}): ${await insertResp.text()}`);
+  console.log('Payment recorded for Stripe session', session.id);
 }

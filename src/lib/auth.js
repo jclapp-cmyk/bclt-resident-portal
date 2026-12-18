@@ -190,9 +190,13 @@ export async function inviteUser(email, role, residentId, displayName) {
   // It generates a fresh Supabase magic link each call — links are valid for
   // ~1 hour, so re-sends naturally produce a working link.
   try {
+    const { data: { session } } = await supabase.auth.getSession();
     const resp = await fetch('/api/invite', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+      },
       body: JSON.stringify({ email, displayName, role }),
     });
     if (!resp.ok) {

@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 /**
  * Get the current user's JWT access token for authenticating API calls.
  */
-async function getAuthHeaders() {
+export async function getAuthHeaders() {
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token;
   return {

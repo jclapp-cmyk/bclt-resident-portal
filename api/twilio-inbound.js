@@ -1,7 +1,9 @@
 // Vercel Serverless Function — Inbound SMS webhook (Twilio)
 // Twilio Console → Phone Numbers → set "A message comes in" to this URL.
 // Twilio POSTs application/x-www-form-urlencoded with at least: From, Body, MessageSid.
+import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { safeEqual } from './_lib/auth.js';
 
 function getSupabase() {
   const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
@@ -26,9 +28,36 @@ const twimlEmpty = '<?xml version="1.0" encoding="UTF-8"?><Response/>';
 // the URL it signed, which that function verifies.
 const WAITLIST_SMS_URL = 'https://nkbhimxfsdgattijjgmp.supabase.co/functions/v1/receive-sms';
 
-async function forwardToWaitlist(req) {
+// The public URL Twilio called, as this deployment sees it.
+function requestUrl(req) {
   const proto = (req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
   const host = req.headers['x-forwarded-host'] || req.headers.host;
+  return `${proto}://${host}${req.url}`;
+}
+
+// Twilio signs each webhook: base64(HMAC-SHA1(auth token, URL + every POST
+// field as key+value, sorted by key)). Without the auth token nobody can
+// produce a valid signature for any URL, so checking against the URL we were
+// called on (and the configured portal URL) is safe.
+function hasValidTwilioSignature(req) {
+  const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+  const signature = req.headers['x-twilio-signature'];
+  if (!authToken || !signature) return false;
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const fields = Object.keys(body).sort().map(k => {
+    const v = body[k];
+    return Array.isArray(v) ? [...v].sort().map(item => k + String(item)).join('') : k + String(v);
+  }).join('');
+  const portalUrl = (process.env.PORTAL_URL || 'https://bclt-resident-portal.vercel.app').trim().replace(/\/$/, '');
+  const candidates = new Set([requestUrl(req), `${portalUrl}${req.url}`]);
+  for (const url of candidates) {
+    const expected = crypto.createHmac('sha1', authToken).update(url + fields, 'utf8').digest('base64');
+    if (safeEqual(signature, expected)) return true;
+  }
+  return false;
+}
+
+async function forwardToWaitlist(req) {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(req.body || {})) {
     for (const item of Array.isArray(v) ? v : [v]) params.append(k, String(item));
@@ -38,7 +67,7 @@ async function forwardToWaitlist(req) {
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
       'X-Twilio-Signature': req.headers['x-twilio-signature'] || '',
-      'X-Twilio-Original-Url': `${proto}://${host}${req.url}`,
+      'X-Twilio-Original-Url': requestUrl(req),
     },
     body: params.toString(),
   });
@@ -48,6 +77,12 @@ async function forwardToWaitlist(req) {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  // Reject anything Twilio did not sign, before touching the database.
+  if (!hasValidTwilioSignature(req)) {
+    console.error('Twilio inbound: invalid or missing signature', { url: requestUrl(req) });
+    return res.status(403).json({ error: 'Invalid signature' });
+  }
 
   // Twilio sends form-encoded — Vercel parses it into req.body for us
   const fromRaw = req.body?.From || req.body?.from || '';
@@ -90,13 +125,15 @@ export default async function handler(req, res) {
     const cutoff = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
     const { data: existingThreads } = await supabase
       .from('message_threads')
-      .select('id, code, participants, last_date, subject, unread')
+      .select('id, code, participants, last_date, subject, unread, type')
       .gte('last_date', cutoff)
       .order('last_date', { ascending: false })
       .limit(50);
 
     let thread = (existingThreads || []).find(t => {
+      // Never file a private text under a broadcast or group thread.
       const p = Array.isArray(t.participants) ? t.participants : [];
+      if (t.type === 'broadcast' || p.length !== 1) return false;
       return p.includes(resident.slug) || p.includes(resident.id);
     });
 
@@ -118,8 +155,9 @@ export default async function handler(req, res) {
       thread = created;
     }
 
-    // Append the message
-    const msgCode = `MSG-${Date.now()}`;
+    // Append the message. The code is derived from Twilio's id, so a redelivered
+    // webhook hits the unique constraint instead of storing a duplicate.
+    const msgCode = messageSid ? `MSG-${messageSid}` : `MSG-${Date.now()}`;
     const sentAt = new Date().toISOString();
     const { error: insertErr } = await supabase.from('messages').insert({
       code: msgCode,
@@ -129,7 +167,13 @@ export default async function handler(req, res) {
       sent_at: sentAt,
       status: 'delivered',
     });
-    if (insertErr) throw insertErr;
+    if (insertErr) {
+      if (insertErr.code === '23505') {
+        res.setHeader('Content-Type', 'text/xml');
+        return res.status(200).send(twimlEmpty);
+      }
+      throw insertErr;
+    }
 
     // Update thread's preview + unread
     await supabase.from('message_threads').update({
@@ -143,8 +187,8 @@ export default async function handler(req, res) {
     return res.status(200).send(twimlEmpty);
   } catch (err) {
     console.error('Twilio inbound error:', err);
-    // Still return 200 to Twilio so it doesn't retry; we logged the error
-    res.setHeader('Content-Type', 'text/xml');
-    return res.status(200).send(twimlEmpty);
+    // A 5xx shows up as a failed webhook in the Twilio console instead of the
+    // text silently disappearing.
+    return res.status(500).json({ error: 'Could not store message' });
   }
 }
