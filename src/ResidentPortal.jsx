@@ -268,6 +268,7 @@ const ICON_PATHS = {
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
   more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
 };
 
 const Icon = ({ name, size = 20, strokeWidth = 1.75, style }) => (
@@ -816,14 +817,78 @@ const resolveAutoChannels = (r) => {
 const savePreferredChannel = async (myRes, ch, setCommPrefs, showSuccess) => {
   const prev = myRes?.preferredChannel;
   setCommPrefs(p => ({ ...p, preferredChannel: ch }));
-  if (!myRes?._uuid) return;
+  if (!myRes?._uuid) return false;
   try {
     await updateResidentContact(myRes._uuid, { preferredChannel: ch });
     myRes.preferredChannel = ch;
+    return true;
   } catch (err) {
     setCommPrefs(p => ({ ...p, preferredChannel: prev || "email" }));
     showSuccess("Error: " + (err.message || "Could not save your preference"));
+    return false;
   }
+};
+
+// The four ways a resident can ask to be contacted, as a radio list. Each
+// choice saves as soon as it is picked, so the list says so: the chosen row is
+// marked, and a line underneath states the current preference and that it is
+// saved. `onPick(ch)` resolves true when the choice reached the record.
+const CONTACT_METHODS = ["email", "sms", "both", "phone"];
+const ContactMethodPicker = ({ value, onPick, disabled, hasConsent, hasPhone, mobile }) => {
+  const { t } = useI18n();
+  const current = CONTACT_METHODS.includes(value) ? value : "email";
+  const [status, setStatus] = useState("idle"); // idle | saving | saved | failed
+  const pick = async (ch) => {
+    if (disabled || status === "saving" || ch === current) return;
+    setStatus("saving");
+    const ok = await onPick(ch);
+    setStatus(ok ? "saved" : "failed");
+  };
+  const wantsText = current === "sms" || current === "both";
+  return (
+    <div>
+      <div role="radiogroup" aria-label={t("prefs_preferred_channel")} style={{ display: "grid", gap: 8 }}>
+        {CONTACT_METHODS.map(ch => {
+          const selected = ch === current;
+          return (
+            <button key={ch} type="button" role="radio" aria-checked={selected} disabled={disabled} onClick={() => pick(ch)}
+              style={{
+                display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left",
+                padding: mobile ? "14px 14px" : "12px 14px", borderRadius: T.radiusSm, fontFamily: "inherit",
+                border: `${selected ? 2 : 1}px solid ${selected ? T.accent : T.border}`,
+                margin: selected ? 0 : 1,
+                background: selected ? T.accentDim : T.surface, color: T.text,
+                cursor: disabled ? "not-allowed" : selected ? "default" : "pointer", opacity: disabled ? 0.55 : 1,
+              }}>
+              <span aria-hidden="true" style={{
+                width: 20, height: 20, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
+                border: `2px solid ${selected ? T.accent : T.dim}`, background: selected ? T.accent : "transparent", color: "#fff",
+              }}>{selected && <Icon name="check" size={13} strokeWidth={3} />}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontWeight: 600, fontSize: 14 }}>{t(`prefs_method_${ch}`)}</span>
+                <span style={{ display: "block", fontSize: 13, color: T.muted, marginTop: 2, lineHeight: 1.4 }}>{t(`prefs_ch_hint_${ch}`)}</span>
+              </span>
+              {selected && <span style={{ ...s.badge(T.accent, "#fff"), flexShrink: 0 }}>{t("prefs_method_selected")}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div aria-live="polite" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.5, color: status === "failed" ? T.danger : status === "saved" ? T.success : T.muted }}>
+        {status === "saving" ? t("prefs_method_saving")
+          : status === "failed" ? t("prefs_method_failed")
+          : <>
+              {status === "saved" && <strong>{t("prefs_method_saved")} </strong>}
+              {t("prefs_method_current", { method: t(`prefs_method_${current}`) })}
+              {status !== "saved" && <> {t("prefs_method_autosave")}</>}
+            </>}
+      </div>
+      {wantsText && !disabled && (!hasPhone || !hasConsent) && (
+        <div style={{ marginTop: 8, padding: "10px 12px", borderRadius: T.radiusSm, background: T.warnDim, color: T.warn, fontSize: 13, lineHeight: 1.5 }}>
+          {!hasPhone ? t("prefs_method_need_phone") : t("prefs_method_need_consent")}
+        </div>
+      )}
+    </div>
+  );
 };
 
 // Page id from the URL hash. Stripe returns to "#/rent?payment=success" and
@@ -3533,14 +3598,9 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
               </div>
               <div style={{ marginBottom: 14 }}>
                 <label style={s.label}>{t("profile_contact_pref_method")}</label>
-                <div style={{ display: "flex", gap: 8 }}>
-                  {["email", "sms", "both", "phone"].map(ch => {
-                    const key = ch === "email" ? "profile_ch_short_email" : ch === "sms" ? "profile_ch_short_sms" : ch === "both" ? "profile_ch_short_both" : "profile_ch_short_phone";
-                    return (
-                      <button key={ch} onClick={() => savePreferredChannel(myRes, ch, setCommPrefs, showSuccess)} style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, fontSize: 13, textTransform: ch === "both" ? "none" : "uppercase" }}>{t(key)}</button>
-                    );
-                  })}
-                </div>
+                <ContactMethodPicker value={commPrefs.preferredChannel} disabled={noResident} mobile={mobile}
+                  hasPhone={!!(contactForm.phone || myRes.phone)} hasConsent={smsConsent}
+                  onPick={ch => savePreferredChannel(myRes, ch, setCommPrefs, showSuccess)} />
               </div>
               {(commPrefs.preferredChannel === "sms" || commPrefs.preferredChannel === "both") && (
                 <div style={{ marginBottom: 14, padding: "12px 14px", background: T.bg, borderRadius: T.radiusSm, border: `1px solid ${T.border}` }}>
@@ -3567,9 +3627,8 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
               <DetailRow label={t("profile_contact_phone")} value={contactForm.phone} />
               <DetailRow label={t("profile_contact_email")} value={contactForm.email} />
               <DetailRow label={t("profile_contact_preferred")} value={(() => {
-                const ch = commPrefs.preferredChannel || "email";
-                const key = ch === "email" ? "profile_ch_short_email" : ch === "sms" ? "profile_ch_short_sms" : ch === "both" ? "profile_ch_short_both" : "profile_ch_short_phone";
-                return t(key);
+                const ch = CONTACT_METHODS.includes(commPrefs.preferredChannel) ? commPrefs.preferredChannel : "email";
+                return t(`prefs_method_${ch}`);
               })()} accent={T.accent} />
               <DetailRow label={t("profile_contact_sms_consent")} value={myRes.smsConsent ? t("profile_contact_sms_opted_in") : t("profile_contact_sms_not_opted")} accent={myRes.smsConsent ? T.success : T.warn} />
             </div>
@@ -3750,14 +3809,9 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
             <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>{t("prefs_contact")}</div>
             <div style={{ marginBottom: 14 }}>
               <label style={s.label}>{t("prefs_preferred_channel")}</label>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                {["email", "sms", "both", "phone"].map(ch => (
-                  <button key={ch} onClick={() => savePreferredChannel(myRes, ch, setCommPrefs, showSuccess)}
-                    style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, minWidth: 90, textTransform: ch === "both" ? "none" : "uppercase", fontSize: 13 }}>
-                    {ch === "sms" ? t("prefs_ch_sms") : ch === "email" ? t("prefs_ch_email") : ch === "both" ? t("prefs_ch_both") : t("prefs_ch_phone")}
-                  </button>
-                ))}
-              </div>
+              <ContactMethodPicker value={commPrefs.preferredChannel} disabled={noResident} mobile={mobile}
+                hasPhone={!!myRes.phone} hasConsent={smsConsent}
+                onPick={ch => savePreferredChannel(myRes, ch, setCommPrefs, showSuccess)} />
             </div>
             <div style={{ marginBottom: 14, padding: "12px 14px", background: T.bg, borderRadius: T.radiusSm, border: `1px solid ${T.border}` }}>
               <div style={{ fontWeight: 600, marginBottom: 8, fontSize: 13 }}>{t("prefs_sms_consent")}</div>
@@ -8373,20 +8427,9 @@ const Communications = ({ role, commPrefs, setCommPrefs, mobile, threads: thread
             <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>{t("prefs_contact")}</div>
             <div style={{ marginBottom: 14 }}>
               <label style={s.label}>{t("prefs_preferred_channel")}</label>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                {["email", "sms", "both", "phone"].map(ch => (
-                  <button key={ch} onClick={() => savePreferredChannel(myRes, ch, setCommPrefs, showSuccess)}
-                    style={{ ...s.btn(commPrefs.preferredChannel === ch ? "primary" : "ghost"), flex: 1, minWidth: 100, textTransform: ch === "both" ? "none" : "uppercase", fontSize: 13 }}>
-                    {ch === "sms" ? t("prefs_ch_sms_emoji") : ch === "email" ? t("prefs_ch_email_emoji") : ch === "both" ? t("prefs_ch_both_emoji") : t("prefs_ch_phone_emoji")}
-                  </button>
-                ))}
-              </div>
-              <div style={{ fontSize: 13, color: T.muted, marginTop: 6 }}>
-                {commPrefs.preferredChannel === "sms" && t("prefs_ch_hint_sms")}
-                {commPrefs.preferredChannel === "email" && t("prefs_ch_hint_email")}
-                {commPrefs.preferredChannel === "both" && t("prefs_ch_hint_both")}
-                {commPrefs.preferredChannel === "phone" && t("prefs_ch_hint_phone")}
-              </div>
+              <ContactMethodPicker value={commPrefs.preferredChannel} disabled={!myRes._uuid} mobile={mobile}
+                hasPhone={!!myRes.phone} hasConsent={smsConsent}
+                onPick={ch => savePreferredChannel(myRes, ch, setCommPrefs, showSuccess)} />
             </div>
             {/* Read-only display of contact info pulled from My Profile → Contact */}
             <div style={{ ...s.grid("1fr 1fr", mobile), marginBottom: 6, padding: 12, background: T.bg, borderRadius: T.radiusSm }}>
