@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { todayPT, monthPT, yearPT } from './dates';
 
 // ── PROPERTIES ──
 
@@ -1142,7 +1143,7 @@ export async function fetchRentLedger() {
     hapReceived: Number(r.hap_received),
     balance: Number(r.balance),
     status: r.status,
-    month: r.month || new Date().toISOString().slice(0, 7),
+    month: r.month || monthPT(),
   }));
 }
 
@@ -1162,7 +1163,7 @@ export async function recordDeposit({ residentSlug, amount, method, dateCollecte
     property_id: resident.property_id,
     deposit_type: depositType || 'security',
     amount,
-    date_collected: dateCollected || new Date().toISOString().slice(0, 10),
+    date_collected: dateCollected || todayPT(),
     method: method || 'check',
     status: 'held',
     note: note || null,
@@ -1214,7 +1215,7 @@ export async function recordPayment({ residentSlug, amount, method, paymentDate,
     amount,
     method,
     payment_date: paymentDate,
-    month: month || paymentDate?.slice(0, 7) || new Date().toISOString().slice(0, 7),
+    month: month || paymentDate?.slice(0, 7) || monthPT(),
     // Only 'rent' counts toward collections in rent_ledger. Late fees,
     // utilities and the like are money received but are not rent.
     pay_type: payType || 'rent',
@@ -1290,7 +1291,7 @@ export async function insertTenantDeposit({ residentId, propertyId, depositType,
     property_id: propertyId,
     deposit_type: depositType || 'security',
     amount,
-    date_collected: dateCollected || new Date().toISOString().slice(0, 10),
+    date_collected: dateCollected || todayPT(),
     method: method || 'check',
     note: note || null,
   }).select().single();
@@ -1450,7 +1451,7 @@ export async function fetchIncomeCertifications(propertyFilter) {
 export async function insertIncomeCertification(cert) {
   const { data, error } = await supabase.from('income_certifications').insert({
     resident_id: cert.residentId, cert_type: cert.certType || 'annual',
-    effective_date: cert.effectiveDate || new Date().toISOString().slice(0, 10),
+    effective_date: cert.effectiveDate || todayPT(),
     deadline: cert.deadline || null,
     status: cert.status || 'draft', steps_completed: cert.stepsCompleted || {},
   }).select().single();
@@ -1596,19 +1597,37 @@ export async function deleteTICAsset(id) {
   if (error) throw error;
 }
 
+// HUD publishes each year's income limits in the spring, so for the first
+// months of a year the newest table on file is last year's. Use the newest
+// year that is not in the future, rather than a year written into the code.
+async function latestLimitYear(table, county) {
+  const { data, error } = await supabase.from(table).select('year')
+    .eq('county', county).lte('year', yearPT()).order('year', { ascending: false }).limit(1);
+  if (error) throw error;
+  return data?.[0]?.year ?? null;
+}
+
 export async function fetchAMIReference(year, county) {
-  const { data, error } = await supabase.from('ami_reference').select('*').eq('year', year || 2026).eq('county', county || 'Marin');
+  county = county || 'Marin';
+  year = year || await latestLimitYear('ami_reference', county);
+  if (!year) return {};
+  const { data, error } = await supabase.from('ami_reference').select('*').eq('year', year).eq('county', county);
   if (error) throw error;
   // Convert to lookup: { householdSize: { 30: limit, 50: limit, ... } }
   const lookup = {};
   for (const r of (data || [])) {
     lookup[r.household_size] = { 100: Number(r.ami_100), 80: Number(r.ami_80), 60: Number(r.ami_60), 50: Number(r.ami_50), 30: Number(r.ami_30) };
   }
+  // Non-enumerable, so code that walks household sizes is unaffected.
+  Object.defineProperty(lookup, 'year', { value: year, enumerable: false });
   return lookup;
 }
 
 export async function fetchRentLimits(year, county) {
-  const { data, error } = await supabase.from('ami_rent_limits').select('*').eq('year', year || 2026).eq('county', county || 'Marin');
+  county = county || 'Marin';
+  year = year || await latestLimitYear('ami_rent_limits', county);
+  if (!year) return {};
+  const { data, error } = await supabase.from('ami_rent_limits').select('*').eq('year', year).eq('county', county);
   if (error) throw error;
   // Convert to lookup: { amiPct: { bedrooms: limit } }
   const lookup = {};
@@ -1616,6 +1635,7 @@ export async function fetchRentLimits(year, county) {
     if (!lookup[r.ami_pct]) lookup[r.ami_pct] = {};
     lookup[r.ami_pct][r.bedrooms] = Number(r.rent_limit);
   }
+  Object.defineProperty(lookup, 'year', { value: year, enumerable: false });
   return lookup;
 }
 
@@ -1706,7 +1726,7 @@ export async function insertAdminNote(residentUuid, note) {
   const { data, error } = await supabase.from('admin_notes').insert({
     resident_id: residentUuid,
     author: note.by || 'Admin',
-    note_date: note.date || new Date().toISOString().slice(0, 10),
+    note_date: note.date || todayPT(),
     text: note.text,
   }).select().single();
   if (error) throw error;

@@ -5,6 +5,7 @@ import { signInWithMagicLink, signOut, onAuthStateChange, getCurrentSession, fet
 import { sendNotification, sendSMS, sendBoth, getAuthHeaders } from "./lib/notify";
 import { supabase } from "./lib/supabase";
 import { I18nProvider, useI18n, TRANSLATIONS } from "./lib/i18n";
+import { todayPT, monthPT, ymd, addDays, asDate } from "./lib/dates";
 
 // HEIC files (default iPhone photo format) don't render in <img> on
 // Chrome/Firefox/Edge — only Safari. Convert client-side to JPEG so
@@ -107,7 +108,7 @@ const trendStart = () => {
 
 const getArrearsStart = () => LIVE_RENT_PAYMENTS.reduce(
   (min, p) => (p.month && p.month < min ? p.month : min),
-  new Date().toISOString().slice(0, 7)
+  monthPT()
 );
 const scopeToArrears = (ledger) => {
   const start = getArrearsStart();
@@ -303,7 +304,7 @@ const EmojiIcon = ({ emoji, size = 20 }) => {
 
 // True when a date string is set and falls before today. Used for license and
 // insurance expiry warnings.
-const isPastDate = (d) => !!d && new Date(d) < new Date(new Date().toDateString());
+const isPastDate = (d) => !!d && String(d).slice(0, 10) < todayPT();
 
 // ── REUSABLE COMPONENTS ────────────────────────────────────
 
@@ -426,6 +427,14 @@ const useSuccess = () => {
 // ── NOTIFICATION HELPERS ──────────────────────────────────
 
 const timeAgo = (ts) => {
+  // A bare YYYY-MM-DD has no time of day: say the day, not hours.
+  if (typeof ts === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ts)) {
+    const days = Math.round((asDate(todayPT()) - asDate(ts)) / 86400000);
+    if (days <= 0) return "Today";
+    if (days === 1) return "Yesterday";
+    if (days < 7) return `${days}d ago`;
+    return asDate(ts).toLocaleDateString();
+  }
   const diff = Date.now() - new Date(ts).getTime();
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return "Just now";
@@ -723,7 +732,7 @@ const generateCSV = (columns, data, filename = "export") => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${filename}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `${filename}_${todayPT()}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -924,7 +933,7 @@ const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitIn
   const openRequests = maintenance.filter(m => m.unit === rc?.unit && MAINT_OPEN(m));
   const openCount = openRequests.length;
   const propName = LIVE_PROPERTIES.find(p => p.id === rc?.propertyId)?.name || "BCLT";
-  const curMonth = new Date().toISOString().slice(0, 7);
+  const curMonth = monthPT();
   const resLedger = getAdjustedLedger().filter(l => l.residentId === rc?.id);
   const ledgerEntry = resLedger.find(l => l.month === curMonth) || resLedger[resLedger.length - 1] || {};
   const bal = Math.max(0, (rc?.startingBalance || 0) + resLedger.reduce((s, l) => s + l.rentDue - l.tenantPaid - l.hapReceived, 0));
@@ -1029,7 +1038,7 @@ const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitIn
           );
         })()}
         {(() => {
-          const fmt = (d) => d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : null;
+          const fmt = (d) => d ? asDate(d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : null;
           let value, sub, accent;
           if (lastCert && lastCertDate) {
             // Anniversary-based "next due": one year after the last verification
@@ -1218,7 +1227,7 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
   // Financials roll-up scoped to selectedProperty (or all)
   const adjLedger = getAdjustedLedger();
   const finLedger = selectedProperty === "all" ? adjLedger : adjLedger.filter(l => l.propertyId === selectedProperty);
-  const finCurrentMonth = new Date().toISOString().slice(0, 7);
+  const finCurrentMonth = monthPT();
   const finCurrent = finLedger.filter(l => l.month === finCurrentMonth);
   const finRollupLedger = finCurrent.length > 0
     ? finCurrent
@@ -1423,7 +1432,8 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
           <div style={{ fontWeight: 700, fontSize: 15 }}>Upcoming Inspections</div>
           {onNavigateTo && <button onClick={() => onNavigateTo("inspections")} style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px" }}>View all →</button>}
         </div>
-        {regInsp.filter(i => new Date(i.nextDue) < new Date("2027-01-01")).slice(0, 3).map(i => (
+        {/* Due within the next 12 months (overdue ones included), soonest first. */}
+        {regInsp.filter(i => i.nextDue && i.nextDue < addDays(todayPT(), 365)).sort((a, b) => a.nextDue.localeCompare(b.nextDue)).slice(0, 3).map(i => (
           <div key={i.id} onClick={() => onNavigateTo && onNavigateTo("inspections")} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${T.borderLight}`, cursor: onNavigateTo ? "pointer" : "default" }}>
             <div>
               <span style={{ fontWeight: 600 }}>{i.type}</span>
@@ -1622,7 +1632,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
       status: "new",
       source: "resident",
       description: formData.description.trim(),
-      submitted: new Date().toISOString().slice(0, 10),
+      submitted: todayPT(),
       assignedTo: null,
       queuePos: maintenance.filter(m => MAINT_OPEN(m)).length + 1,
       projectedComplete: null,
@@ -1940,7 +1950,7 @@ const ResidentMaintenance = ({ mobile, maintenance, onSubmit, onUpdate, rc }) =>
                       }
                       const existingPhotos = Array.isArray(m.photos) ? m.photos : [];
                       const noteText = text || (newPhotos.length === 1 ? "Attached a photo." : `Attached ${newPhotos.length} files.`);
-                      const newNotes = [...notes, { by: rc?.name || "Resident", date: new Date().toISOString().slice(0, 10), text: noteText }];
+                      const newNotes = [...notes, { by: rc?.name || "Resident", date: todayPT(), text: noteText }];
                       const changes = { status: "new", notes: newNotes };
                       if (newPhotos.length > 0) changes.photos = [...existingPhotos, ...newPhotos];
                       await onUpdate(m.id, changes);
@@ -2175,7 +2185,7 @@ const RentPayments = ({ mobile, rc }) => {
   const { t } = useI18n();
   const _ext = LIVE_RESIDENTS_EXTENDED[rc?.id] || {};
   const resLedgerAll = getAdjustedLedger().filter(l => l.residentId === rc?.id);
-  const ledgerEntry = resLedgerAll.find(l => l.month === new Date().toISOString().slice(0, 7)) || resLedgerAll[resLedgerAll.length - 1] || {};
+  const ledgerEntry = resLedgerAll.find(l => l.month === monthPT()) || resLedgerAll[resLedgerAll.length - 1] || {};
   const balance = Math.max(0, (rc?.startingBalance || 0) + resLedgerAll.reduce((s, l) => s + l.rentDue - l.tenantPaid - l.hapReceived, 0));
   const [showPay, setShowPay] = useState(false);
   const [payForm, setPayForm] = useState({ amount: "", method: "ach", payType: "rent" });
@@ -2337,7 +2347,7 @@ const RentPayments = ({ mobile, rc }) => {
             <tbody>
               {payHistory.map((p, i) => (
                 <tr key={p.id || i}>
-                  <td style={s.td}>{p.paymentDate ? new Date(p.paymentDate).toLocaleDateString() : "—"}</td>
+                  <td style={s.td}>{p.paymentDate ? asDate(p.paymentDate).toLocaleDateString() : "—"}</td>
                   <td style={s.td}><span style={s.badge(T.accentDim, T.accent)}>{(p.note || "Rent").split(" — ")[0]}</span></td>
                   <td style={s.td}><span style={{ textTransform: "capitalize" }}>{(p.method || "").replace("_", " ")}</span></td>
                   <td style={{ ...s.td, fontWeight: 600, color: T.success }}>${p.amount.toFixed(2)}</td>
@@ -2441,7 +2451,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
   const [showNewMember, setShowNewMember] = useState(false);
   const [newResidentId, setNewResidentId] = useState("");
   // Defaults: deadline 30 days out
-  const [newDeadline, setNewDeadline] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 30); return d.toISOString().slice(0, 10); });
+  const [newDeadline, setNewDeadline] = useState(() => addDays(todayPT(), 30));
   const [newNotify, setNewNotify] = useState(true);
 
   // All possible steps (0–5). Residents skip Eligibility (3) and Rent & Program (4) —
@@ -2468,7 +2478,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([fetchIncomeCertifications(), fetchAMIReference(2026, "Marin"), fetchRentLimits(2026, "Marin")])
+    Promise.all([fetchIncomeCertifications(), fetchAMIReference(undefined, "Marin"), fetchRentLimits(undefined, "Marin")])
       .then(([c, ami, rents]) => { setCerts(c || []); if (ami && Object.keys(ami).length) setAmiLookup(ami); setRentLimits(rents || {}); })
       .catch((err) => { console.error('Failed to load certification data:', err); })
       .finally(() => setLoading(false));
@@ -2486,7 +2496,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
     const res = LIVE_RESIDENTS.find(r => r._uuid === newResidentId);
     if (!res) return;
     try {
-      const cert = await insertIncomeCertification({ residentId: res._uuid, certType: "annual", effectiveDate: new Date().toISOString().slice(0, 10), deadline: newDeadline || null });
+      const cert = await insertIncomeCertification({ residentId: res._uuid, certType: "annual", effectiveDate: todayPT(), deadline: newDeadline || null });
       // Pre-fill household from existing household_members
       const existing = await fetchHouseholdMembers(res._uuid);
       const headMember = await insertTICMember({ certId: cert.id, name: res.name, relationship: "Head of Household", order: 0 });
@@ -3250,7 +3260,7 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
               const me = rc?.id ? LIVE_RESIDENTS.find(r => r.id === rc.id || (rc._uuid && r._uuid === rc._uuid)) : null;
               if (!me) return;
               try {
-                const cert = await insertIncomeCertification({ residentId: me._uuid, certType: "annual", effectiveDate: new Date().toISOString().slice(0, 10) });
+                const cert = await insertIncomeCertification({ residentId: me._uuid, certType: "annual", effectiveDate: todayPT() });
                 const existing = await fetchHouseholdMembers(me._uuid);
                 const headMember = await insertTICMember({ certId: cert.id, name: me.name, relationship: "Head of Household", order: 0 });
                 const otherMembers = [];
@@ -3981,13 +3991,13 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
   const [msgSubject, setMsgSubject] = useState("");
   const [msgBody, setMsgBody] = useState("");
   const [msgChannel, setMsgChannel] = useState("email");
-  const [payForm, setPayForm] = useState({ amount: "", method: "cash", date: new Date().toISOString().slice(0, 10), month: new Date().toISOString().slice(0, 7), note: "" });
+  const [payForm, setPayForm] = useState({ amount: "", method: "cash", date: todayPT(), month: monthPT(), note: "" });
   const [householdMembers, setHouseholdMembers] = useState([]);
   const [hhForm, setHhForm] = useState({ name: "", relationship: "Spouse", phone: "", email: "" });
   const [residentDocs, setResidentDocs] = useState([]);
   const [residentPayments, setResidentPayments] = useState([]);
   const [residentDeposits, setResidentDeposits] = useState([]);
-  const [depositForm, setDepositForm] = useState({ depositType: "security", amount: "", method: "check", date: new Date().toISOString().slice(0, 10), note: "" });
+  const [depositForm, setDepositForm] = useState({ depositType: "security", amount: "", method: "check", date: todayPT(), note: "" });
   const [selectedDeposit, setSelectedDeposit] = useState(null);
   const [refundForm, setRefundForm] = useState({ refundAmount: "", deductions: [], newDeduction: "", newDeductionAmt: "" });
   const [hideInactive, setHideInactive] = useState(true);
@@ -4039,7 +4049,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
 
     const addNote = () => {
       if (!noteText.trim()) return;
-      onAddAdminNote(selectedResident.id, { id: `AN-${Date.now()}`, date: new Date().toISOString().slice(0, 10), by: "Admin", text: noteText.trim() });
+      onAddAdminNote(selectedResident.id, { id: `AN-${Date.now()}`, date: todayPT(), by: "Admin", text: noteText.trim() });
       setNoteText("");
       showSuccess("Note added!");
     };
@@ -4157,7 +4167,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                         const resRecord = LIVE_RESIDENTS.find(r => r._uuid === selectedResident._uuid) || selectedResident;
                         const unitUuid = resRecord?.unitId || selectedResident?.unitId || null;
                         // If no unit UUID, look it up from the resident's unit_id in Supabase
-                        await insertLease({ residentId: selectedResident._uuid, unitId: unitUuid, rentAmount: parseFloat(ef.rentAmount) || 0, tenantPortion: parseFloat(ef.tenantPortion) || 0, hapPayment: parseFloat(ef.hapPayment) || 0, startDate: ef.leaseStart || new Date().toISOString().slice(0, 10), endDate: ef.leaseType === "month-to-month" ? null : (ef.leaseEnd || null), leaseType: ef.leaseType || "fixed" });
+                        await insertLease({ residentId: selectedResident._uuid, unitId: unitUuid, rentAmount: parseFloat(ef.rentAmount) || 0, tenantPortion: parseFloat(ef.tenantPortion) || 0, hapPayment: parseFloat(ef.hapPayment) || 0, startDate: ef.leaseStart || todayPT(), endDate: ef.leaseType === "month-to-month" ? null : (ef.leaseEnd || null), leaseType: ef.leaseType || "fixed" });
                       }
                       // Optimistically update the visible record so the page reflects the save immediately
                       setSelectedResident(prev => prev ? {
@@ -4193,7 +4203,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
             {(() => {
               const resEntries = scopeToArrears(getAdjustedLedger().filter(l => l.residentId === selectedResident.id));
               if (!resEntries.length) return null;
-              const curEntry = resEntries.find(l => l.month === new Date().toISOString().slice(0, 7)) || resEntries[resEntries.length - 1];
+              const curEntry = resEntries.find(l => l.month === monthPT()) || resEntries[resEntries.length - 1];
               const totalBal = Math.max(0, (selectedResident.startingBalance || 0) + resEntries.reduce((s, l) => s + l.rentDue - l.tenantPaid - l.hapReceived, 0));
               const unpaidMonths = resEntries.filter(l => (l.rentDue || 0) - (l.tenantPaid || 0) - (l.hapReceived || 0) > 0).length;
               return (
@@ -4509,7 +4519,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
           const sb = selectedResident.startingBalance || 0;
           const totalBalance = Math.max(0, sb + resEntries.reduce((s, l) => s + l.rentDue - l.tenantPaid - l.hapReceived, 0));
           const unpaidMonths = resEntries.filter(l => (l.rentDue || 0) - (l.tenantPaid || 0) - (l.hapReceived || 0) > 0).length;
-          const curEntry = resEntries.find(l => l.month === new Date().toISOString().slice(0, 7)) || resEntries[resEntries.length - 1];
+          const curEntry = resEntries.find(l => l.month === monthPT()) || resEntries[resEntries.length - 1];
           return (
           <div>
             {curEntry && (
@@ -4570,7 +4580,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                 try {
                   await recordPayment({ residentSlug: selectedResident.id, amount: amt, method: payForm.method, paymentDate: payForm.date, month: payForm.month || payForm.date?.slice(0, 7), note: payForm.note });
                   showSuccess(`Recorded $${amt.toFixed(2)} ${payForm.method} payment`);
-                  setPayForm({ residentId: "", amount: "", method: "cash", payType: "rent", date: new Date().toISOString().slice(0, 10), month: new Date().toISOString().slice(0, 7), note: "" });
+                  setPayForm({ residentId: "", amount: "", method: "cash", payType: "rent", date: todayPT(), month: monthPT(), note: "" });
                   loadResidentExtra(); // refresh payments locally
                   if (onDataChanged) onDataChanged();
                 } catch (err) { showSuccess("Error: " + err.message); }
@@ -4644,7 +4654,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                   const propUuid = LIVE_PROPERTIES.find(p => p.id === selectedResident.propertyId)?._uuid;
                   await insertTenantDeposit({ residentId: selectedResident._uuid, propertyId: propUuid, depositType: depositForm.depositType, amount: amt, dateCollected: depositForm.date, method: depositForm.method, note: depositForm.note });
                   showSuccess(`Recorded $${amt.toFixed(2)} ${depositForm.depositType} deposit`);
-                  setDepositForm({ depositType: "security", amount: "", method: "check", date: new Date().toISOString().slice(0, 10), note: "" });
+                  setDepositForm({ depositType: "security", amount: "", method: "check", date: todayPT(), note: "" });
                   fetchTenantDeposits(selectedResident._uuid).then(setResidentDeposits).catch(() => {}); fetchAllDeposits().then(d => { LIVE_DEPOSITS = d; }).catch(() => {});
                 } catch (err) { showSuccess("Error: " + err.message); }
               }} style={{ ...s.mBtn("primary", mobile) }}>Record Deposit</button>
@@ -4754,7 +4764,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                         await updateTenantDeposit(selectedDeposit.id, {
                           status,
                           refundAmount: refundAmt,
-                          refundDate: new Date().toISOString().slice(0, 10),
+                          refundDate: todayPT(),
                           deductions: refundForm.deductions,
                         });
                         showSuccess(`Deposit ${status.replace("_", " ")} — $${refundAmt.toFixed(2)} refunded`);
@@ -5183,7 +5193,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
 
   // Financials roll-up for this property
   const propLedger = getAdjustedLedger().filter(l => l.propertyId === selectedProperty);
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const currentMonth = monthPT();
   const currentMonthLedger = propLedger.filter(l => l.month === currentMonth);
   // Fallback: if no current-month entries exist, use the most recent month per resident
   const ledgerForRollup = currentMonthLedger.length > 0
@@ -6555,7 +6565,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                         score: updateForm.score || null,
                         failedItems: updateForm.failedItems ? updateForm.failedItems.split(",").map(s => s.trim()).filter(Boolean) : [],
                         notes: updateForm.notes,
-                        date: selectedInsp.result === "Scheduled" ? new Date().toISOString().split("T")[0] : selectedInsp.date,
+                        date: selectedInsp.result === "Scheduled" ? todayPT() : selectedInsp.date,
                       });
                       setSelectedInsp(null);
                       showSuccess(selectedInsp.result === "Scheduled" ? "Inspection completed!" : "Inspection updated!");
@@ -6848,7 +6858,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                       </div>
                       <div style={{ flex: 1, minWidth: 150 }}>
                         <label style={s.label}>Date</label>
-                        <input id="proc-date" type="date" defaultValue={new Date().toISOString().split("T")[0]} style={{ ...s.mInput(mobile), width: "100%" }} />
+                        <input id="proc-date" type="date" defaultValue={todayPT()} style={{ ...s.mInput(mobile), width: "100%" }} />
                       </div>
                     </div>
                     <button style={s.btn()} onClick={() => {
@@ -7231,7 +7241,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
       {/* Regulatory — admin only */}
       {/* ────────────────────────── REGULATORY ────────────────────────── */}
       {topTab === "regulatory" && tab === "Upcoming" && (() => {
-        const today = new Date(new Date().toISOString().slice(0, 10));
+        const today = new Date(todayPT());
         // Effective due date = nextDue if set, otherwise inspection date (for scheduled/future-dated ones)
         const effectiveDate = (i) => i.nextDue || (i.result === "Scheduled" ? i.date : null);
         const upcoming = regInsp
@@ -7250,7 +7260,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                   { key: "type", label: "Type", render: v => <span style={{ fontWeight: 600 }}>{v}</span> },
                   { key: "authority", label: "Authority" },
                   { key: "propertyId", label: "Property", render: v => LIVE_PROPERTIES.find(p => p.id === v)?.name || v || "—" },
-                ]} data={overdue} onRowClick={row => { setSelectedReg(row); setRegUpdateForm({ result: "Pass", date: new Date().toISOString().slice(0, 10), timeWindow: row.timeWindow || "", score: row.score || "", deficiencies: String(row.deficiencies || 0), nextDue: "" }); }} />
+                ]} data={overdue} onRowClick={row => { setSelectedReg(row); setRegUpdateForm({ result: "Pass", date: todayPT(), timeWindow: row.timeWindow || "", score: row.score || "", deficiencies: String(row.deficiencies || 0), nextDue: "" }); }} />
               </div>
             )}
             <div style={s.card}>
@@ -7265,7 +7275,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                   { key: "propertyId", label: "Property", render: v => LIVE_PROPERTIES.find(p => p.id === v)?.name || v || "—", filterOptions: [...new Set(upcoming.map(i => LIVE_PROPERTIES.find(p => p.id === i.propertyId)?.name).filter(Boolean))] },
                   { key: "units", label: "Units", render: v => v || "—" },
                   { key: "result", label: "Status", render: v => <Badge status={v === "Scheduled" ? "todo" : v.toLowerCase()} /> },
-                ]} data={upcoming} onRowClick={row => { setSelectedReg(row); setRegUpdateForm({ result: row.result === "Scheduled" ? "Pass" : row.result, date: row.date || new Date().toISOString().slice(0, 10), timeWindow: row.timeWindow || "", score: row.score || "", deficiencies: String(row.deficiencies || 0), nextDue: row.nextDue || "" }); }} />
+                ]} data={upcoming} onRowClick={row => { setSelectedReg(row); setRegUpdateForm({ result: row.result === "Scheduled" ? "Pass" : row.result, date: row.date || todayPT(), timeWindow: row.timeWindow || "", score: row.score || "", deficiencies: String(row.deficiencies || 0), nextDue: row.nextDue || "" }); }} />
               )}
             </div>
           </div>
@@ -7294,7 +7304,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
               { key: "deficiencies", label: "Deficiencies", render: v => v > 0 ? <span style={s.badge(T.dangerDim, T.danger)}>{v}</span> : <span style={{ color: T.dim }}>0</span>, sortValue: row => row.deficiencies, filterable: false },
             ]}
             data={regInsp}
-            onRowClick={row => { setSelectedReg(row); setRegUpdateForm({ result: row.result === "Scheduled" ? "Pass" : row.result, date: row.date || new Date().toISOString().slice(0, 10), timeWindow: row.timeWindow || "", score: row.score || "", deficiencies: String(row.deficiencies || 0), nextDue: row.nextDue || "" }); }}
+            onRowClick={row => { setSelectedReg(row); setRegUpdateForm({ result: row.result === "Scheduled" ? "Pass" : row.result, date: row.date || todayPT(), timeWindow: row.timeWindow || "", score: row.score || "", deficiencies: String(row.deficiencies || 0), nextDue: row.nextDue || "" }); }}
           />
         </div>
       )}
@@ -7604,9 +7614,9 @@ const Vendors = ({ role, mobile, vendors: vendorData, onAddVendor, onUpdateVendo
               phone: vForm.phone.trim(),
               email: vForm.email.trim(),
               license: vForm.license.trim(),
-              licenseExp: vForm.licenseExp || "2027-01-01",
+              licenseExp: vForm.licenseExp || null,
               insured: vForm.insured === "Yes",
-              coiExp: vForm.coiExp || "2027-01-01",
+              coiExp: vForm.coiExp || null,
               active: true,
               notes: vForm.notes.trim(),
             });
@@ -8685,7 +8695,7 @@ const MaintenanceDetailModal = ({ row, onClose, onUpdate, staffMembers, vendors,
     rejectionReason: "",
   });
 
-  const addNote = (existing, text, by) => [...existing, { by: by || "Admin", date: new Date().toISOString().slice(0, 10), text }];
+  const addNote = (existing, text, by) => [...existing, { by: by || "Admin", date: todayPT(), text }];
 
   const handleConvert = () => {
     if (!draft.assignedTo && !draft.vendorId) {
@@ -8726,7 +8736,7 @@ const MaintenanceDetailModal = ({ row, onClose, onUpdate, staffMembers, vendors,
       priority: draft.priority,
       projectedComplete: draft.projectedComplete || null,
     };
-    if (draft.status === "done" && !row.completedDate) changes.completedDate = new Date().toISOString().slice(0, 10);
+    if (draft.status === "done" && !row.completedDate) changes.completedDate = todayPT();
     if (draft.note.trim()) changes.notes = addNote(notes, draft.note.trim(), currentUserName || "Admin");
     onUpdate(row.id, changes);
     onClose();
@@ -10004,7 +10014,6 @@ const AdminSettings = ({ mobile, settings, setSettings, darkMode, setDarkMode, m
           <div style={s.card}>
             <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>About</div>
             <DetailRow label="App Version" value="1.0.0-beta" />
-            <DetailRow label="Last Updated" value="March 2026" />
             <DetailRow label="Support" value="support@bclt.org" accent={T.accent} />
           </div>
           <div style={{ ...s.card, borderLeft: `3px solid ${T.danger}` }}>
@@ -10119,9 +10128,8 @@ const CalendarView = ({ mobile, maintenance, vendors, unitInspections, onNavigat
   const vendorAlerts = vendors.filter(v => { const now = Date.now(); return [v.licenseExp, v.coiExp].some(d => d && new Date(d) > new Date() && (new Date(d) - now) < 90 * 86400000); }).length;
   const maintSched = eventsThisMonth.filter(e => e.type === "maintenance").length;
 
-  const todayStr = today.toISOString().slice(0, 10);
-  const future30 = new Date(today); future30.setDate(future30.getDate() + 30);
-  const futureStr = future30.toISOString().slice(0, 10);
+  const todayStr = todayPT();
+  const futureStr = addDays(todayStr, 30);
   const upcoming = allEvents.filter(e => e.date >= todayStr && e.date <= futureStr).sort((a, b) => a.date.localeCompare(b.date));
   const upcomingGrouped = upcoming.reduce((acc, e) => { (acc[e.date] = acc[e.date] || []).push(e); return acc; }, {});
 
@@ -10228,9 +10236,9 @@ const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty }) => {
   const [tab, setTab] = useState(tabs[0]);
   const [dateRange, setDateRange] = useState({ preset: "all", from: null, to: null });
   const [showRecordPayment, setShowRecordPayment] = useState(false);
-  const curMonth = new Date().toISOString().slice(0, 7);
+  const curMonth = monthPT();
   const [selectedMonth, setSelectedMonth] = useState(curMonth);
-  const [payForm, setPayForm] = useState({ residentId: "", amount: "", method: "cash", payType: "rent", date: new Date().toISOString().slice(0, 10), month: new Date().toISOString().slice(0, 7), note: "" });
+  const [payForm, setPayForm] = useState({ residentId: "", amount: "", method: "cash", payType: "rent", date: todayPT(), month: monthPT(), note: "" });
   const [paySuccess, showPaySuccess] = useSuccess();
 
   const residents = filterByProperty(LIVE_RESIDENTS, selectedProperty).map(r => ({ ...r, ...(LIVE_RESIDENTS_EXTENDED[r.id] || {}) }));
@@ -10523,7 +10531,7 @@ const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty }) => {
                   }
                   showPaySuccess(`Recorded $${amt.toFixed(2)} ${payForm.method} (offline — will sync later)`);
                 }
-                setPayForm({ residentId: "", amount: "", method: "cash", payType: "rent", date: new Date().toISOString().slice(0, 10), month: new Date().toISOString().slice(0, 7), note: "" });
+                setPayForm({ residentId: "", amount: "", method: "cash", payType: "rent", date: todayPT(), month: monthPT(), note: "" });
                 setShowRecordPayment(false);
               }} style={{ ...s.mBtn("primary", mobile) }}>Record Payment</button>
             </div>
@@ -10628,12 +10636,11 @@ const DATE_RANGE_PRESETS = [
   { label: "All Time", value: "all" },
 ];
 const getDateRange = (preset) => {
-  const now = new Date();
-  const y = now.getFullYear(), m = now.getMonth();
-  if (preset === "month") return { from: new Date(y, m, 1).toISOString().slice(0, 10), to: null };
-  if (preset === "quarter") { const q = Math.floor(m / 3) * 3; return { from: new Date(y, q, 1).toISOString().slice(0, 10), to: null }; }
+  const [y, m] = monthPT().split("-").map((v, i) => Number(v) - i); // m is 0-based
+  if (preset === "month") return { from: ymd(new Date(y, m, 1)), to: null };
+  if (preset === "quarter") { const q = Math.floor(m / 3) * 3; return { from: ymd(new Date(y, q, 1)), to: null }; }
   if (preset === "ytd") return { from: `${y}-01-01`, to: null };
-  if (preset === "12mo") return { from: new Date(y - 1, m, 1).toISOString().slice(0, 10), to: null };
+  if (preset === "12mo") return { from: ymd(new Date(y - 1, m, 1)), to: null };
   return { from: null, to: null };
 };
 const DateRangeFilter = ({ value, onChange, mobile }) => {
@@ -10741,7 +10748,7 @@ const OnboardingChecklist = ({ mobile, selectedProperty, initialRecords }) => {
     const resProp = LIVE_RESIDENTS.find(r => r.id === newResident)?.propertyId || "wharf";
     const newRec = {
       id: `OB-${Date.now()}`, propertyId: resProp, residentId: newResident, type: newType, status: "not-started",
-      startDate: new Date().toISOString().slice(0, 10), targetDate: "", steps,
+      startDate: todayPT(), targetDate: "", steps,
     };
     setRecords(prev => [...prev, newRec]);
     setNewResident("");
@@ -10956,7 +10963,7 @@ const PublicMaintenanceForm = ({ unitId, mobile, themeVars }) => {
         priority: form.priority,
         description: form.description.trim(),
         status: "submitted",
-        date: new Date().toISOString().split("T")[0],
+        date: todayPT(),
         assignedTo: "",
         notes: form.name ? `Submitted by: ${form.name}${form.phone ? ` | Phone: ${form.phone}` : ""}${form.email ? ` | Email: ${form.email}` : ""}` : "",
         source: "qr_code",
@@ -11167,7 +11174,7 @@ export default function App() {
   const [emergencyContacts, setEmergencyContacts] = useState({});
   const [adminNotes, setAdminNotes] = useState({});
   const [notifications, setNotifications] = useState([]);
-  const [notifReadAt, setNotifReadAt] = useState({ resident: "2026-03-10T00:00:00", admin: "2026-03-12T00:00:00", maintenance: "2026-03-12T00:00:00" });
+  const [notifReadAt, setNotifReadAt] = useState(() => { const now = new Date().toISOString(); return { resident: now, admin: now, maintenance: now }; }); // notifications are per-session; anything pushed after load is unread
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   // Settings persisted to localStorage so admin tweaks survive reloads. Merged
@@ -11358,7 +11365,7 @@ export default function App() {
       id: req.id || `MR-pending-${Date.now()}`,
       status: req.status || (req.source === "staff" ? "todo" : "new"),
       source: req.source || "resident",
-      submitted: req.submitted || new Date().toISOString().slice(0, 10),
+      submitted: req.submitted || todayPT(),
       notes: req.notes || [],
     };
     setMaintenance(prev => [optimistic, ...prev]);

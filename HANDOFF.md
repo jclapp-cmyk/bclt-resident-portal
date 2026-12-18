@@ -101,7 +101,7 @@ A full review found the app open in several places. What changed:
 Still open from the review: the public QR maintenance form cannot save (the
 database rejects signed-out inserts) and drops the submitter's contact details;
 resident balance differs from `arrearsByResident`;
-hard-coded 2026/2027 dates; UTC used for "today"; emergency contacts never saved; `deleteResident` destroys payment
+emergency contacts never saved; `deleteResident` destroys payment
 history first.
 
 ### Contact details and "Auto" sends — Dec 18 2026
@@ -134,17 +134,30 @@ preview only.
 ### Archiving conversations — Dec 18 2026
 
 `supabase/message-thread-archive.sql` adds `message_threads.archived_at`
-(check it has been run: until then Archive shows "not set up yet"). Staff
+(applied Dec 18; Jeff confirmed archiving works). Staff
 archive from the Communications inbox, singly or everything quiet for N days;
 archived threads live under the Archived switch, return to the inbox on any new
 message (portal, email or text), and stay visible to the resident. Permanent
 delete is admin-only, from Archived. `App` now has a working `showSuccess`, so
-failed saves there show a notice instead of throwing. Real archive / restore /
-return-on-reply were not exercised before deploy.
+failed saves there show a notice instead of throwing. Return-on-reply and the bulk clean-up have not been
+confirmed on production.
 
-Not built: staff replying to a resident by text from a maintenance alert
-(replies must be written in HomeBase); refusing a second resident with the same
-name in the same unit.
+### Dates — Dec 18 2026
+
+`src/lib/dates.js` is the one place for "today": `todayPT()` / `monthPT()` give
+the Pacific date. Do not write `new Date().toISOString().slice(0, 10)` — that is
+the UTC date and is tomorrow from late afternoon in California. `asDate()`
+parses a bare YYYY-MM-DD as a calendar date so it does not display a day early.
+Income limits (`fetchAMIReference`, `fetchRentLimits`) use the newest year on
+file that is not in the future, not a year in the code: **each year's HUD limits
+still have to be loaded into `ami_reference` / `ami_rent_limits` by hand**, and
+until they are, certifications are checked against the previous year's.
+`resident-self-certification.sql` was applied Dec 18 (Jeff).
+
+Decided against (Jeff, Dec 18): staff replying to a resident by text from a
+maintenance alert. Staff reply in HomeBase; do not build or re-offer it.
+
+Not built: refusing a second resident with the same name in the same unit.
 
 ## Open
 
