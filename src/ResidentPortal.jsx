@@ -11834,8 +11834,8 @@ export default function App() {
       {mobile ? (
         sidebarOpen && (
           <>
-            <div onClick={() => setSidebarOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 999 }} />
-            <div data-print-hide style={{ position: "fixed", top: 0, left: 0, bottom: 0, width: 280, background: T.surface, zIndex: 1000, display: "flex", flexDirection: "column", overflowY: "auto", boxShadow: "4px 0 20px rgba(0,0,0,0.15)" }}>
+            <div onClick={() => setSidebarOpen(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 1140 }} />
+            <div data-print-hide style={{ position: "fixed", top: 0, left: 0, bottom: 0, width: 280, maxWidth: "88vw", background: T.surface, zIndex: 1150, display: "flex", flexDirection: "column", overflowY: "auto", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", paddingBottom: "env(safe-area-inset-bottom, 0px)", boxShadow: "4px 0 20px rgba(0,0,0,0.15)" }}>
               {sidebarContent}
             </div>
           </>
