@@ -6409,6 +6409,9 @@ const InspectionRunner = ({ insp, unit, resident, mobile, inspectorOptions, onSa
   const [busy, setBusy] = useState(false);
   const [msg, showMsg] = useSuccess();
   const dirty = useRef(false);
+  const stepTop = useRef(null);
+  const firstStep = useRef(true);
+  useEffect(() => { if (firstStep.current) { firstStep.current = false; return; } stepTop.current?.scrollIntoView?.({ block: "start" }); }, [step]);
   const latest = useRef({ answers, signoff });
   latest.current = { answers, signoff };
 
@@ -6575,6 +6578,7 @@ const InspectionRunner = ({ insp, unit, resident, mobile, inspectorOptions, onSa
         </div>
       </div>
       <SuccessMessage message={msg} />
+      <div ref={stepTop} style={{ scrollMarginTop: mobile ? 190 : 130 }} />
 
       {step === "fill" && (
         <div>
@@ -6605,7 +6609,7 @@ const InspectionRunner = ({ insp, unit, resident, mobile, inspectorOptions, onSa
                     <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
                       {si < form.sections.length - 1
                         ? <button style={s.btn()} onClick={() => { setOpenSec(si + 1); }}>Next: {form.sections[si + 1].name}</button>
-                        : <button style={s.btn()} onClick={() => { setStep("review"); window.scrollTo?.(0, 0); }}>Review and finish</button>}
+                        : <button style={s.btn()} onClick={() => setStep("review")}>Review and finish</button>}
                     </div>
                   </div>
                 )}
@@ -7097,6 +7101,11 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
   const [showAllDue, setShowAllDue] = useState(false);
   const pageTop = useRef(null);
   useEffect(() => { pageTop.current?.scrollIntoView?.({ block: "start" }); }, [activeId, viewingId]);
+  // The form opens at the top of the page; bring it into view when it is
+  // opened from further down (the Due list). The page scrolls inside the app
+  // frame, so window.scrollTo does nothing here.
+  const formTop = useRef(null);
+  useEffect(() => { if (scheduling) formTop.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }); }, [scheduling]);
 
   const inspectorOptions = useMemo(() => {
     const list = (staffMembers || []).filter(m => m && m.active !== false && ["admin", "maintenance", "property_manager"].includes(m.role)).map(m => m.name).filter(Boolean);
@@ -7219,8 +7228,9 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
 
       {tab === "To do" && (
         <div>
+          <div ref={formTop} style={{ scrollMarginTop: mobile ? 72 : 16 }} />
           {scheduling
-            ? <InspectionScheduleForm mobile={mobile} units={units} residents={residents} prefill={scheduling} inspectorOptions={inspectorOptions} defaultInspector={inspectorOptions.includes(staffName) ? staffName : ""} onCancel={() => setScheduling(null)} onSubmit={submitSchedule} />
+            ? <InspectionScheduleForm key={`${scheduling.unitId || ""}:${scheduling.type || ""}`} mobile={mobile} units={units} residents={residents} prefill={scheduling} inspectorOptions={inspectorOptions} defaultInspector={inspectorOptions.includes(staffName) ? staffName : ""} onCancel={() => setScheduling(null)} onSubmit={submitSchedule} />
             : <div style={{ marginBottom: 16 }}><button style={s.btn()} onClick={() => setScheduling({})}>+ New inspection</button></div>}
 
           <div style={s.card}>
@@ -7262,7 +7272,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                     {d.type === "move_in" ? `Moved in ${d.dueOn}` : d.last ? `Last done ${d.last} · due ${d.dueOn}` : "No inspection on record"}
                   </div>
                 </div>
-                <button style={s.btn("ghost")} onClick={() => { setScheduling({ type: d.type, unitId: d.unit._uuid, residentId: d.resident?._uuid || "" }); window.scrollTo?.(0, 0); }}>Schedule</button>
+                <button style={s.btn("ghost")} onClick={() => setScheduling({ type: d.type, unitId: d.unit._uuid, residentId: d.resident?._uuid || "" })}>Schedule</button>
               </div>
             ))}
             {due.length > 6 && <button style={{ ...s.btn("ghost"), marginTop: 10 }} onClick={() => setShowAllDue(v => !v)}>{showAllDue ? "Show fewer" : `Show all ${due.length}`}</button>}
