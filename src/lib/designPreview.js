@@ -43,6 +43,23 @@ export const allUnits = residentRows.map(([, , , prop, unit, beds], i) => ({
   bedrooms: beds, bathrooms: 1, sqft: beds === 2 ? 900 : 650, is_rv: false, unit_type: "apartment", amiSetAside: i % 2 ? "60%" : "80%",
 }));
 
+// Inspections: one scheduled, one part-way through, two finished.
+const insp = (i, n, extra) => ({
+  id: `UI-demo${n}`, unitId: allUnits[i]._uuid, unit: allUnits[i].number, propertyId: allUnits[i].propertyId,
+  residentId: residents[i]._uuid, timeWindow: "", inspector: "Sam Rivera", score: null, failedItems: [], notes: "",
+  responses: null, signoff: null, ...extra,
+});
+export const unitInspections = [
+  insp(0, 1, { type: "annual", category: "Annual", date: "2099-01-12", timeWindow: "9am–12pm", result: "Scheduled", notifiedAt: "2026-12-20T18:00:00Z" }),
+  insp(1, 2, { type: "move_in", category: "Move-In", date: "2026-12-22", result: "In progress",
+    responses: { answers: { "living.door": { value: "Good" }, "living.walls": { value: "Fair", notes: "Scuffs by the door" }, "living.floor": { value: "Good" } } } }),
+  insp(2, 3, { type: "annual", category: "Annual", date: "2026-11-04", result: "Fail", score: "29/29",
+    failedItems: ["Kitchen: Sink, faucet and drain: no leaks", "Care of the home: Walkways and exits not blocked by belongings"],
+    responses: { answers: { "safety.smoke": { value: "OK" }, "kitchen.sink": { value: "Repair", notes: "Slow drip under the sink" }, "care.paths": { value: "Resident", notes: "Boxes in front of the bedroom window" } } },
+    signoff: { inspector: "Sam Rivera", residentPresent: "Yes", residentName: "", comments: "Home is well kept.", signedAt: "2026-11-04T19:00:00Z" } }),
+  insp(3, 4, { type: null, category: "Pest", date: "2025-09-15", result: "Pass", notes: "No activity found.", residentId: null }),
+];
+
 export const rentLedger = residentRows.flatMap(([slug, first, last, prop, unit, , rent, tenant, hap], i) =>
   [-2, -1, 0].map(off => {
     const short = off === 0 && i === 2 ? 200 : 0;

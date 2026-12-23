@@ -177,6 +177,35 @@ admins all; maintenance staff read-only; signed-out nothing. Loaded with the
 rest of the app data and shown on the admin resident page. Not yet exercised
 against production.
 
+### Inspections rework — Dec 23 2026
+
+Jeff asked for the section to be rebuilt around **move-in** and **annual**
+inspections, keeping the two RV forms and removing the other kinds.
+
+- One flow for every kind: schedule (or "Start it now") → carry out on a phone
+  → report. Forms and rules are in `src/lib/inspectionForms.js` (pure, testable).
+- One row per inspection in `unit_inspections` now holds the form used, the
+  answers, photo paths and the sign-off. **Needs `supabase/inspections-rework.sql`
+  — check it has been run**; until then starting an inspection says so.
+- That SQL also tightens access: a resident reads only inspections recorded
+  against their own resident record (it was "same unit", so a new household
+  could read the last one's), and inspection photos are staff-only plus the
+  resident's own (they were readable by any signed-in user). The whole row is
+  resident-readable, so never add staff-only notes to it.
+- Move-in: rooms follow the unit's bedroom/bathroom counts; Good/Fair/Poor;
+  resident signs by typing their name. Annual: OK / Repair / Resident / N/A;
+  "Repair" findings become maintenance requests on completion (no staff
+  page per request). The "Due" list tracks annual (12 months), RV annual and
+  RV quarterly, and recent move-ins with no move-in record.
+- Removed: move-out, pre-HQS, housekeeping, safety, pest and seasonal kinds,
+  the custom template editor, and the separate Checklists tab. Their old
+  records stay readable in History; `inspection_templates` and
+  `inspection_checklists` tables are untouched (older RV checklists are read
+  from the latter). The Regulatory log is kept as the "Agency" tab, unchanged.
+- Checked in the design preview and with offline tests of the form rules. Not
+  yet run against production: saving, photo upload, resident notices, and the
+  resident's view from a real login.
+
 Decided against (Jeff, Dec 18): staff replying to a resident by text from a
 maintenance alert. Staff reply in HomeBase; do not build or re-offer it.
 

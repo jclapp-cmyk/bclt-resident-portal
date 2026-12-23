@@ -694,8 +694,16 @@ export async function fetchUnitInspections() {
     result: i.result, score: i.score,
     failedItems: Array.isArray(i.failed_items) ? i.failed_items : (typeof i.failed_items === 'string' ? (() => { try { return JSON.parse(i.failed_items); } catch { return []; } })() : []),
     notes: i.notes || '',
+    // Added by supabase/inspections-rework.sql (absent until it is run)
+    unitId: i.unit_id || null, residentId: i.resident_id || null, type: i.type || null,
+    responses: i.responses || null, signoff: i.signoff || null,
+    startedAt: i.started_at || null, completedAt: i.completed_at || null, notifiedAt: i.notified_at || null,
   }));
 }
+
+// The columns added by supabase/inspections-rework.sql are missing until it is run.
+const inspectionsNotUpgraded = (e) => e && (e.code === 'PGRST204' || e.code === '42703');
+const INSPECTIONS_UPGRADE_MSG = 'Inspections need a database update first: run supabase/inspections-rework.sql.';
 
 export async function insertUnitInspection(insp) {
   // Property lookup — accept either a slug or a UUID
@@ -715,8 +723,18 @@ export async function insertUnitInspection(insp) {
     if (!fallback) throw new Error('No properties found');
     prop = fallback;
   }
-  const { data: unitRow } = await supabase.from('units').select('id').eq('number', insp.unit).eq('property_id', prop.id).maybeSingle();
-  const code = `UI-${Date.now().toString(36)}`;
+  // Prefer the unit's id: unit numbers repeat across buildings.
+  let unitRow = null;
+  if (insp.unitId) {
+    const { data } = await supabase.from('units').select('id, property_id').eq('id', insp.unitId).maybeSingle();
+    unitRow = data;
+    if (unitRow?.property_id) prop = { id: unitRow.property_id };
+  }
+  if (!unitRow) {
+    const { data } = await supabase.from('units').select('id').eq('number', insp.unit).eq('property_id', prop.id).maybeSingle();
+    unitRow = data;
+  }
+  const code = insp.code || `UI-${Date.now().toString(36)}`;
   const payload = {
     code, property_id: prop.id, unit_id: unitRow?.id || null,
     category: insp.category, inspection_date: insp.date,
@@ -728,7 +746,15 @@ export async function insertUnitInspection(insp) {
   // We try with it first; if that fails with a column-doesn't-exist error,
   // retry without it.
   if (insp.timeWindow) payload.time_window = insp.timeWindow;
+  if (insp.type) payload.type = insp.type;
+  if (insp.residentId) payload.resident_id = insp.residentId;
+  if (insp.responses) payload.responses = insp.responses;
+  if (insp.signoff) payload.signoff = insp.signoff;
+  if (insp.startedAt) payload.started_at = insp.startedAt;
+  if (insp.completedAt) payload.completed_at = insp.completedAt;
+  if (insp.notifiedAt) payload.notified_at = insp.notifiedAt;
   let { data, error } = await supabase.from('unit_inspections').insert(payload).select().single();
+  if (error && insp.type && inspectionsNotUpgraded(error)) throw new Error(INSPECTIONS_UPGRADE_MSG);
   if (error && error.message?.includes('time_window')) {
     delete payload.time_window;
     ({ data, error } = await supabase.from('unit_inspections').insert(payload).select().single());
@@ -738,6 +764,7 @@ export async function insertUnitInspection(insp) {
     ...insp,
     id: code,
     _uuid: data.id,
+    unitId: data.unit_id || insp.unitId || null,
     propertyId: insp.propertyId, // keep as-is for caller consistency
   };
 }
@@ -751,8 +778,16 @@ export async function updateUnitInspection(code, changes) {
   if (changes.date !== undefined) mapped.inspection_date = changes.date;
   if (changes.timeWindow !== undefined) mapped.time_window = changes.timeWindow || null;
   if (changes.inspector !== undefined) mapped.inspector = changes.inspector;
-  const { error } = await supabase.from('unit_inspections').update(mapped).eq('code', code);
-  if (error) throw error;
+  if (changes.responses !== undefined) mapped.responses = changes.responses;
+  if (changes.signoff !== undefined) mapped.signoff = changes.signoff;
+  if (changes.residentId !== undefined) mapped.resident_id = changes.residentId || null;
+  if (changes.startedAt !== undefined) mapped.started_at = changes.startedAt;
+  if (changes.completedAt !== undefined) mapped.completed_at = changes.completedAt;
+  if (changes.notifiedAt !== undefined) mapped.notified_at = changes.notifiedAt;
+  const { data, error } = await supabase.from('unit_inspections').update(mapped).eq('code', code).select('id');
+  if (error) throw inspectionsNotUpgraded(error) ? new Error(INSPECTIONS_UPGRADE_MSG) : error;
+  // An update that matches no row is not an error to the database, but nothing was saved.
+  if (!data?.length) throw new Error('The inspection could not be saved. Reload and try again.');
 }
 
 export async function deleteUnitInspection(code) {

@@ -1,11 +1,12 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { QRCodeCanvas } from "qrcode.react";
-import { fetchProperties, fetchResidents, fetchResidentsExtended, fetchLeaseDocsByResident, fetchRentLedger, fetchRentPayments, recordPayment, recordDeposit, fetchMaintenanceRequests, insertMaintenanceRequest, updateMaintenanceRequest, fetchVendors, insertVendor, updateVendor, fetchUnitInspections, insertUnitInspection, updateUnitInspection, deleteUnitInspection, fetchRegInspections, insertRegInspection, updateRegInspection, deleteRegInspection, fetchThreads, fetchMessages, insertThread, insertMessage, updateThread as updateThreadDb, setThreadsArchived, fetchComplianceDocs, fetchOnboardingWorkflows, insertOnboardingWorkflow, updateOnboardingWorkflow, insertResident, insertLease, uploadLeaseFile, getLeaseFileUrl, deleteLeaseFile, uploadInspectionAttachment, getInspectionAttachmentUrl, deleteInspectionAttachment, insertLeaseDocument, deleteLeaseDocument, fetchAuditLog, insertProperty, insertUnit, fetchUnits, updateProperty, updateUnit, deleteUnit, updateResident, updateResidentContact, fetchEmergencyContacts, saveEmergencyContact, deleteEmergencyContact, deleteResident, updateLease, fetchResidentLease, fetchHouseholdMembers, insertHouseholdMember, updateHouseholdMember, deleteHouseholdMember, fetchStaffMembers, insertStaffMember, updateStaffMember, deleteStaffMember, deleteProperty, deleteThread as deleteThreadFromDb, fetchAllUnits, fetchInspectionChecklists, insertInspectionChecklist, updateInspectionChecklist, fetchIncomeCertifications, insertIncomeCertification, updateIncomeCertification, fetchTICMembers, insertTICMember, updateTICMember, deleteTICMember, fetchTICIncome, insertTICIncome, updateTICIncome, deleteTICIncome, fetchTICAssets, insertTICAsset, updateTICAsset, deleteTICAsset, fetchAMIReference, fetchRentLimits, uploadTICDocument, getTICDocumentUrl, fetchEmailTemplates, updateEmailTemplate, insertEmailTemplate, deleteEmailTemplate, fetchAllDeposits, fetchTenantDeposits, insertTenantDeposit, updateTenantDeposit, deleteTenantDeposit, fetchAdminNotes, insertAdminNote, deleteAdminNote, uploadMessageAttachment, uploadMaintenancePhoto, fetchInspectionTemplates, insertInspectionTemplate, updateInspectionTemplate, deleteInspectionTemplate, fetchPropertyDocuments, uploadPropertyDocument, getPropertyDocumentUrl, deletePropertyDocument } from "./lib/data";
+import { fetchProperties, fetchResidents, fetchResidentsExtended, fetchLeaseDocsByResident, fetchRentLedger, fetchRentPayments, recordPayment, recordDeposit, fetchMaintenanceRequests, insertMaintenanceRequest, updateMaintenanceRequest, fetchVendors, insertVendor, updateVendor, fetchUnitInspections, insertUnitInspection, updateUnitInspection, deleteUnitInspection, fetchRegInspections, insertRegInspection, updateRegInspection, deleteRegInspection, fetchThreads, fetchMessages, insertThread, insertMessage, updateThread as updateThreadDb, setThreadsArchived, fetchComplianceDocs, fetchOnboardingWorkflows, insertOnboardingWorkflow, updateOnboardingWorkflow, insertResident, insertLease, uploadLeaseFile, getLeaseFileUrl, deleteLeaseFile, uploadInspectionAttachment, getInspectionAttachmentUrl, deleteInspectionAttachment, insertLeaseDocument, deleteLeaseDocument, fetchAuditLog, insertProperty, insertUnit, fetchUnits, updateProperty, updateUnit, deleteUnit, updateResident, updateResidentContact, fetchEmergencyContacts, saveEmergencyContact, deleteEmergencyContact, deleteResident, updateLease, fetchResidentLease, fetchHouseholdMembers, insertHouseholdMember, updateHouseholdMember, deleteHouseholdMember, fetchStaffMembers, insertStaffMember, updateStaffMember, deleteStaffMember, deleteProperty, deleteThread as deleteThreadFromDb, fetchAllUnits, fetchInspectionChecklists, fetchIncomeCertifications, insertIncomeCertification, updateIncomeCertification, fetchTICMembers, insertTICMember, updateTICMember, deleteTICMember, fetchTICIncome, insertTICIncome, updateTICIncome, deleteTICIncome, fetchTICAssets, insertTICAsset, updateTICAsset, deleteTICAsset, fetchAMIReference, fetchRentLimits, uploadTICDocument, getTICDocumentUrl, fetchEmailTemplates, updateEmailTemplate, insertEmailTemplate, deleteEmailTemplate, fetchAllDeposits, fetchTenantDeposits, insertTenantDeposit, updateTenantDeposit, deleteTenantDeposit, fetchAdminNotes, insertAdminNote, deleteAdminNote, uploadMessageAttachment, uploadMaintenancePhoto, fetchPropertyDocuments, uploadPropertyDocument, getPropertyDocumentUrl, deletePropertyDocument } from "./lib/data";
 import { signInWithMagicLink, signOut, onAuthStateChange, getCurrentSession, fetchProfile, fetchUserProfiles, inviteUser, updateUserProfile, deleteUserProfile } from "./lib/auth";
 import { sendNotification, sendSMS, sendBoth, getAuthHeaders } from "./lib/notify";
 import { supabase } from "./lib/supabase";
 import { I18nProvider, useI18n, TRANSLATIONS } from "./lib/i18n";
 import { todayPT, monthPT, ymd, addDays, asDate } from "./lib/dates";
+import { INSPECTION_TYPES, inspectionType, typeOf, typeLabel, isOpen, isDone, resultLabel, resultTone, OPTIONS, optionLabel, isChoice, answerTone, isFlagged, needsNote, buildForm, formFor, answersFor, summarize, maintenanceCategory, dueInspections } from "./lib/inspectionForms";
 
 // HEIC files (default iPhone photo format) don't render in <img> on
 // Chrome/Firefox/Edge — only Safari. Convert client-side to JPEG so
@@ -38,16 +39,6 @@ async function convertHeicIfNeeded(file) {
 // ── DATA DEFAULTS ──
 
 const getProperty = (id) => LIVE_PROPERTIES.find(p => p.id === id || p._uuid === id) || LIVE_PROPERTIES[0] || {};
-const DEFAULT_UNIT_INSPECTION_CATEGORIES = [
-  { id: 'cat-1', name: 'Move-In', description: 'Document unit condition at lease start', frequency: 'At move-in', scoring: 'pass-fail', active: true, checklist: ['Walls & paint condition', 'Flooring condition', 'Windows & screens', 'Doors & locks', 'Kitchen appliances', 'Bathroom fixtures', 'Plumbing', 'Electrical', 'Smoke/CO detectors', 'HVAC operation', 'Cleanliness', 'Exterior/patio'] },
-  { id: 'cat-2', name: 'Move-Out', description: 'Assess unit condition at lease end', frequency: 'At move-out', scoring: 'pass-fail', active: true, checklist: ['Walls & paint condition', 'Flooring condition', 'Windows & screens', 'Doors & locks', 'Kitchen appliances', 'Bathroom fixtures', 'Plumbing', 'Electrical', 'Smoke/CO detectors', 'HVAC', 'Cleanliness', 'Damage beyond normal wear'] },
-  { id: 'cat-3', name: 'Annual / Routine', description: 'Proactive check on unit condition and safety', frequency: 'Annually', scoring: 'pass-fail', active: true, checklist: ['Smoke detectors', 'CO detectors', 'Fire extinguisher', 'HVAC filter', 'Water heater', 'Plumbing leaks', 'Window locks', 'Door locks', 'Electrical panels', 'Pest evidence', 'Mold/moisture', 'General condition'] },
-  { id: 'cat-4', name: 'Pre-HQS / Pre-REAC', description: 'Internal walkthrough before official inspection', frequency: 'Before scheduled inspection', scoring: 'scored', active: true, checklist: ['Smoke detectors', 'Electrical hazards', 'Plumbing leaks', 'HVAC operational', 'Hot water', 'Windows', 'Doors', 'Handrails', 'Trip hazards', 'Paint condition', 'Kitchen ventilation', 'Bathroom ventilation', 'GFCIs', 'Pest evidence', 'Egress paths'] },
-  { id: 'cat-5', name: 'Housekeeping', description: 'Sanitation and cleanliness per lease terms', frequency: 'As needed', scoring: 'pass-fail', active: true, checklist: ['Kitchen cleanliness', 'Bathroom cleanliness', 'Trash/debris', 'Pest attractants', 'Clutter/fire hazards', 'Odors'] },
-  { id: 'cat-6', name: 'Safety / Smoke Detector', description: 'Verify life safety devices', frequency: 'Semi-annual', scoring: 'pass-fail', active: true, checklist: ['Smoke detectors', 'CO detector', 'Fire extinguisher present', 'Fire extinguisher charge'] },
-  { id: 'cat-7', name: 'Pest', description: 'Check for pest activity', frequency: 'Quarterly', scoring: 'pass-fail', active: true, checklist: ['Roach evidence', 'Bed bug evidence', 'Rodent evidence', 'Ant activity', 'Entry points sealed', 'Moisture issues'] },
-  { id: 'cat-8', name: 'Seasonal / Preventive', description: 'HVAC, weatherization, plumbing', frequency: 'Seasonal', scoring: 'pass-fail', active: true, checklist: ['HVAC filter', 'HVAC operation', 'Weather stripping', 'Caulking', 'Pipe insulation', 'Gutter/drainage'] },
-];
 const DEFAULT_COMM_PREFS = { preferredChannel: 'email', phone: '', email: '', quietHoursStart: '21:00', quietHoursEnd: '08:00', language: 'en' };
 const DEFAULT_LEASE_DOCS = {};
 const DEFAULT_ONBOARDING = [];
@@ -921,7 +912,7 @@ const pageFromHash = () => {
 
 // --- RESIDENT DASHBOARD ---
 const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitInspections = [], notifications, rc, onNavigate }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const ext = LIVE_RESIDENTS_EXTENDED[rc?.id] || {};
   // Find this resident's most recent approved income certification
   const [myCerts, setMyCerts] = useState([]);
@@ -1028,7 +1019,8 @@ const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitIn
           onClick={() => onNavigate && onNavigate("messages")}
         />
         {(() => {
-          const scheduled = unitInspections.filter(i => i.unit === (rc?.unit || "") && i.result === "Scheduled")
+          const myUuid = LIVE_RESIDENTS.find(r => r.id === rc?.id)?._uuid;
+          const scheduled = unitInspections.filter(i => i.result === "Scheduled" && (i.residentId ? i.residentId === myUuid : (i.unit === (rc?.unit || "") && (!rc?.propertyId || i.propertyId === rc.propertyId))))
             .sort((a, b) => new Date(a.date) - new Date(b.date));
           const next = scheduled[0];
           return (
@@ -1036,7 +1028,7 @@ const ResidentDashboard = ({ mobile, maintenance, threads, messages = [], unitIn
               icon="🔍"
               label={t("tile_insp_label")}
               value={next ? next.date : t("tile_insp_none")}
-              sub={next ? `${next.category}${next.timeWindow ? ` · ${next.timeWindow}` : ""}` : t("tile_insp_check_history")}
+              sub={next ? `${typeLabel(next, lang)}${next.timeWindow ? ` · ${next.timeWindow}` : ""}` : t("tile_insp_check_history")}
               accent={next ? T.warn : T.success}
               onClick={() => onNavigate && onNavigate("inspections")}
             />
@@ -5670,7 +5662,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
             const unitMaint = (maintenance || []).filter(m => m.unit === u.number && (!selectedProperty || m.propertyId === selectedProperty));
             const openMaint = unitMaint.filter(m => MAINT_OPEN(m));
             const doneMaint = unitMaint.filter(m => MAINT_DONE(m));
-            const unitInsp = (unitInspections || []).filter(i => i.unit === u.number).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+            const unitInsp = (unitInspections || []).filter(i => i.unitId ? i.unitId === uid : i.unit === u.number).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
             const saveAppliances = async (newList) => {
               try {
                 await updateUnit(uid, { appliances: newList });
@@ -5907,9 +5899,9 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                             {unitInsp.map(i => (
                               <tr key={i.id}>
                                 <td style={s.td}>{i.date}{i.timeWindow ? <span style={{ color: T.dim, fontSize: 13 }}> · {i.timeWindow}</span> : ""}</td>
-                                <td style={s.td}>{i.category}</td>
+                                <td style={s.td}>{typeLabel(i)}</td>
                                 <td style={s.td}>{i.inspector || "—"}</td>
-                                <td style={s.td}><Badge status={i.result === "Scheduled" ? "todo" : (i.result || "").toLowerCase()} /></td>
+                                <td style={s.td}><InspResultBadge result={i.result} /></td>
                                 <td style={{ ...s.td, fontSize: 13, color: (i.failedItems || []).length ? T.danger : T.dim }}>{(i.failedItems || []).length ? i.failedItems.join("; ") : (i.notes || "None")}</td>
                               </tr>
                             ))}
@@ -6115,7 +6107,9 @@ const AdminReports = ({ mobile, maintenance, vendors, unitInspections, selectedP
   // Compliance aggregations
   const regInsp = filterByProperty(LIVE_REG_INSPECTIONS, selectedProperty);
   const uniqueUnitsInspected = [...new Set(unitInspections.map(i => i.unit))].length;
-  const passRate = unitInspections.length ? Math.round(unitInspections.filter(i => i.result === "Pass").length / unitInspections.length * 100) : 0;
+  // Of inspections that have an outcome (move-ins and unfinished ones have none).
+  const judged = unitInspections.filter(i => i.result === "Pass" || i.result === "Fail");
+  const passRate = judged.length ? Math.round(judged.filter(i => i.result === "Pass").length / judged.length * 100) : 0;
   const overdueInsp = regInsp.filter(i => new Date(i.nextDue) < new Date()).length;
   const activeVendors = vendors.filter(v => v.active).length;
   const propLabel = selectedProperty === "all" ? "All Properties" : getProperty(selectedProperty).name;
@@ -6222,1046 +6216,602 @@ const AdminReports = ({ mobile, maintenance, vendors, unitInspections, selectedP
   );
 };
 
-// --- INSPECTIONS (All Roles — Unified) ---
-const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDelete, rc, selectedProperty, allUnits = [], savedChecklists = [], onSaveChecklist, onUpdateChecklist, staffMembers = [], onScheduleReg, onUpdateReg, onDeleteReg, inspectionTemplates = [], onSaveTemplate, onUpdateTemplate, onDeleteTemplate }) => {
-  const { t } = useI18n();
-  const inspectorOptions = useMemo(() => {
-    const list = (staffMembers || [])
-      .filter(s => s && s.active !== false && (s.role === "admin" || s.role === "maintenance" || s.role === "property_manager"))
-      .map(s => s.name)
-      .filter(Boolean);
-    const unique = Array.from(new Set(list));
-    return unique.length ? unique : ["External Vendor"];
-  }, [staffMembers]);
-  const isResident = role === "resident";
-  const isAdmin = role === "admin";
-  // Two top-level processes: Regulatory and Maintenance. Each gets its own sub-tabs.
-  const [topTab, setTopTab] = useState("maintenance");
-  const subTabs = isResident
-    ? null
-    : isAdmin
-      ? (topTab === "regulatory" ? ["Upcoming", "Log", "Schedule"] : ["Schedule", "Unit History", "Checklists"])
-      : (topTab === "regulatory" ? ["Upcoming", "Log"] : ["Unit History", "Checklists", "My Assigned"]);
-  const [tab, setTab] = useState(isResident ? null : subTabs[0]);
-  // Reset sub-tab when top-tab flips
-  useEffect(() => { if (!isResident) setTab(subTabs[0]); }, [topTab]);
-  const [success, showSuccess] = useSuccess();
-  const [schedForm, setSchedForm] = useState({ category: "", unit: "", date: "", timeWindow: "", inspector: "", notify: "Yes — 24 hour notice" });
-  const [regSchedForm, setRegSchedForm] = useState({ type: "HQS", authority: "", propertyId: "", date: "", timeWindow: "", nextDue: "", units: "", notifyResidents: true });
-  const [selectedInsp, setSelectedInsp] = useState(null);
-  const [selectedReg, setSelectedReg] = useState(null);
-  const [regUpdateForm, setRegUpdateForm] = useState({ result: "Pass", date: "", score: "", deficiencies: "0", nextDue: "" });
-  const [updateForm, setUpdateForm] = useState({ result: "", score: "", failedItems: "", notes: "" });
-  const [activeChecklist, setActiveChecklist] = useState(null);
-  const [viewingChecklist, setViewingChecklist] = useState(null);
-  const [editingChecklist, setEditingChecklist] = useState(false); // true when editing a completed checklist
-  const [templateEditor, setTemplateEditor] = useState(null); // { code, name, description, frequency, scoring, sections, isBuiltin } or null
-  // Built-in templates can't be deleted from the DB (they're code), so we
-  // soft-delete them per browser via localStorage. Stored as an array of IDs.
-  const [hiddenBuiltins, setHiddenBuiltins] = useState(() => {
-    if (typeof window === "undefined") return [];
-    try { return JSON.parse(window.localStorage.getItem("bclt_hiddenBuiltinTemplates") || "[]"); } catch { return []; }
-  });
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try { window.localStorage.setItem("bclt_hiddenBuiltinTemplates", JSON.stringify(hiddenBuiltins)); } catch {}
-  }, [hiddenBuiltins]);
+// --- INSPECTIONS ---
+// One flow for every kind: schedule → carry out (on a phone) → report.
+// Forms and rules live in lib/inspectionForms.js. Each inspection is one row
+// in unit_inspections holding the form, answers, photos and sign-off
+// (supabase/inspections-rework.sql). The row is readable by the resident it
+// belongs to, so nothing staff-only may be written into it.
 
-  const unitData = isResident ? unitInspections.filter(i => i.unit === (rc?.unit || "")) : unitInspections;
-  const regInsp = selectedProperty && selectedProperty !== "all"
-    ? LIVE_REG_INSPECTIONS.filter(i => i.propertyId === selectedProperty)
-    : LIVE_REG_INSPECTIONS;
-  const sixMonthsOut = new Date(); sixMonthsOut.setMonth(sixMonthsOut.getMonth() + 6);
-  const regDueSoon = regInsp.filter(i => i.nextDue && new Date(i.nextDue) < sixMonthsOut).length;
-  // Template names available for scheduling — pulls from the built-in
-  // categories (filtered by hide-state) plus any active custom templates,
-  // so the Categories tab is no longer needed as a separate source of truth.
-  const scheduleTemplateNames = useMemo(() => {
-    const builtinNames = DEFAULT_UNIT_INSPECTION_CATEGORIES
-      .filter(c => c.active && !hiddenBuiltins.includes(`PROC-CAT-${c.id}`))
-      .map(c => c.name);
-    const customNames = (inspectionTemplates || []).filter(t => t.active !== false).map(t => t.name);
-    return [...new Set([...builtinNames, ...customNames])];
-  }, [hiddenBuiltins, inspectionTemplates]);
-  const catNames = scheduleTemplateNames;
-  const scheduled = unitInspections.filter(i => i.result === "Scheduled");
-  const availableResidents = selectedProperty && selectedProperty !== "all"
-    ? LIVE_RESIDENTS.filter(r => r.propertyId === selectedProperty)
-    : LIVE_RESIDENTS;
-  // Build unit options from allUnits (includes vacant) + residents
-  const filteredUnits = selectedProperty && selectedProperty !== "all"
-    ? allUnits.filter(u => u.propertyId === selectedProperty)
-    : allUnits;
-  const unitOptions = filteredUnits.map(u => {
-    const resident = LIVE_RESIDENTS.find(r => r.unit === u.number);
-    return { value: u.number, label: `${u.number}${u.propertyName ? ` (${u.propertyName})` : ""}${resident ? ` — ${resident.name}` : " — Vacant"}` };
-  });
-  // Also add any resident units not in allUnits
-  availableResidents.forEach(r => {
-    if (!unitOptions.find(o => o.value === r.unit)) {
-      unitOptions.push({ value: r.unit, label: `${r.unit} — ${r.name}` });
+const inspTone = (tone) =>
+  tone === "good" ? [T.successDim, T.success] :
+  tone === "warn" ? [T.warnDim, T.warn] :
+  tone === "bad" ? [T.dangerDim, T.danger] :
+  tone === "info" ? [T.infoDim, T.info] : [T.dimLight, T.muted];
+const inspEsc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const InspResultBadge = ({ result, lang }) => {
+  const [bg, fg] = inspTone(resultTone(result));
+  return <span style={s.badge(bg, fg)}>{resultLabel(result, lang)}</span>;
+};
+const inspWhen = (row) => `${row.date || ""}${row.timeWindow ? ` · ${row.timeWindow}` : ""}`;
+
+// Portal message + email to the resident. Returns what actually went out.
+const sendInspectionNotice = async (resident, subject, plainBody, htmlBody) => {
+  const threadCode = `THR-INSP-${Date.now()}`;
+  let portalOk = false, emailOk = false;
+  try {
+    await insertThread({ id: threadCode, participants: [resident.id], subject, lastMessage: plainBody.slice(0, 200), lastDate: new Date().toISOString(), unread: 1, channel: "email", type: "direct" });
+    await insertMessage({ id: `MSG-${Date.now()}`, threadId: threadCode, from: "admin", body: plainBody, date: new Date().toISOString() });
+    portalOk = true;
+  } catch (err) { console.warn("Inspection portal message failed:", err?.message); }
+  if (resident.email) {
+    try { await sendNotification("custom", { to: resident.email, subject, body: htmlBody, threadCode }); emailOk = true; }
+    catch (err) { console.warn("Inspection email failed:", err?.message); }
+  }
+  return { portalOk, emailOk };
+};
+const noticeOutcome = (r, resident) =>
+  r.portalOk && r.emailOk ? "the resident was told by email and portal message" :
+  r.emailOk ? "the resident was emailed (the portal message failed)" :
+  r.portalOk ? `a portal message was posted (${resident.email ? "the email failed" : "no email address on file"})` :
+  "the notice to the resident did NOT go out";
+
+// A printable copy of a finished inspection, opened in a new tab.
+const printInspection = ({ insp, form, answers, title, where, residentName, lang }) => {
+  const es = lang === "es";
+  const sum = summarize(form, answers, typeOf(insp));
+  const so = insp.signoff || {};
+  const rows = (form?.sections || []).map(sec => `
+    <h3>${inspEsc(es && sec.es ? sec.es : sec.name)}</h3>
+    <table>${sec.items.map(item => {
+      const a = answers[item.key] || {};
+      const photos = (a.attachments || []).length;
+      return `<tr><td>${inspEsc(es && item.es ? item.es : item.text)}</td><td class="v">${inspEsc(optionLabel(a.value || "—", lang))}</td><td>${inspEsc(a.notes || "")}${photos ? ` <em>(${photos} photo${photos === 1 ? "" : "s"} on file)</em>` : ""}</td></tr>`;
+    }).join("")}</table>`).join("");
+  const w = window.open("", "_blank");
+  if (!w) return false;
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${inspEsc(title)}</title><style>
+    body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111;margin:32px;font-size:13px;line-height:1.45}
+    h1{font-size:20px;margin:0 0 4px} h3{font-size:14px;margin:18px 0 6px;border-bottom:1px solid #999;padding-bottom:3px}
+    .meta{color:#444;margin-bottom:12px} table{width:100%;border-collapse:collapse}
+    td{padding:4px 6px;border-bottom:1px solid #ddd;vertical-align:top} td.v{width:90px;font-weight:600;white-space:nowrap}
+    .sig{margin-top:26px;display:flex;gap:40px} .sig div{flex:1;border-top:1px solid #111;padding-top:4px}
+    .name{font-family:Georgia,serif;font-style:italic;font-size:18px}
+  </style></head><body>
+    <h1>${inspEsc(title)}</h1>
+    <div class="meta">${inspEsc(where)}${residentName ? ` · ${inspEsc(residentName)}` : ""}<br>
+      ${inspEsc(insp.date || "")} · ${es ? "Inspector" : "Inspector"}: ${inspEsc(so.inspector || insp.inspector || "")} · ${inspEsc(resultLabel(insp.result, lang))}
+      ${sum.flagged.length ? ` · ${sum.flagged.length} ${es ? "hallazgos" : "finding" + (sum.flagged.length === 1 ? "" : "s")}` : ""}</div>
+    ${so.comments ? `<p><strong>${es ? "Comentarios" : "Comments"}:</strong> ${inspEsc(so.comments)}</p>` : ""}
+    ${rows}
+    <div class="sig">
+      <div><span class="name">${inspEsc(so.residentPresent === "Yes" ? (so.residentName || "") : "")}</span><br>${es ? "Residente" : "Resident"}${so.residentPresent === "No" ? ` — ${es ? "no estuvo presente" : "not present"}` : ""}</div>
+      <div><span class="name">${inspEsc(so.inspector || insp.inspector || "")}</span><br>${es ? "Inspector" : "Inspector"}</div>
+    </div>
+    <script>window.onload=function(){window.print()}<\/script>
+  </body></html>`);
+  w.document.close();
+  return true;
+};
+
+// ── Report: a finished (or older) inspection, read-only ──
+const InspectionReport = ({ insp, unit, resident, legacyChecklist, mobile, lang = "en", staff, isAdmin, onBack, onEdit, onDelete }) => {
+  const es = lang === "es";
+  const L = (en, sp) => (es ? sp : en);
+  const type = typeOf(insp);
+  const form = formFor(insp, unit, legacyChecklist);
+  const answers = answersFor(insp, legacyChecklist);
+  const hasForm = !!form && Object.keys(answers).length > 0;
+  const sum = hasForm ? summarize(form, answers, type) : null;
+  const so = insp.signoff || {};
+  const where = `${unit?.propertyName ? `${unit.propertyName} · ` : ""}${L("Unit", "Unidad")} ${insp.unit || unit?.number || ""}`;
+  const title = es ? `Inspección: ${typeLabel(insp, lang)}` : `${typeLabel(insp, lang)} inspection`;
+  const [msg, showMsg] = useSuccess();
+  const openPhoto = async (att) => {
+    try { const url = await getInspectionAttachmentUrl(att.path); if (url) window.open(url, "_blank"); else showMsg("Error: " + L("Could not open the photo", "No se pudo abrir la foto")); }
+    catch { showMsg("Error: " + L("Could not open the photo", "No se pudo abrir la foto")); }
+  };
+  const itemText = (item) => (es && item.es ? item.es : item.text);
+  const findingList = (items, heading, tone) => items.length > 0 && (
+    <div style={{ ...s.card, borderLeft: `3px solid ${inspTone(tone)[1]}` }}>
+      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>{heading}</div>
+      {items.map(i => (
+        <div key={i.key} style={{ padding: "8px 0", borderBottom: `1px solid ${T.borderLight}`, fontSize: 14 }}>
+          <div><span style={{ color: T.muted }}>{es && i.sectionEs ? i.sectionEs : i.section}:</span> <strong>{itemText(i)}</strong></div>
+          {i.notes && <div style={{ color: T.muted, marginTop: 2 }}>{i.notes}</div>}
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+        <button style={s.btn("ghost")} onClick={onBack}>← {L("Back", "Volver")}</button>
+        {hasForm && <button style={s.btn("ghost")} onClick={() => { if (!printInspection({ insp, form, answers, title, where, residentName: resident?.name, lang })) showMsg("Error: " + L("Allow pop-ups to print", "Permita ventanas emergentes para imprimir")); }}>{L("Print", "Imprimir")}</button>}
+        {staff && isAdmin && hasForm && insp.responses?.form && onEdit && <button style={s.btn("ghost")} onClick={onEdit}>Correct answers</button>}
+        {staff && isAdmin && onDelete && <button style={{ ...s.btn("ghost"), color: T.danger, marginLeft: "auto" }} onClick={onDelete}>Delete</button>}
+      </div>
+      <SuccessMessage message={msg} />
+      <div style={s.card}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 18 }}>{title}</div>
+            <div style={{ color: T.muted, fontSize: 14, marginTop: 2 }}>{where}{staff && resident ? ` · ${resident.name}` : ""}</div>
+            <div style={{ color: T.muted, fontSize: 14 }}>{inspWhen(insp)}{(so.inspector || insp.inspector) ? ` · ${L("Inspector", "Inspector")}: ${so.inspector || insp.inspector}` : ""}</div>
+          </div>
+          <InspResultBadge result={insp.result} lang={lang} />
+        </div>
+        {so.residentPresent === "Yes" && so.residentName && (
+          <div style={{ marginTop: 14, padding: "10px 14px", background: T.bg, borderRadius: T.radiusSm, fontSize: 14 }}>
+            {L("Reviewed and signed by", "Revisado y firmado por")} <span style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontStyle: "italic", fontSize: 17 }}>{so.residentName}</span>
+            {so.signedAt ? <span style={{ color: T.muted }}> · {ymd(new Date(so.signedAt))}</span> : null}
+          </div>
+        )}
+        {so.residentPresent === "No" && <div style={{ marginTop: 14, fontSize: 14, color: T.muted }}>{L("The resident was not present for this inspection.", "El residente no estuvo presente en esta inspección.")}</div>}
+        {(so.comments || (!hasForm && insp.notes)) && <div style={{ marginTop: 12, fontSize: 14 }}><strong>{L("Comments", "Comentarios")}:</strong> {so.comments || insp.notes}</div>}
+      </div>
+
+      {sum && type !== "move_in" && sum.flagged.length === 0 && (
+        <div style={{ ...s.card, borderLeft: `3px solid ${T.success}`, fontSize: 14 }}>{L("No problems were found.", "No se encontraron problemas.")}</div>
+      )}
+      {sum && findingList(sum.resident, L("For the resident to take care of", "A cargo del residente"), "warn")}
+      {sum && findingList(sum.repair, type === "move_in" ? L("In poor condition at move-in", "En mal estado al momento de la entrada") : L("BCLT will repair", "BCLT reparará"), type === "move_in" ? "warn" : "info")}
+      {!hasForm && Array.isArray(insp.failedItems) && insp.failedItems.length > 0 && (
+        <div style={s.card}>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>{L("Items noted", "Puntos señalados")}</div>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14 }}>{insp.failedItems.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        </div>
+      )}
+
+      {hasForm && form.sections.map((sec, si) => (
+        <div key={si} style={{ ...s.card, padding: mobile ? 16 : 20 }}>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>{es && sec.es ? sec.es : sec.name}</div>
+          {sec.items.map(item => {
+            const a = answers[item.key] || {};
+            const [bg, fg] = inspTone(answerTone(a.value) === "none" ? "muted" : answerTone(a.value));
+            return (
+              <div key={item.key} style={{ padding: "8px 0", borderBottom: `1px solid ${T.borderLight}` }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
+                  <div style={{ fontSize: 14, flex: 1 }}>{itemText(item)}</div>
+                  {a.value ? (isChoice(item.kind) || item.kind === "photo" ? <span style={s.badge(bg, fg)}>{optionLabel(a.value, lang)}</span> : <span style={{ fontSize: 14, fontWeight: 600, textAlign: "right", maxWidth: "50%" }}>{a.value}</span>) : <span style={{ color: T.dim, fontSize: 13 }}>—</span>}
+                </div>
+                {a.notes && <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{a.notes}</div>}
+                {(a.attachments || []).length > 0 && (
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
+                    {a.attachments.map((att, ai) => <button key={ai} onClick={() => openPhoto(att)} style={{ background: "none", border: "none", padding: 0, color: T.accent, textDecoration: "underline", cursor: "pointer", fontSize: 13 }}>{L("Photo", "Foto")} {ai + 1}</button>)}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      {!hasForm && <div style={{ fontSize: 13, color: T.muted }}>{L("This is an older record. It was saved without an item-by-item form.", "Este es un registro anterior, guardado sin el formulario detallado.")}</div>}
+    </div>
+  );
+};
+
+// ── Carrying out an inspection ──
+const InspectionRunner = ({ insp, unit, resident, mobile, inspectorOptions, onSave, onComplete, onClose }) => {
+  const type = typeOf(insp);
+  const editing = isDone(insp); // correcting a finished report: nothing is saved until "Save corrections"
+  const form = useMemo(() => insp.responses?.form || buildForm(type, unit), [insp.id]);
+  const [answers, setAnswers] = useState(() => insp.responses?.answers || {});
+  const [openSec, setOpenSec] = useState(0);
+  const [step, setStep] = useState("fill");
+  const [saveState, setSaveState] = useState("saved"); // saved | unsaved | saving | error
+  const [signoff, setSignoff] = useState(() => ({ inspector: insp.inspector || inspectorOptions[0] || "", residentPresent: "", residentName: "", comments: "", ...(insp.signoff || {}) }));
+  const [skipRequest, setSkipRequest] = useState({});
+  const [tellResident, setTellResident] = useState(true);
+  const [allowBlank, setAllowBlank] = useState(false);
+  const [extraOpen, setExtraOpen] = useState({});
+  const [uploading, setUploading] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, showMsg] = useSuccess();
+  const dirty = useRef(false);
+  const latest = useRef({ answers, signoff });
+  latest.current = { answers, signoff };
+
+  const saveNow = async () => {
+    if (editing || !dirty.current) return true;
+    dirty.current = false;
+    setSaveState("saving");
+    try {
+      await onSave({ result: "In progress", responses: { form, answers: latest.current.answers }, signoff: latest.current.signoff, inspector: latest.current.signoff.inspector || insp.inspector, startedAt: insp.startedAt || new Date().toISOString() });
+      setSaveState(dirty.current ? "unsaved" : "saved");
+      return true;
+    } catch (err) {
+      dirty.current = true;
+      setSaveState("error");
+      showMsg("Error: " + (err.message || "Could not save"));
+      return false;
     }
-  });
+  };
+  // Save a couple of seconds after the last change, so a dropped connection or a closed tab loses little.
+  useEffect(() => {
+    if (editing || !dirty.current) return;
+    setSaveState("unsaved");
+    const timer = setTimeout(saveNow, 2000);
+    return () => clearTimeout(timer);
+  }, [answers, signoff]);
+
+  const setAns = (key, field, val) => { dirty.current = true; setAnswers(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [field]: val } })); };
+  const setSign = (field, val) => { dirty.current = true; setSignoff(prev => ({ ...prev, [field]: val })); };
+  const sum = summarize(form, answers, type);
+  const pct = sum.total ? Math.round((sum.answered / sum.total) * 100) : 100;
+  const goodValue = (kind) => ({ condition: "Good", check: "OK", yesNoNa: "Yes", passFlagFail: "Pass" }[kind]);
+  const fillSection = (sec) => {
+    dirty.current = true;
+    setAnswers(prev => {
+      const next = { ...prev };
+      for (const item of sec.items) if (isChoice(item.kind) && !next[item.key]?.value) next[item.key] = { ...(next[item.key] || {}), value: goodValue(item.kind) };
+      return next;
+    });
+  };
+  const fillRestNA = () => {
+    dirty.current = true;
+    setAnswers(prev => {
+      const next = { ...prev };
+      for (const item of sum.unanswered) if (OPTIONS[item.kind].includes("N/A")) next[item.key] = { ...(next[item.key] || {}), value: "N/A" };
+      return next;
+    });
+  };
+  const addPhotos = async (key, files) => {
+    setUploading(key);
+    try {
+      let current = latest.current.answers[key]?.attachments || [];
+      for (const file of files) {
+        const att = await uploadInspectionAttachment(file, insp.id, key);
+        current = [...current, att];
+        setAns(key, "attachments", current);
+      }
+    } catch (err) { showMsg("Error: photo not saved (" + (err.message || "upload failed") + ")"); }
+    setUploading(null);
+  };
+  const removePhoto = async (key, idx) => {
+    const current = answers[key]?.attachments || [];
+    try { await deleteInspectionAttachment(current[idx].path); } catch { /* the file may already be gone */ }
+    setAns(key, "attachments", current.filter((_, i) => i !== idx));
+  };
+
+  const where = `${unit?.propertyName ? `${unit.propertyName} · ` : ""}Unit ${insp.unit || unit?.number || ""}`;
+  const saveLabel = editing ? "Not saved until you finish" : saveState === "saved" ? "All changes saved" : saveState === "saving" ? "Saving…" : saveState === "error" ? "Not saved — check your connection" : "Saving…";
+  const blanks = sum.unanswered.length;
+  const canNA = sum.unanswered.some(i => OPTIONS[i.kind].includes("N/A"));
+  const signProblem =
+    !signoff.inspector ? "Choose who carried out the inspection." :
+    !signoff.residentPresent ? "Say whether the resident was present." :
+    type === "move_in" && signoff.residentPresent === "Yes" && !String(signoff.residentName || "").trim() ? "Ask the resident to type their name to sign." : "";
+  const blocked = (blanks > 0 && !allowBlank) || sum.missingNotes.length > 0 || !!signProblem;
+
+  const finish = async () => {
+    if (blocked || busy) return;
+    setBusy(true);
+    const now = new Date().toISOString();
+    try {
+      await onComplete({
+        result: sum.result,
+        responses: { form, answers },
+        signoff: { ...signoff, signedAt: signoff.signedAt || now },
+        inspector: signoff.inspector,
+        startedAt: insp.startedAt || now,
+        completedAt: insp.completedAt || now,
+        date: editing ? insp.date : todayPT(),
+        score: `${sum.answered}/${sum.total}`,
+        failedItems: sum.flagged.map(i => `${i.section}: ${i.text}`),
+        notes: signoff.comments || "",
+      }, { requests: editing ? [] : sum.repair.filter(i => !skipRequest[i.key]), tellResident: !editing && tellResident && !!resident });
+    } catch (err) {
+      showMsg("Error: " + (err.message || "Could not save the inspection"));
+      setBusy(false);
+    }
+  };
+
+  const optBtn = (item, opt, a) => {
+    const on = a.value === opt;
+    const fg = inspTone(answerTone(opt) === "none" ? "muted" : answerTone(opt))[1];
+    return (
+      <button key={opt} onClick={() => setAns(item.key, "value", on ? "" : opt)} style={{
+        flex: 1, minHeight: mobile ? 44 : 36, padding: "6px 4px", fontSize: 14, fontWeight: 600, borderRadius: T.radiusSm, cursor: "pointer", fontFamily: "inherit",
+        border: `1px solid ${on ? fg : T.border}`, background: on ? fg : T.surface, color: on ? T.white : T.text,
+      }}>{opt}</button>
+    );
+  };
+  const renderItem = (item) => {
+    const a = answers[item.key] || {};
+    const opts = OPTIONS[item.kind];
+    const photos = a.attachments || [];
+    const showExtra = !opts || extraOpen[item.key] || !!a.notes || photos.length > 0 || isFlagged(a.value) || a.value === "Fair";
+    const noteMissing = needsNote(a.value) && !String(a.notes || "").trim();
+    return (
+      <div key={item.key} style={{ padding: "12px 0", borderBottom: `1px solid ${T.borderLight}` }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline", marginBottom: 8 }}>
+          <div style={{ fontSize: 15, fontWeight: 500 }}>{item.text}</div>
+          {!showExtra && <button onClick={() => setExtraOpen(p => ({ ...p, [item.key]: true }))} style={{ background: "none", border: "none", color: T.accent, cursor: "pointer", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", padding: 0 }}>+ Note / photo</button>}
+        </div>
+        {opts && <div style={{ display: "flex", gap: 6 }}>{opts.map(opt => optBtn(item, opt, a))}</div>}
+        {item.kind === "text" && <input style={{ ...s.mInput(mobile), width: "100%" }} value={a.value || ""} onChange={e => setAns(item.key, "value", e.target.value)} placeholder="Enter details" />}
+        {item.kind === "photo" && (
+          <select style={{ ...s.mSelect(mobile), width: "100%" }} value={a.value || ""} onChange={e => setAns(item.key, "value", e.target.value)}>
+            <option value="">Photo status…</option><option value="Ok">Photo taken — OK</option><option value="Issues noted">Photo taken — issues noted</option><option value="N/A">N/A</option>
+          </select>
+        )}
+        {showExtra && (
+          <div style={{ marginTop: 8 }}>
+            <input style={{ ...s.mInput(mobile), width: "100%", borderColor: noteMissing ? T.danger : undefined }} value={a.notes || ""} onChange={e => setAns(item.key, "notes", e.target.value)} placeholder={noteMissing ? "Describe the problem (required)" : "Note (the resident can read this)"} />
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginTop: 8 }}>
+              {photos.map((att, ai) => (
+                <span key={ai} style={{ ...s.badge(T.dimLight, T.text), display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 8px" }}>
+                  Photo {ai + 1}
+                  <button aria-label={`Remove photo ${ai + 1}`} onClick={() => removePhoto(item.key, ai)} style={{ background: "none", border: "none", color: T.danger, cursor: "pointer", padding: 0, fontSize: 14 }}>✕</button>
+                </span>
+              ))}
+              <label style={{ color: T.accent, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>
+                {uploading === item.key ? "Uploading…" : "+ Add photo"}
+                <input type="file" accept="image/*" multiple style={{ display: "none" }} disabled={!!uploading} onChange={e => { const files = [...(e.target.files || [])]; e.target.value = ""; if (files.length) addPhotos(item.key, files); }} />
+              </label>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div>
-      <h1 style={s.sectionTitle}>{isResident ? t("insp_title") : "Inspections"}</h1>
-      <p style={s.sectionSub}>
-        {isResident ? t("insp_subtitle") : isAdmin ? "Schedule and manage unit inspections" : "View assigned inspections and complete checklists"}
-      </p>
-
-      {isAdmin && (
-        <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap", marginBottom: 24 }}>
-          <StatCard label="Scheduled" value={scheduled.length} accent={scheduled.length > 0 ? T.info : T.muted} mobile={mobile} />
-          <StatCard label="Unit Inspections" value={unitInspections.length} accent={T.accent} mobile={mobile} />
-          <StatCard label="Regulatory" value={regInsp.length} accent={T.info} mobile={mobile} />
-          <StatCard label="Due Within 6mo" value={regDueSoon} accent={regDueSoon > 0 ? T.warn : T.success} mobile={mobile} />
-        </div>
-      )}
-
-      {/* Top-level: Regulatory vs Maintenance — each has its own process */}
-      {!isResident && (
-        <div style={{ display: "flex", gap: 8, marginBottom: 14, borderBottom: `1px solid ${T.border}` }}>
-          {[["maintenance", "Maintenance / Preventive"], ["regulatory", "Regulatory"]].map(([k, label]) => (
-            <button key={k} onClick={() => setTopTab(k)} style={{
-              background: "transparent", border: "none", padding: "10px 14px",
-              fontWeight: 600, cursor: "pointer", fontSize: 14,
-              borderBottom: topTab === k ? `2px solid ${T.accent}` : "2px solid transparent",
-              color: topTab === k ? T.accent : T.text,
-            }}>{label}</button>
-          ))}
-        </div>
-      )}
-      {subTabs && <TabBar tabs={subTabs} active={tab} onChange={setTab} mobile={mobile} />}
-      <SuccessMessage message={success} />
-
-      {/* Schedule — admin only (Maintenance flow) */}
-      {tab === "Schedule" && isAdmin && topTab === "maintenance" && (
-        <div>
-          <div style={s.card}>
-            <div style={{ fontWeight: 700, marginBottom: 16, fontSize: 15 }}>Schedule New Inspection</div>
-            <div style={{ ...s.grid("1fr 1fr 1fr", mobile), marginBottom: 14 }}>
-              <div><label style={s.label}>Template</label><select style={{ ...s.mSelect(mobile), width: "100%" }} value={schedForm.category} onChange={e => setSchedForm(p => ({ ...p, category: e.target.value }))}><option value="">Select...</option>{scheduleTemplateNames.map(n => <option key={n} value={n}>{n}</option>)}</select></div>
-              <div><label style={s.label}>Unit</label><select style={{ ...s.mSelect(mobile), width: "100%" }} value={schedForm.unit} onChange={e => setSchedForm(p => ({ ...p, unit: e.target.value }))}><option value="">Select unit...</option>{unitOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
-              <div><label style={s.label}>Date</label><input style={s.mInput(mobile)} type="date" value={schedForm.date} onChange={e => setSchedForm(p => ({ ...p, date: e.target.value }))} /></div>
-            </div>
-            <div style={{ ...s.grid("1fr 1fr 1fr", mobile), marginBottom: 6 }}>
-              <div><label style={s.label}>Time / Window</label><input style={s.mInput(mobile)} placeholder="e.g. 9am–12pm or 10:30 AM" value={schedForm.timeWindow} onChange={e => setSchedForm(p => ({ ...p, timeWindow: e.target.value }))} /></div>
-              <div><label style={s.label}>Inspector</label><select style={{ ...s.mSelect(mobile), width: "100%" }} value={schedForm.inspector} onChange={e => setSchedForm(p => ({ ...p, inspector: e.target.value }))}>{inspectorOptions.map(n => <option key={n} value={n}>{n}</option>)}<option value="External Vendor">External Vendor</option></select></div>
-              <div>
-                <label style={s.label}>Notify Resident</label>
-                <select style={{ ...s.mSelect(mobile), width: "100%" }} value={schedForm.notify} onChange={e => setSchedForm(p => ({ ...p, notify: e.target.value }))}>
-                  <option value="Yes — 24 hour notice">Yes — 24 hour notice</option>
-                  <option value="No">No</option>
-                </select>
-              </div>
-            </div>
-            <div style={{ fontSize: 13, color: T.muted, marginBottom: 14, marginLeft: 2 }}>
-              <strong>Yes</strong> sends an email to the resident with the inspection details. <strong>No</strong> means nothing is sent.
-            </div>
-            <button style={s.btn()} onClick={async () => {
-              if (!schedForm.category || !schedForm.date || !schedForm.unit) { showSuccess("Please select a category, unit, and date"); return; }
-              const schedResident = LIVE_RESIDENTS.find(r => r.unit === schedForm.unit);
-              const inspectionRecord = {
-                id: `UI-${Date.now()}`,
-                unit: schedForm.unit,
-                propertyId: schedResident?.propertyId || LIVE_PROPERTIES[0]?.id || "wharf",
-                category: schedForm.category,
-                date: schedForm.date,
-                timeWindow: schedForm.timeWindow || null,
-                inspector: schedForm.inspector,
-                result: "Scheduled",
-                score: null,
-                failedItems: [],
-                notes: `Notification: ${schedForm.notify}`,
-              };
-              try {
-                await onSchedule(inspectionRecord);
-              } catch (err) {
-                showSuccess(`Failed to save inspection: ${err.message || "unknown error"}`);
-                return; // stop here — don't send notification if save failed
-              }
-
-              // Send the resident a heads-up email + portal message when "Yes" is selected
-              if (schedForm.notify === "Yes — 24 hour notice" && schedResident) {
-                const property = LIVE_PROPERTIES.find(p => p.id === inspectionRecord.propertyId);
-                const propName = property?.name || "your building";
-                const whenStr = `${schedForm.date}${schedForm.timeWindow ? ` · ${schedForm.timeWindow}` : ""}`;
-                const subject = `Heads up: ${schedForm.category} inspection on ${schedForm.date}`;
-                const htmlBody =
-                  `<p>Hi${schedResident.firstName ? ` ${schedResident.firstName}` : ""},</p>` +
-                  `<p>This is a 24-hour notice that a <strong>${schedForm.category}</strong> inspection has been scheduled for your unit (${schedForm.unit}) at <strong>${propName}</strong> on <strong>${whenStr}</strong>.</p>` +
-                  (schedForm.inspector ? `<p>The inspection will be conducted by <strong>${schedForm.inspector}</strong>.</p>` : "") +
-                  `<p>Please ensure access to your unit. If you need to reschedule or have questions, just reply to this email or reach out to the BCLT Team.</p>` +
-                  `<p>Thanks,<br>The BCLT Team</p>`;
-                // Plain-text version for the portal thread (no HTML tags)
-                const plainBody =
-                  `This is a 24-hour notice that a ${schedForm.category} inspection has been scheduled for your unit (${schedForm.unit}) at ${propName} on ${whenStr}.` +
-                  (schedForm.inspector ? `\n\nThe inspection will be conducted by ${schedForm.inspector}.` : "") +
-                  `\n\nPlease ensure access to your unit. If you need to reschedule or have questions, just reply here or reach out to the BCLT Team.`;
-
-                // 1. Post to the resident's portal Messages (in-app thread)
-                const threadCode = `THR-INSP-${Date.now()}`;
-                let portalOk = false;
-                try {
-                  await insertThread({
-                    id: threadCode,
-                    participants: [schedResident.id],
-                    subject,
-                    lastMessage: plainBody.slice(0, 200),
-                    lastDate: new Date().toISOString(),
-                    unread: 1,
-                    channel: "email",
-                    type: "direct",
-                  });
-                  await insertMessage({
-                    id: `MSG-${Date.now()}`,
-                    threadId: threadCode,
-                    from: "admin",
-                    body: plainBody,
-                    date: new Date().toISOString(),
-                  });
-                  portalOk = true;
-                } catch (err) { console.warn("Portal message create failed:", err); }
-
-                // 2. Send the email
-                let emailOk = false;
-                if (schedResident.email) {
-                  try {
-                    await sendNotification("custom", { to: schedResident.email, subject, body: htmlBody, threadCode });
-                    emailOk = true;
-                  } catch (err) { console.warn("Inspection email failed:", err); }
-                }
-
-                if (emailOk && portalOk) {
-                  showSuccess(`Inspection scheduled — email + portal message sent to ${schedResident.email || schedResident.name}`);
-                } else if (emailOk) {
-                  showSuccess(`Inspection scheduled — email sent to ${schedResident.email} (portal message failed)`);
-                } else if (portalOk) {
-                  showSuccess(`Inspection scheduled — portal message posted (email ${schedResident.email ? "failed" : "skipped, no address on file"})`);
-                } else {
-                  showSuccess("Inspection scheduled, but neither email nor portal message went out — check console");
-                }
-              } else {
-                showSuccess(schedForm.notify === "No" ? "Inspection scheduled — no notice sent" : "Inspection scheduled");
-              }
-
-              setSchedForm({ category: "", unit: "", date: "", timeWindow: "", inspector: "", notify: "Yes — 24 hour notice" });
-            }}>Schedule Inspection</button>
+      <div style={{ ...s.card, padding: mobile ? 16 : 20, position: "sticky", top: mobile ? 56 : 0, zIndex: 5 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>{typeLabel(insp)} inspection{editing ? " — correcting" : ""}</div>
+            <div style={{ fontSize: 13, color: T.muted }}>{where}{resident ? ` · ${resident.name}` : ""}</div>
           </div>
+          <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+            <div style={{ fontWeight: 700, fontSize: 18, color: pct === 100 ? T.success : T.accent }}>{sum.answered}/{sum.total}</div>
+            <div style={{ fontSize: 12, color: saveState === "error" ? T.danger : T.muted }}>{saveLabel}</div>
+          </div>
+        </div>
+        <div style={{ background: T.border, borderRadius: 4, height: 6, overflow: "hidden", marginTop: 10 }}>
+          <div style={{ background: pct === 100 ? T.success : T.accent, height: "100%", width: `${pct}%`, transition: "width 0.3s" }} />
+        </div>
+      </div>
+      <SuccessMessage message={msg} />
 
-          {scheduled.length > 0 && (
-            <div style={{ ...s.card, marginTop: 16 }}>
-              <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Upcoming Scheduled</div>
-              <SortableTable
-                mobile={mobile}
-                columns={[
-                  { key: "date", label: "Date" },
-                  { key: "propertyId", label: "Property", render: v => { const p = LIVE_PROPERTIES.find(pr => pr.id === v); return <span style={{ fontWeight: 600 }}>{p?.name || v || "—"}</span>; } },
-                  { key: "unit", label: "Unit", render: v => <span style={{ fontWeight: 600 }}>{v}</span> },
-                  { key: "category", label: "Category", render: v => <span style={s.badge(T.infoDim, T.info)}>{v}</span> },
-                  { key: "inspector", label: "Inspector" },
-                  { key: "notes", label: "Notification", render: v => <span style={{ fontSize: 13, color: T.muted }}>{v}</span>, filterable: false, sortable: false },
-                ]}
-                data={scheduled}
-                onRowClick={row => {
-                  setSelectedInsp(row);
-                  setUpdateForm({ result: "Pass", score: "", failedItems: "", notes: "" });
-                }}
-              />
+      {step === "fill" && (
+        <div>
+          {type === "annual" && <div style={{ fontSize: 13, color: T.muted, margin: "0 2px 12px" }}><strong>Repair</strong> = BCLT fixes it (becomes a maintenance request). <strong>Resident</strong> = the resident needs to take care of it.</div>}
+          {type === "move_in" && <div style={{ fontSize: 13, color: T.muted, margin: "0 2px 12px" }}>Walk through with the resident. Anything marked <strong>Fair</strong> or <strong>Poor</strong> should have a note, and a photo where it helps.</div>}
+          {form.sections.map((sec, si) => {
+            const choice = sec.items.filter(i => isChoice(i.kind));
+            const done = choice.filter(i => answers[i.key]?.value).length;
+            const flagged = sec.items.filter(i => isFlagged(answers[i.key]?.value)).length;
+            const open = openSec === si;
+            const complete = choice.length > 0 && done === choice.length;
+            return (
+              <div key={si} style={{ ...s.card, padding: 0, marginBottom: 10, overflow: "hidden", borderColor: open ? T.accent : T.border }}>
+                <button onClick={() => setOpenSec(open ? -1 : si)} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: mobile ? "14px 16px" : "14px 20px", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit", color: T.text, textAlign: "left" }}>
+                  <span style={{ fontWeight: 700, fontSize: 15 }}>{sec.name}</span>
+                  <span style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+                    {flagged > 0 && <span style={s.badge(T.warnDim, T.warn)}>{flagged} noted</span>}
+                    {choice.length > 0 && <span style={{ color: complete ? T.success : T.muted, fontWeight: complete ? 700 : 400 }}>{complete ? "✓ " : ""}{done}/{choice.length}</span>}
+                    <span style={{ color: T.muted }}>{open ? "▾" : "▸"}</span>
+                  </span>
+                </button>
+                {open && (
+                  <div style={{ padding: mobile ? "0 16px 16px" : "0 20px 18px" }}>
+                    {choice.length > 0 && done < choice.length && (
+                      <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "6px 12px", marginBottom: 4 }} onClick={() => fillSection(sec)}>Mark the rest “{goodValue(choice[0].kind)}”</button>
+                    )}
+                    {sec.items.map(renderItem)}
+                    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+                      {si < form.sections.length - 1
+                        ? <button style={s.btn()} onClick={() => { setOpenSec(si + 1); }}>Next: {form.sections[si + 1].name}</button>
+                        : <button style={s.btn()} onClick={() => { setStep("review"); window.scrollTo?.(0, 0); }}>Review and finish</button>}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 16 }}>
+            <button style={s.btn()} onClick={() => setStep("review")}>Review and finish</button>
+            <button style={s.btn("ghost")} onClick={async () => { if (editing) { onClose(); return; } if (await saveNow()) onClose(); }}>{editing ? "Cancel" : "Save and close"}</button>
+          </div>
+        </div>
+      )}
+
+      {step === "review" && (
+        <div>
+          {blanks > 0 && (
+            <div style={{ ...s.card, borderLeft: `3px solid ${T.warn}` }}>
+              <div style={{ fontWeight: 700, marginBottom: 6 }}>{blanks} item{blanks === 1 ? "" : "s"} not answered</div>
+              <div style={{ fontSize: 13, color: T.muted, marginBottom: 10 }}>{sum.unanswered.slice(0, 6).map(i => `${i.section}: ${i.text}`).join(" · ")}{blanks > 6 ? ` · and ${blanks - 6} more` : ""}</div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                <button style={s.btn("ghost")} onClick={() => setStep("fill")}>Go back and answer</button>
+                {canNA && <button style={s.btn("ghost")} onClick={fillRestNA}>Mark the rest N/A</button>}
+                <label style={{ fontSize: 14, display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={allowBlank} onChange={e => setAllowBlank(e.target.checked)} /> Finish with these left blank</label>
+              </div>
             </div>
           )}
-        </div>
-      )}
-
-      {/* Unit History — admin/maintenance, or resident (default view) */}
-      {(tab === "Unit History" || isResident) && (
-        <div style={s.card}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>{isResident ? t("insp_history_for", { unit: rc?.unit || "" }) : "Unit Inspection History"}</div>
-            <ExportButton mobile={mobile} onClick={() => generateCSV(
-              [{ label: "Date", key: "date" }, { label: "Unit", key: "unit" }, { label: "Category", key: "category" }, { label: "Inspector", key: "inspector" }, { label: "Result", key: "result" }, { label: "Score", key: "score" }, { label: "Failed Items", key: "failedItems", exportValue: r => (r.failedItems || []).join("; ") }],
-              unitData, "unit_inspections"
-            )} />
-          </div>
-          <SortableTable
-            mobile={mobile}
-            columns={[
-              { key: "date", label: isResident ? t("insp_col_date") : "Date", render: (v, row) => v ? <span>{v}{row.timeWindow ? <span style={{ color: T.dim, fontSize: 13 }}> · {row.timeWindow}</span> : ""}</span> : "—" },
-              ...(isResident ? [] : [
-                { key: "propertyId", label: "Property", render: v => { const p = LIVE_PROPERTIES.find(pr => pr.id === v); return <span style={{ fontWeight: 600 }}>{p?.name || v || "—"}</span>; }, filterOptions: [...new Set(unitData.map(i => i.propertyId).filter(Boolean))], filterValue: row => row.propertyId },
-                { key: "unit", label: "Unit", render: v => <span style={{ fontWeight: 600 }}>{v}</span> },
-              ]),
-              { key: "category", label: isResident ? t("insp_col_category") : "Category", render: v => {
-                if (!isResident) return <span style={s.badge(T.infoDim, T.info)}>{v}</span>;
-                // Try translating common category names; fall back to the original
-                const key = `cat_${v}`;
-                const translated = t(key);
-                const display = translated && translated !== key ? translated : v;
-                return <span style={s.badge(T.infoDim, T.info)}>{display}</span>;
-              }, filterOptions: catNames, filterValue: row => row.category },
-              { key: "inspector", label: isResident ? t("insp_col_inspector") : "Inspector" },
-              { key: "result", label: isResident ? t("insp_col_result") : "Result", render: (v, row) => {
-                const color = v === "Pass" ? T.success : v === "Scheduled" ? T.accent : T.danger;
-                const bg = v === "Pass" ? T.successDim : v === "Scheduled" ? (T.accentDim || "rgba(99,102,241,0.12)") : T.dangerDim;
-                const label = isResident ? (v === "Pass" ? t("insp_result_pass") : v === "Fail" ? t("insp_result_fail") : v === "Scheduled" ? t("insp_result_scheduled") : v) : v;
-                return <span style={s.badge(bg, color)}>{label}{row.score ? ` (${row.score})` : ""}</span>;
-              }, filterOptions: ["Pass", "Fail", "Scheduled"], filterValue: row => row.result },
-              { key: "failedItems", label: isResident ? t("insp_col_notes") : "Failed Items", render: (v, row) => {
-                const items = Array.isArray(v) ? v : [];
-                if (items.length) return <span style={{ fontSize: 13, color: T.danger }}>{items.join("; ")}</span>;
-                if (!isResident) return <span style={{ fontSize: 13, color: T.dim }}>None</span>;
-                // Resident-side: translate well-known notes patterns
-                const notesRaw = row.notes || "";
-                let displayNotes = notesRaw;
-                if (/^Notification:\s*Yes/i.test(notesRaw)) displayNotes = t("insp_notify_yes");
-                else if (/^Notification:\s*No/i.test(notesRaw)) displayNotes = t("insp_notify_no");
-                return <span style={{ fontSize: 13, color: T.dim }}>{displayNotes}</span>;
-              }, filterable: false, sortable: false },
-            ]}
-            data={unitData}
-            onRowClick={row => {
-              setSelectedInsp(row);
-              setUpdateForm(row.result === "Scheduled"
-                ? { result: "Pass", score: "", failedItems: "", notes: "" }
-                : { result: row.result, score: row.score || "", failedItems: (Array.isArray(row.failedItems) ? row.failedItems : []).join(", "), notes: row.notes || "" });
-            }}
-          />
-        </div>
-      )}
-
-      {/* Inspection detail / update modal */}
-      {selectedInsp && (
-        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={() => setSelectedInsp(null)}>
-          <div style={{ ...s.card, maxWidth: 520, width: "100%", maxHeight: "90vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <h2 style={{ margin: 0, fontSize: 18 }}>
-                {selectedInsp.result === "Scheduled" ? "Update Inspection" : "Inspection Details"}
-              </h2>
-              <button style={{ background: "none", border: "none", fontSize: 20, cursor: "pointer", color: T.text }} onClick={() => setSelectedInsp(null)}>×</button>
+          {sum.missingNotes.length > 0 && (
+            <div style={{ ...s.card, borderLeft: `3px solid ${T.danger}` }}>
+              <div style={{ fontWeight: 700, marginBottom: 6 }}>{sum.missingNotes.length} finding{sum.missingNotes.length === 1 ? " needs" : "s need"} a note</div>
+              <div style={{ fontSize: 13, color: T.muted, marginBottom: 10 }}>{sum.missingNotes.map(i => `${i.section}: ${i.text}`).join(" · ")}</div>
+              <button style={s.btn("ghost")} onClick={() => { setOpenSec(form.sections.findIndex(sec => sec.items.some(i => i.key === sum.missingNotes[0].key))); setStep("fill"); }}>Go back and describe</button>
             </div>
+          )}
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16, fontSize: 14 }}>
-              <div><span style={{ color: T.dim }}>Unit:</span> <strong>{selectedInsp.unit}</strong></div>
-              <div><span style={{ color: T.dim }}>Category:</span> <strong>{selectedInsp.category}</strong></div>
-              <div><span style={{ color: T.dim }}>Date:</span> <strong>{selectedInsp.date}{selectedInsp.timeWindow ? ` · ${selectedInsp.timeWindow}` : ""}</strong></div>
-              <div><span style={{ color: T.dim }}>Inspector:</span> <strong>{selectedInsp.inspector}</strong></div>
-              <div><span style={{ color: T.dim }}>Current Status:</span> <span style={s.badge(
-                selectedInsp.result === "Pass" ? T.successDim : selectedInsp.result === "Scheduled" ? (T.accentDim || "rgba(99,102,241,0.12)") : T.dangerDim,
-                selectedInsp.result === "Pass" ? T.success : selectedInsp.result === "Scheduled" ? T.accent : T.danger
-              )}>{selectedInsp.result}</span></div>
-            </div>
-
-            {(selectedInsp.result === "Scheduled" || isAdmin) && onUpdate && (
-              <>
-                <div style={{ borderTop: `1px solid ${T.border}`, paddingTop: 16, marginBottom: 12 }}>
-                  <div style={{ fontWeight: 700, marginBottom: 12, fontSize: 15 }}>
-                    {selectedInsp.result === "Scheduled" ? "Complete This Inspection" : "Update Inspection"}
-                  </div>
-                  <div style={{ ...s.grid("1fr 1fr", mobile), marginBottom: 12 }}>
-                    <div>
-                      <label style={s.label}>Result</label>
-                      <select style={{ ...s.mSelect(mobile), width: "100%" }} value={updateForm.result} onChange={e => setUpdateForm(p => ({ ...p, result: e.target.value }))}>
-                        <option value="Pass">Pass</option>
-                        <option value="Fail">Fail</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label style={s.label}>Score (optional)</label>
-                      <input style={s.mInput(mobile)} placeholder="e.g. 14/15" value={updateForm.score} onChange={e => setUpdateForm(p => ({ ...p, score: e.target.value }))} />
-                    </div>
-                  </div>
-                  <div style={{ marginBottom: 12 }}>
-                    <label style={s.label}>Failed Items (comma-separated)</label>
-                    <input style={{ ...s.mInput(mobile), width: "100%", boxSizing: "border-box" }} placeholder="e.g. Smoke detector - dead battery, Paint peeling" value={updateForm.failedItems} onChange={e => setUpdateForm(p => ({ ...p, failedItems: e.target.value }))} />
-                  </div>
-                  <div style={{ marginBottom: 16 }}>
-                    <label style={s.label}>Notes</label>
-                    <textarea style={{ ...s.mInput(mobile), width: "100%", boxSizing: "border-box", minHeight: 60, fontFamily: "inherit", resize: "vertical" }} placeholder="Inspection notes..." value={updateForm.notes} onChange={e => setUpdateForm(p => ({ ...p, notes: e.target.value }))} />
-                  </div>
-                  <div style={{ display: "flex", gap: 10 }}>
-                    <button style={s.btn()} onClick={() => {
-                      onUpdate(selectedInsp.id, {
-                        result: updateForm.result,
-                        score: updateForm.score || null,
-                        failedItems: updateForm.failedItems ? updateForm.failedItems.split(",").map(s => s.trim()).filter(Boolean) : [],
-                        notes: updateForm.notes,
-                        date: selectedInsp.result === "Scheduled" ? todayPT() : selectedInsp.date,
-                      });
-                      setSelectedInsp(null);
-                      showSuccess(selectedInsp.result === "Scheduled" ? "Inspection completed!" : "Inspection updated!");
-                    }}>
-                      {selectedInsp.result === "Scheduled" ? "Mark Complete" : "Save Changes"}
-                    </button>
-                    <button style={s.btn("ghost")} onClick={() => setSelectedInsp(null)}>Cancel</button>
-                    {onDelete && <button style={{ ...s.btn("ghost"), color: T.danger, marginLeft: "auto" }} onClick={() => { if (confirm("Delete this inspection? This cannot be undone.")) { onDelete(selectedInsp.id); setSelectedInsp(null); showSuccess("Inspection deleted"); } }}>Delete</button>}
-                  </div>
-                </div>
-              </>
+          <div style={s.card}>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>{type === "move_in" ? "Summary" : "Findings"}</div>
+            {sum.flagged.length === 0 && <div style={{ fontSize: 14, color: T.muted }}>{type === "move_in" ? "Nothing was marked Poor." : "No problems found."}</div>}
+            {sum.resident.length > 0 && (
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: T.warn, marginBottom: 4 }}>For the resident to take care of ({sum.resident.length})</div>
+                {sum.resident.map(i => <div key={i.key} style={{ fontSize: 14, padding: "4px 0" }}>{i.section}: <strong>{i.text}</strong>{i.notes ? <span style={{ color: T.muted }}> — {i.notes}</span> : null}</div>)}
+              </div>
             )}
-
-            {selectedInsp.result !== "Scheduled" && !isAdmin && (
-              <div style={{ borderTop: `1px solid ${T.border}`, paddingTop: 16 }}>
-                {Array.isArray(selectedInsp.failedItems) && selectedInsp.failedItems.length > 0 && (
-                  <div style={{ marginBottom: 12 }}>
-                    <div style={{ fontWeight: 600, fontSize: 13, color: T.danger, marginBottom: 6 }}>Failed Items</div>
-                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
-                      {selectedInsp.failedItems.map((item, i) => <li key={i} style={{ marginBottom: 4 }}>{item}</li>)}
-                    </ul>
-                  </div>
-                )}
-                {selectedInsp.notes && (
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: 13, color: T.dim, marginBottom: 6 }}>Notes</div>
-                    <div style={{ fontSize: 13 }}>{selectedInsp.notes}</div>
-                  </div>
-                )}
+            {sum.repair.length > 0 && (
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: T.info, marginBottom: 4 }}>{editing ? "Repairs noted" : "Create a maintenance request for"} ({sum.repair.length})</div>
+                {sum.repair.map(i => (
+                  <label key={i.key} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 14, padding: "6px 0", cursor: editing ? "default" : "pointer" }}>
+                    {!editing && <input type="checkbox" style={{ marginTop: 3 }} checked={!skipRequest[i.key]} onChange={e => setSkipRequest(p => ({ ...p, [i.key]: !e.target.checked }))} />}
+                    <span>{i.section}: <strong>{i.text}</strong>{i.notes ? <span style={{ color: T.muted }}> — {i.notes}</span> : null}</span>
+                  </label>
+                ))}
               </div>
             )}
           </div>
+
+          <div style={s.card}>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>Sign-off</div>
+            <div style={{ ...s.grid("1fr 1fr", mobile), marginBottom: 14 }}>
+              <div>
+                <label style={s.label}>Inspection carried out by</label>
+                <select style={{ ...s.mSelect(mobile), width: "100%" }} value={signoff.inspector} onChange={e => setSign("inspector", e.target.value)}>
+                  <option value="">Select…</option>
+                  {[...new Set([...inspectorOptions, signoff.inspector].filter(Boolean))].map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={s.label}>Was the resident present?</label>
+                <div style={{ display: "flex", gap: 8 }}>
+                  {["Yes", "No"].map(v => (
+                    <button key={v} onClick={() => setSign("residentPresent", v)} style={{ flex: 1, minHeight: mobile ? 44 : 38, borderRadius: T.radiusSm, cursor: "pointer", fontFamily: "inherit", fontWeight: 600, fontSize: 14, border: `1px solid ${signoff.residentPresent === v ? T.accent : T.border}`, background: signoff.residentPresent === v ? T.accent : T.surface, color: signoff.residentPresent === v ? T.white : T.text }}>{v}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            {signoff.residentPresent === "Yes" && (type === "move_in" ? (
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ fontSize: 13, color: T.muted, marginBottom: 8 }}>Hand the device to the resident. By typing their name they confirm they walked through the home and this report describes its condition at move-in.</div>
+                <SignaturePad mobile={mobile} label={`Resident signature${resident ? ` (${resident.name})` : ""}`} value={signoff.residentName || ""} onChange={v => setSign("residentName", v)} />
+              </div>
+            ) : (
+              <div style={{ marginBottom: 14 }}>
+                <label style={s.label}>Resident’s name (optional)</label>
+                <input style={{ ...s.mInput(mobile), width: "100%" }} value={signoff.residentName || ""} onChange={e => setSign("residentName", e.target.value)} placeholder={resident?.name || ""} />
+              </div>
+            ))}
+            <label style={s.label}>Overall comments</label>
+            <textarea style={{ ...s.mInput(mobile), width: "100%", minHeight: 70, fontFamily: "inherit", resize: "vertical" }} value={signoff.comments || ""} onChange={e => setSign("comments", e.target.value)} placeholder="Anything else worth recording. The resident can read this." />
+            {resident && !editing && (
+              <label style={{ fontSize: 14, display: "flex", gap: 8, alignItems: "center", cursor: "pointer", marginTop: 14 }}>
+                <input type="checkbox" checked={tellResident} onChange={e => setTellResident(e.target.checked)} /> Tell the resident the report is ready in HomeBase
+              </label>
+            )}
+          </div>
+
+          {signProblem && blanks === 0 && sum.missingNotes.length === 0 && <div style={{ fontSize: 14, color: T.warn, marginBottom: 10 }}>{signProblem}</div>}
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button style={{ ...s.btn(), opacity: blocked || busy ? 0.5 : 1 }} disabled={blocked || busy} onClick={finish}>{busy ? "Saving…" : editing ? "Save corrections" : "Complete inspection"}</button>
+            <button style={s.btn("ghost")} onClick={() => setStep("fill")}>Back to the checklist</button>
+            {!editing && <button style={s.btn("ghost")} onClick={async () => { if (await saveNow()) onClose(); }}>Save and close</button>}
+          </div>
         </div>
       )}
+    </div>
+  );
+};
 
-      {/* Procedures tab */}
-      {tab === "Checklists" && (() => {
-        const RV_PROCEDURE = {
-          id: "PROC-RV-2025",
-          name: "Annual RV Inspection Form",
-          nameSp: "Inspección de RVS",
-          year: 2025,
-          sections: [
-            { name: "Exterior", items: [
-              { text: "Exterior door closes correctly", type: "yesNoNa" },
-              { text: "General Appearance - Detail Issues", type: "text" },
-              { text: "Images: Front, Sides, Back, Note issues", type: "photo" },
-              { text: "Appearance of Logos, Decals & Panels", type: "text" },
-              { text: "No structural problems apparent", type: "yesNoNa" },
-              { text: "Bumpers Ok", type: "yesNoNa" },
-              { text: "Door, screen door and latches work", type: "yesNoNa" },
-              { text: "Door Images", type: "photo" },
-              { text: "Compartments close and seal", type: "text" },
-              { text: "Compartment Images", type: "photo" },
-              { text: "Rubber roofing condition", type: "text" },
-              { text: "Roof condition Details", type: "text" },
-              { text: "Roof + joint sealants ok, skylight cover", type: "yesNoNa" },
-              { text: "Antenna and AC cover Ok", type: "yesNoNa" },
-              { text: "Stair, bumpers, caps", type: "text" },
-              { text: "Status of Stair up and down", type: "photo" },
-              { text: "Slide-out leak test", type: "text" },
-            ]},
-            { name: "Chassis", items: [
-              { text: "Lights, blinkers, plate lights", type: "text" },
-              { text: "Tire condition & Side Wall", type: "text" },
-              { text: "Tire pressure adjusted to (psi)", type: "text" },
-              { text: "Visual Inspection Axle", type: "text" },
-              { text: "Bolts tightened to spec", type: "yesNoNa" },
-              { text: "Spare tire condition", type: "text" },
-              { text: "Stabilizer Jack Condition", type: "text" },
-              { text: "Underbelly in good shape, no missing parts", type: "yesNoNa" },
-              { text: "Tow plug", type: "text" },
-            ]},
-            { name: "Gas", items: [
-              { text: "Complete gas line leak test", type: "text" },
-              { text: "Gas Regulator checked & adjusted", type: "yesNoNa" },
-              { text: "Purged tanks", type: "yesNoNa" },
-              { text: "Pilots work correctly", type: "yesNoNa" },
-              { text: "Gas leak detector works correctly", type: "yesNoNa" },
-              { text: "Heat, Fan & Thermostat working condition", type: "text" },
-              { text: "Water heater, stove, oven, refrigerator working on gas mode", type: "text" },
-              { text: "Exterior grill works, hose in place", type: "yesNoNa" },
-            ]},
-            { name: "12V Systems", items: [
-              { text: "Batteries present, clean & tight connections", type: "yesNoNa" },
-              { text: "Battery charge test passed", type: "text" },
-              { text: "Interior & Exterior Light Condition", type: "text" },
-              { text: "Stove overhead fan working properly", type: "yesNoNa" },
-              { text: "Interior fan working properly", type: "yesNoNa" },
-              { text: "Refrigerator works on 12V", type: "yesNoNa" },
-              { text: "Inverter, Fuses, Breakers working properly", type: "text" },
-              { text: "Monitor panel working correctly", type: "text" },
-            ]},
-            { name: "110V Systems", items: [
-              { text: "Inverter, Fuses, Breakers in good condition", type: "text" },
-              { text: "Powers AC, TV, Fridge, Microwave, Outlets correctly", type: "text" },
-              { text: "Interior & Exterior Lights", type: "text" },
-              { text: "Connector & Adaptor", type: "yesNoNa" },
-              { text: "Power Inverter", type: "yesNoNa" },
-            ]},
-            { name: "Entertainment", items: [
-              { text: "TVs working, remote present & working", type: "text" },
-              { text: "DVD/Stereo & Speakers working correctly", type: "text" },
-              { text: "Radio/CD player", type: "yesNoNa" },
-              { text: "Exterior: stereo, satellite port ok", type: "yesNoNa" },
-              { text: "Antenna works correctly", type: "yesNoNa" },
-              { text: "Awning in correct working order", type: "yesNoNa" },
-            ]},
-            { name: "Plumbing", items: [
-              { text: "Pressurize fresh water system, check valve", type: "yesNoNa" },
-              { text: "Black and Grey Water tanks clean and empty", type: "text" },
-              { text: "Freshwater Tank full", type: "yesNoNa" },
-              { text: "Black & Greywater tank valves in working order", type: "yesNoNa" },
-              { text: "Water pump working correctly", type: "yesNoNa" },
-              { text: "Shower, Sink, shower pan - no leaks", type: "yesNoNa" },
-              { text: "Faucets, showers, sinks working", type: "text" },
-              { text: "Low-point drain works", type: "yesNoNa" },
-              { text: "Toilet works properly, no leaks", type: "text" },
-              { text: "P-trap and plumbing vent ok", type: "yesNoNa" },
-              { text: "Water filter ok", type: "yesNoNa" },
-            ]},
-            { name: "Interior", items: [
-              { text: "Condition in walls, flooring, ceiling", type: "text" },
-              { text: "No leaks in slide-out, windows, or bedroom", type: "text" },
-              { text: "Key set complete", type: "yesNoNa" },
-              { text: "Manual in unit", type: "yesNoNa" },
-              { text: "Kitchen counter condition", type: "text" },
-              { text: "Curtains work properly", type: "yesNoNa" },
-              { text: "Bedroom closet doors, panels work properly", type: "text" },
-              { text: "Cabinets and closets close well", type: "text" },
-              { text: "Slide-out works and seals room correctly", type: "text" },
-              { text: "Windows and screens work correctly", type: "text" },
-              { text: "All vents work correctly", type: "yesNoNa" },
-              { text: "Emergency Exit works correctly", type: "yesNoNa" },
-              { text: "Smoke detector, CO detector, gas leak detector work properly", type: "text" },
-              { text: "Extinguisher ok", type: "text" },
-              { text: "Bunks, beds and sofas in working order", type: "text" },
-              { text: "Beds structurally sound", type: "text" },
-              { text: "Drawers (alignment and latches work)", type: "text" },
-              { text: "Bed and Table kit works", type: "text" },
-              { text: "Bed supports", type: "yesNoNa" },
-              { text: "Wall condensation", type: "text" },
-              { text: "Under mattress humidity ok", type: "text" },
-              { text: "Mold inspection", type: "text" },
-              { text: "Screws in windows and outlets", type: "yesNoNa" },
-              { text: "Outlets in good condition", type: "yesNoNa" },
-            ]},
-          ],
-        };
-
-        const QUARTERLY_PROCEDURE = {
-          id: "PROC-QPM-2025",
-          name: "Quarterly Preventive Maintenance",
-          nameSp: "Mantenimiento Preventivo - Quarterly",
-          year: 2025,
-          sections: [
-            { name: "RV Leveling", items: [
-              { text: "Level the RV for proper operation", type: "passFlagFail" },
-            ]},
-            { name: "Roof & Seals Inspection", items: [
-              { text: "Check roof for water leaks", type: "passFlagFail" },
-              { text: "Check slide-out for water leaks", type: "passFlagFail" },
-              { text: "Check windows for water leaks", type: "passFlagFail" },
-              { text: "Inspect seals and gaskets for water leaks", type: "passFlagFail" },
-              { text: "Check storage compartment for water leaks", type: "passFlagFail" },
-            ]},
-            { name: "Lubrication", items: [
-              { text: "Door lubrication", type: "passFlagFail" },
-              { text: "Lock lubrication", type: "passFlagFail" },
-            ]},
-            { name: "LP Gas System", items: [
-              { text: "Propane tank check and leak inspection", type: "passFlagFail" },
-              { text: "Gas regulator checked and adjusted", type: "passFlagFail" },
-              { text: "Stove/oven - pilots work correctly", type: "passFlagFail" },
-              { text: "Heating works correctly", type: "passFlagFail" },
-              { text: "Water heater works correctly", type: "passFlagFail" },
-              { text: "Refrigerator works on gas, 110V, 12V", type: "passFlagFail" },
-            ]},
-            { name: "Water System", items: [
-              { text: "Check city water pressure", type: "passFlagFail" },
-              { text: "Check cold water lines", type: "passFlagFail" },
-              { text: "Check hot water lines", type: "passFlagFail" },
-              { text: "Sink works properly", type: "passFlagFail" },
-              { text: "Shower works properly", type: "passFlagFail" },
-              { text: "Toilet works properly", type: "passFlagFail" },
-            ]},
-            { name: "Plumbing", items: [
-              { text: "Clean black tank", type: "passFlagFail" },
-              { text: "Grey and black water outlet valves work properly", type: "passFlagFail" },
-              { text: "Sink drain works properly", type: "passFlagFail" },
-              { text: "Bathtub drain works properly", type: "passFlagFail" },
-              { text: "Kitchen sink drain works properly", type: "passFlagFail" },
-            ]},
-            { name: "Safety & First Aid", items: [
-              { text: "Smoke detector works properly", type: "passFlagFail" },
-              { text: "Fire extinguisher is in good condition", type: "passFlagFail" },
-              { text: "Carbon monoxide detector works properly", type: "passFlagFail" },
-              { text: "Check walls for mold", type: "passFlagFail" },
-            ]},
-            { name: "Electrical Systems", items: [
-              { text: "110V systems work correctly: microwave, TV, AC, outlets", type: "passFlagFail" },
-              { text: "Check converter, fuses, breakers", type: "passFlagFail" },
-              { text: "110V connector and adapter", type: "passFlagFail" },
-            ]},
-          ],
-        };
-
-        // Auto-generate fillable templates from each active category — the
-        // checklist items become yes/no/N/A line items so staff can run
-        // them on a real inspection (not just view in the Categories tab).
-        const CATEGORY_PROCEDURES = DEFAULT_UNIT_INSPECTION_CATEGORIES
-          .filter(c => c.active)
-          .map(c => ({
-            id: `PROC-CAT-${c.id}`,
-            name: `${c.name} Checklist`,
-            nameSp: "",
-            year: new Date().getFullYear(),
-            frequency: c.frequency,
-            scoring: c.scoring,
-            description: c.description,
-            sections: [{
-              name: c.name,
-              items: c.checklist.map(text => ({ text, type: "yesNoNa" })),
-            }],
-          }));
-        // Custom templates stored in the inspection_templates table —
-        // editable in the UI (modal below). Filtered to active=true so
-        // disabled ones disappear from the picker but stay in the DB.
-        const CUSTOM_TEMPLATES = (inspectionTemplates || [])
-          .filter(t => t.active !== false)
-          .map(t => ({
-            id: t.id,
-            code: t.id,
-            _uuid: t._uuid,
-            name: t.name,
-            description: t.description || '',
-            frequency: t.frequency || '',
-            scoring: t.scoring || 'yesNoNa',
-            sections: t.sections || [],
-            custom: true,
-          }));
-        const ALL_PROCEDURES = [...CUSTOM_TEMPLATES, ...CATEGORY_PROCEDURES, RV_PROCEDURE, QUARTERLY_PROCEDURE]
-          .filter(p => p.custom || !hiddenBuiltins.includes(p.id));
-        const lookupId = activeChecklist?.procedureId || viewingChecklist?.procedureId;
-        const currentProc = lookupId
-          ? ALL_PROCEDURES.find(p => p.id === lookupId) || RV_PROCEDURE
-          : RV_PROCEDURE;
-
-        const totalItems = currentProc.sections.reduce((sum, sec) => sum + sec.items.length, 0);
-        const resp = activeChecklist?.responses || {};
-        const answeredCount = Object.keys(resp).filter(k => resp[k]?.value).length;
-        const failedCount = Object.values(resp).filter(r => r.value === "No" || r.value === "Fail").length;
-        const progressPct = totalItems > 0 ? Math.round((answeredCount / totalItems) * 100) : 0;
-
-        const setResp = (key, field, val) => {
-          setActiveChecklist(prev => ({
-            ...prev,
-            responses: { ...prev.responses, [key]: { ...(prev.responses[key] || {}), [field]: val } }
-          }));
-        };
-
-        return (
+// ── Scheduling (or starting straight away) ──
+const InspectionScheduleForm = ({ mobile, units, residents, prefill, inspectorOptions, defaultInspector, onCancel, onSubmit }) => {
+  const [f, setF] = useState(() => ({ type: prefill?.type || "", unitId: prefill?.unitId || "", residentId: prefill?.residentId || "", date: addDays(todayPT(), 2), timeWindow: "", inspector: defaultInspector || inspectorOptions[0] || "", notify: true }));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const unit = units.find(u => u._uuid === f.unitId) || null;
+  const occupants = unit ? residents.filter(r => r.unitId === unit._uuid && (r.status || "active") === "active") : [];
+  const resident = occupants.find(r => r._uuid === f.residentId) || (occupants.length === 1 ? occupants[0] : null);
+  const isRv = !!unit && (unit.is_rv || unit.unit_type === "rv");
+  const shortNotice = f.notify && resident && f.date && f.date < addDays(todayPT(), 1);
+  const submit = async (startNow) => {
+    if (!f.type) { setError("Choose the kind of inspection."); return; }
+    if (!unit) { setError("Choose the unit."); return; }
+    if (!startNow && !f.date) { setError("Choose a date."); return; }
+    if (occupants.length > 1 && !resident) { setError("Choose which resident this inspection is for."); return; }
+    if (f.type === "move_in" && !resident) { setError("A move-in inspection needs a resident. Add the resident to this unit first."); return; }
+    setError(""); setBusy(true);
+    try { await onSubmit({ ...f, residentId: resident?._uuid || "" }, startNow); }
+    catch (err) { setError(err.message || "Could not save the inspection."); setBusy(false); }
+  };
+  return (
+    <div style={s.card}>
+      <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 14 }}>New inspection</div>
+      <label style={s.label}>Kind of inspection</label>
+      <div style={{ display: "grid", gridTemplateColumns: mobile ? "1fr" : "1fr 1fr", gap: 10, marginBottom: 16 }}>
+        {INSPECTION_TYPES.map(t => {
+          const on = f.type === t.id;
+          return (
+            <button key={t.id} onClick={() => setF(p => ({ ...p, type: t.id }))} style={{ textAlign: "left", padding: "12px 14px", borderRadius: T.radiusSm, cursor: "pointer", fontFamily: "inherit", color: T.text, border: `1px solid ${on ? T.accent : T.border}`, background: on ? T.accentDim : T.surface, boxShadow: on ? `inset 0 0 0 1px ${T.accent}` : "none" }}>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>{on ? "● " : "○ "}{t.label}</div>
+              <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{t.blurb}</div>
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ ...s.grid("1fr 1fr", mobile), marginBottom: 14 }}>
+        <div>
+          <label style={s.label}>Unit</label>
+          <select style={{ ...s.mSelect(mobile), width: "100%" }} value={f.unitId} onChange={e => setF(p => ({ ...p, unitId: e.target.value, residentId: "" }))}>
+            <option value="">Select unit…</option>
+            {units.map(u => {
+              const occ = residents.filter(r => r.unitId === u._uuid && (r.status || "active") === "active");
+              return <option key={u._uuid} value={u._uuid}>{u.propertyName ? `${u.propertyName} — ` : ""}Unit {u.number} — {occ.length ? occ.map(r => r.name).join(", ") : "Vacant"}</option>;
+            })}
+          </select>
+        </div>
+        {occupants.length > 1 && (
           <div>
-            {/* Start new checklist or show active */}
-            {!activeChecklist && !viewingChecklist && (
-              <div>
-                {isAdmin && (
-                  <div style={{ ...s.card, marginBottom: 16 }}>
-                    <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Start New Inspection Checklist</div>
-                    <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 14 }}>
-                      <div style={{ flex: 1, minWidth: 150 }}>
-                        <label style={s.label}>Procedure</label>
-                        <select id="proc-type" style={{ ...s.mSelect(mobile), width: "100%" }}>
-                          {ALL_PROCEDURES.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                        </select>
-                      </div>
-                      <div style={{ flex: 1, minWidth: 150 }}>
-                        <label style={s.label}>Unit</label>
-                        <select id="proc-unit" style={{ ...s.mSelect(mobile), width: "100%" }}>
-                          <option value="">Select unit...</option>
-                          {unitOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        </select>
-                      </div>
-                      <div style={{ flex: 1, minWidth: 150 }}>
-                        <label style={s.label}>Inspector</label>
-                        <select id="proc-inspector" style={{ ...s.mSelect(mobile), width: "100%" }}>
-                          {inspectorOptions.map(n => <option key={n} value={n}>{n}</option>)}
-                          <option value="External Vendor">External Vendor</option>
-                        </select>
-                      </div>
-                      <div style={{ flex: 1, minWidth: 150 }}>
-                        <label style={s.label}>Date</label>
-                        <input id="proc-date" type="date" defaultValue={todayPT()} style={{ ...s.mInput(mobile), width: "100%" }} />
-                      </div>
-                    </div>
-                    <button style={s.btn()} onClick={() => {
-                      const procedureId = document.getElementById("proc-type").value;
-                      const unit = document.getElementById("proc-unit").value;
-                      const inspector = document.getElementById("proc-inspector").value;
-                      const date = document.getElementById("proc-date").value;
-                      if (!unit) { showSuccess("Please select a unit"); return; }
-                      const proc = ALL_PROCEDURES.find(p => p.id === procedureId) || ALL_PROCEDURES[0];
-                      setActiveChecklist({ id: `CL-${Date.now()}`, unit, inspector, date, procedure: proc.name, procedureId: proc.id, responses: {} });
-                    }}>Start Checklist</button>
-                  </div>
-                )}
-
-                {/* Available templates */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "20px 0 10px" }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: T.muted }}>Available Templates ({ALL_PROCEDURES.length})</div>
-                  {isAdmin && onSaveTemplate && (
-                    <button style={{ ...s.btn(), fontSize: 13 }} onClick={() => setTemplateEditor({ code: null, name: "", description: "", frequency: "Annual", scoring: "yesNoNa", sections: [{ name: "Items", items: [{ text: "", type: "yesNoNa" }] }] })}>+ Create Template</button>
-                  )}
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: mobile ? "1fr" : "1fr 1fr", gap: 12 }}>
-                  {ALL_PROCEDURES.map(proc => {
-                    const procItems = proc.sections.reduce((sum, sec) => sum + sec.items.length, 0);
-                    const freq = proc.frequency || (proc.id.includes("QPM") ? "Quarterly" : "Annual");
-                    const isCustom = !!proc.custom;
-                    return (
-                      <div key={proc.id} style={{ ...s.card, marginBottom: 0, borderLeft: isCustom ? `3px solid ${T.accent}` : undefined }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8, gap: 8 }}>
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, fontSize: 15 }}>{proc.name}</div>
-                            {proc.description && <div style={{ color: T.muted, fontSize: 13, marginTop: 2 }}>{proc.description}</div>}
-                            {proc.nameSp && <div style={{ color: T.dim, fontSize: 13, fontStyle: "italic", marginTop: 2 }}>{proc.nameSp}</div>}
-                          </div>
-                          <span style={s.badge(isCustom ? T.accentDim : T.successDim, isCustom ? T.accent : T.success)}>{isCustom ? "Custom" : "Active"}</span>
-                        </div>
-                        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 13, marginBottom: 10 }}>
-                          <span style={{ color: T.dim }}>{procItems} items</span>
-                          <span style={{ color: T.dim }}>· {freq}</span>
-                          {proc.scoring && <span style={{ color: T.dim }}>· {proc.scoring}</span>}
-                        </div>
-                        {isAdmin && (
-                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                            <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => {
-                              const procSel = document.getElementById("proc-type");
-                              if (procSel) { procSel.value = proc.id; procSel.scrollIntoView({ behavior: "smooth", block: "center" }); }
-                            }}>Use this template</button>
-                            {onSaveTemplate && (
-                              <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setTemplateEditor({
-                                code: isCustom ? proc.code : null,            // null → save creates a new row
-                                name: isCustom ? proc.name : `${proc.name} (custom)`,
-                                description: proc.description || "",
-                                frequency: proc.frequency || "",
-                                scoring: proc.scoring || "yesNoNa",
-                                sections: JSON.parse(JSON.stringify(proc.sections || [])),
-                                isBuiltin: !isCustom,
-                              })}>{isCustom ? "Edit" : "Edit / Duplicate"}</button>
-                            )}
-                            <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px", color: T.danger }} onClick={async () => {
-                              if (isCustom) {
-                                if (!onDeleteTemplate) return;
-                                if (!confirm(`Delete the "${proc.name}" template? Completed checklists using it will keep their data.`)) return;
-                                try { await onDeleteTemplate(proc.code); showSuccess("Template deleted"); }
-                                catch (err) { showSuccess("Error: " + err.message); }
-                              } else {
-                                if (!confirm(`Hide the built-in "${proc.name}" template? You can restore it from Settings later.`)) return;
-                                setHiddenBuiltins(prev => prev.includes(proc.id) ? prev : [...prev, proc.id]);
-                                showSuccess("Template hidden");
-                              }
-                            }}></button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Hidden built-in templates — admins can restore them */}
-                {isAdmin && hiddenBuiltins.length > 0 && (
-                  <div style={{ marginTop: 16, padding: 12, background: T.bg, borderRadius: T.radiusSm, fontSize: 13 }}>
-                    <div style={{ fontWeight: 600, marginBottom: 8, color: T.muted }}>Hidden built-in templates ({hiddenBuiltins.length})</div>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                      {hiddenBuiltins.map(id => {
-                        // Look up the original built-in by id to display a name
-                        const all = [...CATEGORY_PROCEDURES, RV_PROCEDURE, QUARTERLY_PROCEDURE];
-                        const found = all.find(p => p.id === id);
-                        return (
-                          <span key={id} style={{ ...s.badge(T.dimLight, T.muted), display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 10px" }}>
-                            {found?.name || id}
-                            <button onClick={() => setHiddenBuiltins(prev => prev.filter(x => x !== id))} style={{ background: "none", border: "none", color: T.accent, cursor: "pointer", padding: 0, fontSize: 13, fontWeight: 600 }}>↺ Restore</button>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Completed checklists history */}
-                {savedChecklists.length > 0 && (
-                  <div style={s.card}>
-                    <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Completed Checklists ({savedChecklists.length})</div>
-                    <table style={s.table}>
-                      <thead><tr>{["Date", "Unit", "Procedure", "Inspector", "Result", ""].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
-                      <tbody>
-                        {savedChecklists.map(cl => {
-                          const resultColor = cl.overallResult === "Pass" ? T.success : cl.overallResult === "Fail" ? T.danger : T.warn;
-                          const resultBg = cl.overallResult === "Pass" ? T.successDim : cl.overallResult === "Fail" ? T.dangerDim : T.warnDim;
-                          return (
-                            <tr key={cl.id || cl._uuid} style={{ cursor: "pointer" }} onClick={() => setViewingChecklist(cl)}>
-                              <td style={s.td}>{cl.date}</td>
-                              <td style={s.td}><strong>{cl.unit}</strong></td>
-                              <td style={s.td}><span style={{ fontSize: 13 }}>{cl.procedure}</span></td>
-                              <td style={s.td}>{cl.inspector}</td>
-                              <td style={s.td}><span style={s.badge(resultBg, resultColor)}>{cl.overallResult || "Complete"}</span></td>
-                              <td style={s.td}><button style={s.btn("ghost")}>View</button></td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* View completed checklist */}
-            {viewingChecklist && (
-              <div>
-                <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
-                  <button style={s.btn("ghost")} onClick={() => setViewingChecklist(null)}>&larr; Back to Procedures</button>
-                  {isAdmin && !editingChecklist && (
-                    <button style={s.btn()} onClick={() => {
-                      setActiveChecklist({ ...viewingChecklist, procedureId: viewingChecklist.procedureId });
-                      setEditingChecklist(true);
-                      setViewingChecklist(null);
-                    }}>Edit Checklist</button>
-                  )}
-                </div>
-                <div style={s.card}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 17 }}>{viewingChecklist.procedure}</div>
-                      <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>Unit {viewingChecklist.unit} &middot; {viewingChecklist.inspector} &middot; {viewingChecklist.date}</div>
-                    </div>
-                    <span style={s.badge(T.successDim, T.success)}>{viewingChecklist.overallResult || "Complete"}</span>
-                  </div>
-                  {currentProc.sections.map((sec, si) => {
-                    const secItems = sec.items.map((item, ii) => ({ ...item, key: `${si}-${ii}`, response: viewingChecklist.responses[`${si}-${ii}`] }));
-                    const secFailed = secItems.filter(i => i.response?.value === "No" || i.response?.value === "Fail").length;
-                    return (
-                      <details key={si} open={secFailed > 0} style={{ marginBottom: 8, borderRadius: T.radiusSm, border: `1px solid ${secFailed > 0 ? T.danger : T.border}`, overflow: "hidden" }}>
-                        <summary style={{ padding: "10px 14px", cursor: "pointer", fontWeight: 600, fontSize: 14, background: T.cardBg, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <span>{sec.name}</span>
-                          <span style={{ fontSize: 13 }}>
-                            {secFailed > 0 && <span style={{ ...s.badge(T.dangerDim, T.danger), marginRight: 8 }}>{secFailed} failed</span>}
-                            <span style={{ color: T.muted }}>{sec.items.length} items</span>
-                          </span>
-                        </summary>
-                        <div style={{ padding: "8px 0" }}>
-                          {secItems.map(item => (
-                            <div key={item.key} style={{ padding: "8px 14px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, background: item.response?.value === "No" || item.response?.value === "Fail" ? T.dangerDim : "transparent" }}>
-                              <div style={{ flex: 1, fontSize: 13 }}>{item.text}</div>
-                              <div style={{ textAlign: "right", minWidth: 80 }}>
-                                {item.response?.value ? (
-                                  <span style={s.badge(
-                                    item.response.value === "Yes" || item.response.value === "Ok" || item.response.value === "Pass" ? T.successDim : item.response.value === "N/A" || item.response.value === "Flag" ? T.warnDim : T.dangerDim,
-                                    item.response.value === "Yes" || item.response.value === "Ok" || item.response.value === "Pass" ? T.success : item.response.value === "N/A" || item.response.value === "Flag" ? T.warn : T.danger
-                                  )}>{item.response.value}</span>
-                                ) : <span style={{ fontSize: 13, color: T.dim }}>--</span>}
-                                {item.response?.notes && <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>{item.response.notes}</div>}
-                                {(item.response?.attachments || []).length > 0 && (
-                                  <div style={{ marginTop: 4, display: "flex", flexDirection: "column", gap: 2, alignItems: "flex-end" }}>
-                                    {item.response.attachments.map((att, ai) => (
-                                      <a key={ai} href="#" onClick={async e => {
-                                        e.preventDefault();
-                                        try {
-                                          const url = await getInspectionAttachmentUrl(att.path);
-                                          if (url) window.open(url, "_blank");
-                                        } catch (err) {}
-                                      }} style={{ fontSize: 13, color: T.accent, textDecoration: "underline" }}>{att.name}</a>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </details>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Active checklist — fill it out */}
-            {activeChecklist && (
-              <div>
-                {/* Progress header */}
-                <div style={{ ...s.card, marginBottom: 16 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 16 }}>{currentProc.name}</div>
-                      <div style={{ fontSize: 13, color: T.muted }}>Unit {activeChecklist.unit} &middot; {activeChecklist.inspector} &middot; {activeChecklist.date}</div>
-                    </div>
-                    <div style={{ textAlign: "right" }}>
-                      <div style={{ fontWeight: 700, fontSize: 20, color: progressPct === 100 ? T.success : T.accent }}>{progressPct}%</div>
-                      <div style={{ fontSize: 13, color: T.muted }}>{answeredCount}/{totalItems} items</div>
-                    </div>
-                  </div>
-                  <div style={{ background: T.border, borderRadius: 4, height: 8, overflow: "hidden" }}>
-                    <div style={{ background: progressPct === 100 ? T.success : T.accent, height: "100%", width: `${progressPct}%`, transition: "width 0.3s", borderRadius: 4 }} />
-                  </div>
-                  {failedCount > 0 && <div style={{ fontSize: 13, color: T.danger, marginTop: 6, fontWeight: 600 }}>{failedCount} item{failedCount !== 1 ? "s" : ""} failed</div>}
-                </div>
-
-                {/* Sections */}
-                {currentProc.sections.map((sec, si) => {
-                  const secAnswered = sec.items.filter((_, ii) => resp[`${si}-${ii}`]?.value).length;
-                  const secFailed = sec.items.filter((_, ii) => resp[`${si}-${ii}`]?.value === "No" || resp[`${si}-${ii}`]?.value === "Fail").length;
-                  return (
-                    <details key={si} style={{ marginBottom: 8, borderRadius: T.radiusSm, border: `1px solid ${secFailed > 0 ? T.danger : secAnswered === sec.items.length ? T.success : T.border}`, overflow: "hidden" }}>
-                      <summary style={{ padding: "12px 14px", cursor: "pointer", fontWeight: 600, fontSize: 14, background: T.cardBg, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span>{sec.name}</span>
-                        <span style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
-                          {secFailed > 0 && <span style={s.badge(T.dangerDim, T.danger)}>{secFailed} failed</span>}
-                          <span style={{ color: secAnswered === sec.items.length ? T.success : T.muted, fontWeight: secAnswered === sec.items.length ? 700 : 400 }}>
-                            {secAnswered}/{sec.items.length}
-                          </span>
-                        </span>
-                      </summary>
-                      <div style={{ padding: 0 }}>
-                        {sec.items.map((item, ii) => {
-                          const key = `${si}-${ii}`;
-                          const r = resp[key] || {};
-                          const isFailed = r.value === "No" || r.value === "Fail" || r.value === "Flag";
-                          return (
-                            <div key={ii} style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}`, background: isFailed ? T.dangerDim : r.value ? "transparent" : "transparent" }}>
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: r.value || item.type === "text" || item.type === "photo" ? 8 : 0 }}>
-                                <div style={{ flex: 1, fontSize: 13, fontWeight: 500 }}>
-                                  <span style={{ color: T.dim, marginRight: 6 }}>{ii + 1}.</span>
-                                  {item.text}
-                                  <span style={{ marginLeft: 6, fontSize: 13, color: T.muted }}>
-                                    ({item.type === "yesNoNa" ? "Yes/No/N/A" : item.type === "passFlagFail" ? "Pass/Flag/Fail" : item.type === "photo" ? "Photo" : "Detail"})
-                                  </span>
-                                </div>
-                                {(item.type === "yesNoNa" || item.type === "passFlagFail") && (
-                                  <div style={{ display: "flex", gap: 4 }}>
-                                    {(item.type === "passFlagFail" ? ["Pass", "Flag", "Fail"] : ["Yes", "No", "N/A"]).map(opt => (
-                                      <button key={opt} onClick={() => setResp(key, "value", opt)} style={{
-                                        padding: "4px 10px", fontSize: 13, fontWeight: 600, borderRadius: 4, border: `1px solid ${T.border}`, cursor: "pointer",
-                                        background: r.value === opt ? (opt === "Yes" || opt === "Pass" ? T.success : opt === "No" || opt === "Fail" ? T.danger : T.warn) : T.cardBg,
-                                        color: r.value === opt ? "#fff" : T.text,
-                                      }}>{opt}</button>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                              {item.type === "text" && (
-                                <input style={{ ...s.mInput(mobile), width: "100%", boxSizing: "border-box", fontSize: 13 }}
-                                  placeholder="Enter details..."
-                                  value={r.value || ""}
-                                  onChange={e => setResp(key, "value", e.target.value)}
-                                />
-                              )}
-                              {item.type === "photo" && (
-                                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                                  <select style={{ ...s.mSelect(mobile), fontSize: 13 }} value={r.value || ""} onChange={e => setResp(key, "value", e.target.value)}>
-                                    <option value="">Photo status...</option>
-                                    <option value="Ok">Photo captured - Ok</option>
-                                    <option value="Issues noted">Photo captured - Issues noted</option>
-                                    <option value="N/A">N/A</option>
-                                  </select>
-                                </div>
-                              )}
-                              {/* Notes field for every item */}
-                              <input style={{ ...s.mInput(mobile), width: "100%", boxSizing: "border-box", fontSize: 13, marginTop: 6, color: T.muted }}
-                                placeholder="Add notes (optional)..."
-                                value={r.notes || ""}
-                                onChange={e => setResp(key, "notes", e.target.value)}
-                              />
-                              {/* Attachments */}
-                              <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
-                                {(r.attachments || []).map((att, ai) => (
-                                  <div key={ai} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
-                                    <span style={{ color: T.dim }}></span>
-                                    <a href="#" onClick={async e => {
-                                      e.preventDefault();
-                                      try {
-                                        const url = await getInspectionAttachmentUrl(att.path);
-                                        if (url) window.open(url, "_blank");
-                                      } catch (err) { showSuccess("Could not open attachment"); }
-                                    }} style={{ color: T.accent, textDecoration: "underline", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{att.name}</a>
-                                    <button onClick={async () => {
-                                      try { await deleteInspectionAttachment(att.path); } catch (err) {}
-                                      const current = (activeChecklist.responses[key]?.attachments) || [];
-                                      setResp(key, "attachments", current.filter((_, idx) => idx !== ai));
-                                    }} style={{ background: "none", border: "none", color: T.danger, cursor: "pointer", fontSize: 13, padding: 0 }}>✕</button>
-                                  </div>
-                                ))}
-                                <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13, color: T.accent, cursor: "pointer", fontWeight: 600 }}>
-                                  <span>+ Attach file</span>
-                                  <input type="file" style={{ display: "none" }} onChange={async e => {
-                                    const file = e.target.files?.[0];
-                                    e.target.value = "";
-                                    if (!file) return;
-                                    try {
-                                      const att = await uploadInspectionAttachment(file, activeChecklist.id, key);
-                                      const current = (activeChecklist.responses[key]?.attachments) || [];
-                                      setResp(key, "attachments", [...current, att]);
-                                    } catch (err) {
-                                      showSuccess("Upload failed: " + (err.message || "error"));
-                                    }
-                                  }} />
-                                </label>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </details>
-                  );
-                })}
-
-                {/* Actions */}
-                <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
-                  <button style={s.btn()} onClick={async () => {
-                    const result = failedCount > 0 ? "Fail" : "Pass";
-                    try {
-                      if (editingChecklist && activeChecklist._uuid && onUpdateChecklist) {
-                        // Update existing checklist in Supabase
-                        await onUpdateChecklist(activeChecklist._uuid, {
-                          responses: activeChecklist.responses,
-                          overallResult: result,
-                        });
-                        showSuccess("Checklist updated!");
-                      } else if (onSaveChecklist) {
-                        // Save new checklist to Supabase
-                        await onSaveChecklist({
-                          ...activeChecklist,
-                          procedureId: activeChecklist.procedureId || currentProc.id,
-                          procedure: currentProc.name,
-                          overallResult: result,
-                        });
-                        // Also create an inspection record
-                        if (onSchedule) {
-                          const resident = LIVE_RESIDENTS.find(r => r.unit === activeChecklist.unit);
-                          onSchedule({
-                            id: `UI-${Date.now()}`,
-                            unit: activeChecklist.unit,
-                            propertyId: resident?.propertyId || LIVE_PROPERTIES[0]?.id || "wharf",
-                            category: currentProc.name,
-                            date: activeChecklist.date,
-                            inspector: activeChecklist.inspector,
-                            result,
-                            score: `${answeredCount}/${totalItems}`,
-                            failedItems: Object.entries(resp).filter(([, r]) => r.value === "No" || r.value === "Fail" || r.value === "Flag").map(([k]) => {
-                              const [si2, ii2] = k.split("-").map(Number);
-                              return currentProc.sections[si2]?.items[ii2]?.text || k;
-                            }),
-                            notes: `Checklist ${activeChecklist.id}: ${answeredCount}/${totalItems} items completed, ${failedCount} failed`,
-                          });
-                        }
-                        showSuccess(`Inspection checklist completed — ${result}`);
-                      }
-                    } catch (err) { showSuccess("Error: " + err.message); }
-                    setActiveChecklist(null);
-                    setEditingChecklist(false);
-                  }}>{editingChecklist ? "Update Checklist" : `Complete & Save (${progressPct}% done)`}</button>
-                  <button style={s.btn("ghost")} onClick={() => {
-                    if (editingChecklist) { setActiveChecklist(null); setEditingChecklist(false); }
-                    else if (confirm("Discard this checklist? All responses will be lost.")) setActiveChecklist(null);
-                  }}>{editingChecklist ? "Cancel" : "Discard"}</button>
-                </div>
-              </div>
-            )}
+            <label style={s.label}>Resident</label>
+            <select style={{ ...s.mSelect(mobile), width: "100%" }} value={f.residentId} onChange={e => setF(p => ({ ...p, residentId: e.target.value }))}>
+              <option value="">Select resident…</option>
+              {occupants.map(r => <option key={r._uuid} value={r._uuid}>{r.name}</option>)}
+            </select>
           </div>
-        );
-      })()}
+        )}
+        <div>
+          <label style={s.label}>Inspector</label>
+          <select style={{ ...s.mSelect(mobile), width: "100%" }} value={f.inspector} onChange={e => setF(p => ({ ...p, inspector: e.target.value }))}>
+            {[...new Set([...inspectorOptions, "External Vendor"])].map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+        <div><label style={s.label}>Date</label><input style={s.mInput(mobile)} type="date" value={f.date} onChange={e => setF(p => ({ ...p, date: e.target.value }))} /></div>
+        <div><label style={s.label}>Time or window (optional)</label><input style={s.mInput(mobile)} placeholder="e.g. 9am–12pm" value={f.timeWindow} onChange={e => setF(p => ({ ...p, timeWindow: e.target.value }))} /></div>
+      </div>
+      {unit && (f.type === "rv_annual" || f.type === "rv_quarterly") && !isRv && <div style={{ fontSize: 13, color: T.warn, marginBottom: 10 }}>This unit is not marked as an RV. You can still use the RV form.</div>}
+      {unit && f.type === "annual" && isRv && <div style={{ fontSize: 13, color: T.warn, marginBottom: 10 }}>This unit is an RV. The Annual RV form usually fits better.</div>}
+      {resident && (
+        <label style={{ fontSize: 14, display: "flex", gap: 8, alignItems: "center", cursor: "pointer", marginBottom: 6 }}>
+          <input type="checkbox" checked={f.notify} onChange={e => setF(p => ({ ...p, notify: e.target.checked }))} /> Send {resident.firstName || "the resident"} a notice when scheduling (email and portal message)
+        </label>
+      )}
+      {shortNotice && <div style={{ fontSize: 13, color: T.warn, marginBottom: 6 }}>That is less than 24 hours’ notice. Make sure the resident has agreed to the time.</div>}
+      {error && <div style={{ color: T.danger, fontSize: 14, margin: "8px 0" }}>{error}</div>}
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
+        <button style={{ ...s.btn(), opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => submit(false)}>{busy ? "Saving…" : "Schedule"}</button>
+        <button style={s.btn("ghost")} disabled={busy} onClick={() => submit(true)}>Start it now</button>
+        <button style={s.btn("ghost")} disabled={busy} onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+};
 
+// ── Government / lender inspections of a whole property (unchanged) ──
+const RegulatoryInspections = ({ mobile, isAdmin, selectedProperty, onScheduleReg, onUpdateReg, onDeleteReg }) => {
+  const [tab, setTab] = useState("Upcoming");
+  const [success, showSuccess] = useSuccess();
+  const [regSchedForm, setRegSchedForm] = useState({ type: "HQS", authority: "", propertyId: "", date: "", timeWindow: "", nextDue: "", units: "", notifyResidents: true });
+  const [selectedReg, setSelectedReg] = useState(null);
+  const [regUpdateForm, setRegUpdateForm] = useState({ result: "Pass", date: "", score: "", deficiencies: "0", nextDue: "" });
+  const regInsp = selectedProperty && selectedProperty !== "all"
+    ? LIVE_REG_INSPECTIONS.filter(i => i.propertyId === selectedProperty)
+    : LIVE_REG_INSPECTIONS;
+  return (
+    <div>
+      <TabBar tabs={isAdmin ? ["Upcoming", "Log", "Schedule"] : ["Upcoming", "Log"]} active={tab} onChange={setTab} mobile={mobile} />
+      <SuccessMessage message={success} />
       {/* Regulatory — admin only */}
       {/* ────────────────────────── REGULATORY ────────────────────────── */}
-      {topTab === "regulatory" && tab === "Upcoming" && (() => {
+      {tab === "Upcoming" && (() => {
         const today = new Date(todayPT());
         // Effective due date = nextDue if set, otherwise inspection date (for scheduled/future-dated ones)
         const effectiveDate = (i) => i.nextDue || (i.result === "Scheduled" ? i.date : null);
@@ -7303,7 +6853,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
         );
       })()}
 
-      {topTab === "regulatory" && tab === "Log" && (
+      {tab === "Log" && (
         <div style={s.card}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
             <div style={{ fontWeight: 700, fontSize: 15 }}>Regulatory Inspection Log</div>
@@ -7330,7 +6880,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
         </div>
       )}
 
-      {topTab === "regulatory" && tab === "Schedule" && isAdmin && (
+      {tab === "Schedule" && isAdmin && (
         <div style={s.card}>
           <div style={{ fontWeight: 700, marginBottom: 16, fontSize: 15 }}>Schedule a Regulatory Inspection</div>
           <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
@@ -7479,96 +7029,296 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
           </div>
         </div>
       )}
+    </div>
+  );
+};
 
-      {/* My Assigned — maintenance only */}
-      {tab === "My Assigned" && role === "maintenance" && (
-        <EmptyState icon="📋" text="No inspections currently assigned. Check back soon!" />
-      )}
-
-      {/* ────────────────────── TEMPLATE EDITOR MODAL ────────────────────── */}
-      {templateEditor && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={() => setTemplateEditor(null)}>
-          <div style={{ ...s.card, maxWidth: 720, width: "100%", maxHeight: "92vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <h2 style={{ margin: 0, fontSize: 18 }}>{templateEditor.code ? "Edit Template" : "New Template"}</h2>
-              <button style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: T.text }} onClick={() => setTemplateEditor(null)}>×</button>
+// ── The resident's own inspections ──
+const ResidentInspections = ({ mobile, rows, rc, units, savedChecklists }) => {
+  const { t, lang } = useI18n();
+  const [viewingId, setViewingId] = useState(null);
+  const unitOf = (row) => units.find(u => u._uuid === row.unitId) || units.find(u => u.number === row.unit && u.propertyId === row.propertyId) || { number: row.unit };
+  const upcoming = rows.filter(i => i.result === "Scheduled").sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const past = rows.filter(isDone).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const viewing = viewingId && rows.find(i => i.id === viewingId);
+  if (viewing) return <InspectionReport insp={viewing} unit={unitOf(viewing)} legacyChecklist={legacyChecklistFor(viewing, savedChecklists)} mobile={mobile} lang={lang} onBack={() => setViewingId(null)} />;
+  return (
+    <div>
+      <h1 style={s.sectionTitle}>{t("insp_title")}</h1>
+      <p style={s.sectionSub}>{t("insp_subtitle2")}</p>
+      <div style={s.card}>
+        <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>{t("insp_upcoming")}</div>
+        {upcoming.length === 0 && <div style={{ color: T.muted, fontSize: 14 }}>{t("insp_none_upcoming")}</div>}
+        {upcoming.map(i => (
+          <div key={i.id} style={{ padding: "12px 0", borderBottom: `1px solid ${T.borderLight}` }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+              <div style={{ fontWeight: 600 }}>{typeLabel(i, lang)}</div>
+              <div style={{ fontWeight: 600, color: T.accent }}>{inspWhen(i)}</div>
             </div>
+            {i.inspector && <div style={{ fontSize: 13, color: T.muted }}>{t("insp_col_inspector")}: {i.inspector}</div>}
+            <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>{t(typeOf(i) === "move_in" ? "insp_expect_move_in" : "insp_expect_annual")}</div>
+          </div>
+        ))}
+      </div>
+      <div style={s.card}>
+        <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>{t("insp_past")}</div>
+        {past.length === 0 && <div style={{ color: T.muted, fontSize: 14 }}>{t("insp_none_past")}</div>}
+        {past.map(i => (
+          <button key={i.id} onClick={() => setViewingId(i.id)} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "12px 0", background: "transparent", border: "none", borderBottom: `1px solid ${T.borderLight}`, cursor: "pointer", fontFamily: "inherit", color: T.text, textAlign: "left" }}>
+            <span><span style={{ fontWeight: 600 }}>{typeLabel(i, lang)}</span><span style={{ color: T.muted, fontSize: 13, display: "block" }}>{i.date}</span></span>
+            <span style={{ display: "flex", gap: 10, alignItems: "center" }}><InspResultBadge result={i.result} lang={lang} /><span style={{ color: T.accent, fontSize: 13, fontWeight: 600 }}>{t("insp_view_report")}</span></span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
 
-            <div style={{ ...s.grid("1fr 1fr", mobile), gap: 12, marginBottom: 14 }}>
-              <div>
-                <label style={s.label}>Name *</label>
-                <input style={{ ...s.mInput(mobile), width: "100%" }} placeholder="e.g. Quarterly Fire Safety Walk" value={templateEditor.name} onChange={e => setTemplateEditor(p => ({ ...p, name: e.target.value }))} />
-              </div>
-              <div>
-                <label style={s.label}>Frequency</label>
-                <select style={{ ...s.mSelect(mobile), width: "100%" }} value={templateEditor.frequency} onChange={e => setTemplateEditor(p => ({ ...p, frequency: e.target.value }))}>
-                  {["Annual", "Semi-annual", "Quarterly", "Monthly", "Move-in", "Move-out", "As needed", "Before scheduled inspection", "Seasonal", "One-time"].map(f => <option key={f} value={f}>{f}</option>)}
-                </select>
-              </div>
-              <div style={{ gridColumn: mobile ? "1" : "1 / -1" }}>
-                <label style={s.label}>Description</label>
-                <input style={{ ...s.mInput(mobile), width: "100%" }} placeholder="Brief description shown on the template card" value={templateEditor.description} onChange={e => setTemplateEditor(p => ({ ...p, description: e.target.value }))} />
-              </div>
-              <div>
-                <label style={s.label}>Scoring</label>
-                <select style={{ ...s.mSelect(mobile), width: "100%" }} value={templateEditor.scoring} onChange={e => setTemplateEditor(p => ({ ...p, scoring: e.target.value }))}>
-                  <option value="yesNoNa">Yes / No / N/A</option>
-                  <option value="pass-fail">Pass / Fail</option>
-                  <option value="scored">Scored</option>
-                </select>
-              </div>
-            </div>
+// Older RV checklists were saved in their own table; the schedule row only
+// mentions the checklist's code in its notes.
+const legacyChecklistFor = (row, savedChecklists = []) => {
+  if (row?.responses?.answers) return null;
+  const m = /Checklist (CL-\d+)/.exec(row?.notes || "");
+  return (m && savedChecklists.find(c => c.id === m[1])) || null;
+};
 
-            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, marginTop: 8 }}>Sections</div>
-            {templateEditor.sections.map((sec, sIdx) => (
-              <div key={sIdx} style={{ border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: 12, marginBottom: 10 }}>
-                <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-                  <input style={{ ...s.mInput(mobile), flex: 1, fontWeight: 600 }} placeholder={`Section ${sIdx + 1} name`} value={sec.name} onChange={e => setTemplateEditor(p => ({ ...p, sections: p.sections.map((s2, i) => i === sIdx ? { ...s2, name: e.target.value } : s2) }))} />
-                  <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13, padding: "4px 8px" }} onClick={() => setTemplateEditor(p => ({ ...p, sections: p.sections.filter((_, i) => i !== sIdx) }))}>Remove section</button>
-                </div>
-                {sec.items.map((it, iIdx) => (
-                  <div key={iIdx} style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-                    <input style={{ ...s.mInput(mobile), flex: 1 }} placeholder={`Item ${iIdx + 1}`} value={it.text} onChange={e => setTemplateEditor(p => ({ ...p, sections: p.sections.map((s2, si) => si === sIdx ? { ...s2, items: s2.items.map((i2, ii) => ii === iIdx ? { ...i2, text: e.target.value } : i2) } : s2) }))} />
-                    <select style={{ ...s.mSelect(mobile), width: 130 }} value={it.type} onChange={e => setTemplateEditor(p => ({ ...p, sections: p.sections.map((s2, si) => si === sIdx ? { ...s2, items: s2.items.map((i2, ii) => ii === iIdx ? { ...i2, type: e.target.value } : i2) } : s2) }))}>
-                      <option value="yesNoNa">Yes/No/N/A</option>
-                      <option value="text">Text</option>
-                      <option value="photo">Photo</option>
-                    </select>
-                    <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 14, padding: "4px 8px" }} onClick={() => setTemplateEditor(p => ({ ...p, sections: p.sections.map((s2, si) => si === sIdx ? { ...s2, items: s2.items.filter((_, ii) => ii !== iIdx) } : s2) }))}>✕</button>
+const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDelete, rc, selectedProperty, allUnits = [], savedChecklists = [], staffMembers = [], onScheduleReg, onUpdateReg, onDeleteReg, onCreateRequest, staffName = "" }) => {
+  const isResident = role === "resident";
+  const isAdmin = role === "admin";
+  const [tab, setTab] = useState("To do");
+  // These messages say whether a notice or a request actually went out, so
+  // they stay up longer than the usual three seconds.
+  const [success, setSuccess] = useState(null);
+  const showSuccess = (text) => { setSuccess(text); setTimeout(() => setSuccess(cur => (cur === text ? null : cur)), 10000); };
+  const [scheduling, setScheduling] = useState(null);   // null | prefill object
+  const [activeId, setActiveId] = useState(null);       // being carried out or corrected
+  const [viewingId, setViewingId] = useState(null);     // report open
+  const [editRow, setEditRow] = useState(null);         // reschedule dialog
+  const [showAllDue, setShowAllDue] = useState(false);
+  const pageTop = useRef(null);
+  useEffect(() => { pageTop.current?.scrollIntoView?.({ block: "start" }); }, [activeId, viewingId]);
+
+  const inspectorOptions = useMemo(() => {
+    const list = (staffMembers || []).filter(m => m && m.active !== false && ["admin", "maintenance", "property_manager"].includes(m.role)).map(m => m.name).filter(Boolean);
+    return Array.from(new Set(list));
+  }, [staffMembers]);
+  const units = useMemo(() => (selectedProperty && selectedProperty !== "all" ? allUnits.filter(u => u.propertyId === selectedProperty) : allUnits), [allUnits, selectedProperty]);
+  const residents = useMemo(() => LIVE_RESIDENTS.map(r => ({ ...r, moveIn: LIVE_RESIDENTS_EXTENDED[r.id]?.moveIn || null })), [unitInspections, allUnits]);
+  const unitOf = (row) => allUnits.find(u => u._uuid === row.unitId) || allUnits.find(u => u.number === row.unit && u.propertyId === row.propertyId) || { number: row.unit, propertyId: row.propertyId, propertyName: LIVE_PROPERTIES.find(p => p.id === row.propertyId)?.name || "" };
+  const residentOf = (row) => (row.residentId && residents.find(r => r._uuid === row.residentId)) || null;
+
+  if (isResident) {
+    const me = LIVE_RESIDENTS.find(r => r.id === rc?.id);
+    const mine = unitInspections.filter(i => i.residentId ? i.residentId === me?._uuid : false);
+    return <ResidentInspections mobile={mobile} rows={mine} rc={rc} units={allUnits} savedChecklists={savedChecklists} />;
+  }
+
+  const today = todayPT();
+  const open = unitInspections.filter(isOpen).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const done = unitInspections.filter(isDone);
+  const due = dueInspections({ units, residents, inspections: unitInspections, today });
+  const active = activeId && unitInspections.find(i => i.id === activeId);
+  const viewing = viewingId && unitInspections.find(i => i.id === viewingId);
+  const whereOf = (row) => { const u = unitOf(row); return `${u.propertyName ? `${u.propertyName} · ` : ""}Unit ${row.unit || u.number || ""}`; };
+
+  const submitSchedule = async (f, startNow) => {
+    const unit = allUnits.find(u => u._uuid === f.unitId);
+    const resident = residents.find(r => r._uuid === f.residentId) || null;
+    const kind = inspectionType(f.type);
+    const code = `UI-${Date.now().toString(36)}`;
+    const saved = await onSchedule({
+      id: code, code, type: f.type, category: kind.category,
+      unitId: unit._uuid, unit: unit.number, propertyId: unit.propertyId, residentId: resident?._uuid || null,
+      date: startNow ? today : f.date, timeWindow: startNow ? "" : (f.timeWindow || ""), inspector: f.inspector,
+      result: "Scheduled", score: null, failedItems: [], notes: "",
+    });
+    setScheduling(null);
+    if (startNow) { setActiveId(saved?.id || code); return; }
+    let outcome = "";
+    if (f.notify && resident) {
+      const propName = unit.propertyName || "your building";
+      const when = `${f.date}${f.timeWindow ? `, ${f.timeWindow}` : ""}`;
+      const what = `${kind.label.toLowerCase()} inspection`;
+      const subject = `Notice: ${what} of your home on ${f.date}`;
+      const plain = `This is notice that BCLT will carry out a ${what} of your home (Unit ${unit.number}, ${propName}) on ${when}.${f.inspector ? `\n\nThe inspection will be done by ${f.inspector}.` : ""}\n\nYou are welcome to be there. If the time does not work, reply here or contact the BCLT office to change it.`;
+      const html = `<p>Hi${resident.firstName ? ` ${inspEsc(resident.firstName)}` : ""},</p><p>This is notice that BCLT will carry out a <strong>${inspEsc(what)}</strong> of your home (Unit ${inspEsc(unit.number)}, ${inspEsc(propName)}) on <strong>${inspEsc(when)}</strong>.</p>${f.inspector ? `<p>The inspection will be done by ${inspEsc(f.inspector)}.</p>` : ""}<p>You are welcome to be there. If the time does not work, reply to this email or contact the BCLT office to change it.</p><p>Thanks,<br>The BCLT Team</p>`;
+      const r = await sendInspectionNotice(resident, subject, plain, html);
+      outcome = ` — ${noticeOutcome(r, resident)}`;
+      if (r.portalOk || r.emailOk) onUpdate(saved?.id || code, { notifiedAt: new Date().toISOString() }).catch(() => {});
+    }
+    showSuccess(`${outcome.includes("did NOT") ? "Error: " : ""}Inspection scheduled${outcome}`);
+  };
+
+  const completeInspection = async (row, changes, { requests, tellResident }) => {
+    const wasDone = isDone(row);
+    await onUpdate(row.id, changes);
+    const unit = unitOf(row);
+    const resident = residentOf(row);
+    let made = 0;
+    for (const f of requests) {
+      const ok = onCreateRequest && await onCreateRequest({
+        unit: row.unit || unit.number, propertyId: row.propertyId || unit.propertyId,
+        category: maintenanceCategory(`${f.section} ${f.text}`), priority: "routine",
+        description: `${f.section}: ${f.text}${f.notes ? ` — ${f.notes}` : ""} (found at the ${typeLabel(row).toLowerCase()} inspection on ${changes.date})`,
+        source: "staff", requesterName: changes.inspector || staffName, skipNotify: true,
+      });
+      if (ok !== false) made++;
+    }
+    const failedReq = requests.length - made;
+    let outcome = "";
+    if (tellResident && resident) {
+      const what = `${typeLabel(row).toLowerCase()} inspection`;
+      const subject = `Your ${what} report is ready`;
+      const plain = `The report from the ${what} of your home on ${changes.date} is ready. You can read it in HomeBase under Inspections.\n\nIf anything in it looks wrong, reply here or contact the BCLT office.`;
+      const html = `<p>Hi${resident.firstName ? ` ${inspEsc(resident.firstName)}` : ""},</p><p>The report from the <strong>${inspEsc(what)}</strong> of your home on ${inspEsc(changes.date)} is ready. You can read it in HomeBase under <strong>Inspections</strong>.</p><p>If anything in it looks wrong, reply to this email or contact the BCLT office.</p><p>Thanks,<br>The BCLT Team</p>`;
+      const r = await sendInspectionNotice(resident, subject, plain, html);
+      outcome = `; ${noticeOutcome(r, resident)}`;
+    }
+    setActiveId(null);
+    setViewingId(row.id);
+    showSuccess(wasDone ? "Corrections saved" : `${failedReq || outcome.includes("did NOT") ? "Error: " : ""}Inspection completed${made ? ` — ${made} maintenance request${made === 1 ? "" : "s"} created` : ""}${failedReq ? ` — ${failedReq} maintenance request${failedReq === 1 ? "" : "s"} could NOT be created; add ${failedReq === 1 ? "it" : "them"} by hand` : ""}${outcome}`);
+  };
+
+  const removeInspection = async (row, word = "Delete") => {
+    if (!confirm(`${word} this ${typeLabel(row).toLowerCase()} inspection for ${whereOf(row)}? This cannot be undone.`)) return;
+    try { await onDelete(row.id); setViewingId(null); setEditRow(null); showSuccess(word === "Cancel" ? "Inspection cancelled" : "Inspection deleted"); }
+    catch (err) { showSuccess("Error: " + (err.message || "Could not delete")); }
+  };
+
+  if (active) {
+    return (
+      <div><div ref={pageTop} />
+      <InspectionRunner key={active.id} insp={active} unit={unitOf(active)} resident={residentOf(active)} mobile={mobile}
+        inspectorOptions={inspectorOptions}
+        onSave={(changes) => onUpdate(active.id, changes)}
+        onComplete={(changes, extras) => completeInspection(active, changes, extras)}
+        onClose={() => setActiveId(null)} />
+      </div>
+    );
+  }
+  if (viewing) {
+    return (
+      <div>
+        <div ref={pageTop} />
+        <SuccessMessage message={success} />
+        <InspectionReport insp={viewing} unit={unitOf(viewing)} resident={residentOf(viewing)} legacyChecklist={legacyChecklistFor(viewing, savedChecklists)} mobile={mobile} staff isAdmin={isAdmin}
+          onBack={() => setViewingId(null)}
+          onEdit={() => { setViewingId(null); setActiveId(viewing.id); }}
+          onDelete={onDelete ? () => removeInspection(viewing) : null} />
+      </div>
+    );
+  }
+
+  const dueShown = showAllDue ? due : due.slice(0, 6);
+  return (
+    <div>
+      <h1 style={s.sectionTitle}>Inspections</h1>
+      <p style={s.sectionSub}>Move-in and annual inspections, and RV maintenance checks</p>
+      <TabBar tabs={["To do", "History", "Agency"]} active={tab} onChange={setTab} mobile={mobile} />
+      <SuccessMessage message={success} />
+
+      {tab === "To do" && (
+        <div>
+          {scheduling
+            ? <InspectionScheduleForm mobile={mobile} units={units} residents={residents} prefill={scheduling} inspectorOptions={inspectorOptions} defaultInspector={inspectorOptions.includes(staffName) ? staffName : ""} onCancel={() => setScheduling(null)} onSubmit={submitSchedule} />
+            : <div style={{ marginBottom: 16 }}><button style={s.btn()} onClick={() => setScheduling({})}>+ New inspection</button></div>}
+
+          <div style={s.card}>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>Scheduled and in progress ({open.length})</div>
+            {open.length === 0 && <div style={{ color: T.muted, fontSize: 14 }}>Nothing scheduled.</div>}
+            {open.map(row => {
+              const resident = residentOf(row);
+              const late = row.result === "Scheduled" && row.date && row.date < today;
+              return (
+                <div key={row.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "12px 0", borderBottom: `1px solid ${T.borderLight}` }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600 }}>{typeLabel(row)} <span style={{ fontWeight: 400, color: T.muted }}>· {whereOf(row)}</span></div>
+                    <div style={{ fontSize: 13, color: T.muted }}>{resident ? `${resident.name} · ` : ""}{inspWhen(row)}{row.inspector ? ` · ${row.inspector}` : ""}</div>
+                    <div style={{ marginTop: 4, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <InspResultBadge result={row.result} />
+                      {late && <span style={s.badge(T.dangerDim, T.danger)}>Date has passed</span>}
+                      {row.result === "Scheduled" && resident && <span style={s.badge(T.dimLight, T.muted)}>{row.notifiedAt ? "Resident notified" : "No notice sent"}</span>}
+                    </div>
                   </div>
-                ))}
-                <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px", marginTop: 4 }} onClick={() => setTemplateEditor(p => ({ ...p, sections: p.sections.map((s2, si) => si === sIdx ? { ...s2, items: [...s2.items, { text: "", type: "yesNoNa" }] } : s2) }))}>+ Add item</button>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button style={s.btn()} onClick={() => setActiveId(row.id)}>{row.result === "In progress" ? "Continue" : "Start"}</button>
+                    {isAdmin && <button style={s.btn("ghost")} onClick={() => setEditRow({ id: row.id, date: row.date || "", timeWindow: row.timeWindow || "", inspector: row.inspector || "" })}>Change</button>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div style={s.card}>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Due ({due.length})</div>
+            <div style={{ fontSize: 13, color: T.muted, marginBottom: 10 }}>Occupied homes with no annual inspection in the last 12 months, RVs due for their annual or quarterly check, and recent move-ins with no move-in inspection.</div>
+            {due.length === 0 && <div style={{ color: T.muted, fontSize: 14 }}>Everything is up to date.</div>}
+            {dueShown.map(d => (
+              <div key={d.key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 0", borderBottom: `1px solid ${T.borderLight}` }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>{inspectionType(d.type).label} <span style={{ fontWeight: 400, color: T.muted }}>· {d.unit.propertyName ? `${d.unit.propertyName} · ` : ""}Unit {d.unit.number}</span></div>
+                  <div style={{ fontSize: 13, color: d.overdue ? T.warn : T.muted }}>
+                    {d.resident ? `${d.resident.name} · ` : ""}
+                    {d.type === "move_in" ? `Moved in ${d.dueOn}` : d.last ? `Last done ${d.last} · due ${d.dueOn}` : "No inspection on record"}
+                  </div>
+                </div>
+                <button style={s.btn("ghost")} onClick={() => { setScheduling({ type: d.type, unitId: d.unit._uuid, residentId: d.resident?._uuid || "" }); window.scrollTo?.(0, 0); }}>Schedule</button>
               </div>
             ))}
-            <button style={{ ...s.btn("ghost"), fontSize: 13, marginBottom: 16 }} onClick={() => setTemplateEditor(p => ({ ...p, sections: [...p.sections, { name: `Section ${p.sections.length + 1}`, items: [{ text: "", type: "yesNoNa" }] }] }))}>+ Add section</button>
+            {due.length > 6 && <button style={{ ...s.btn("ghost"), marginTop: 10 }} onClick={() => setShowAllDue(v => !v)}>{showAllDue ? "Show fewer" : `Show all ${due.length}`}</button>}
+          </div>
+        </div>
+      )}
 
-            <div style={{ display: "flex", gap: 10, paddingTop: 14, borderTop: `1px solid ${T.border}` }}>
-              <button disabled={!templateEditor.name.trim()} style={s.btn()} onClick={async () => {
-                try {
-                  // Clean up empty items / sections before saving
-                  const cleanSections = templateEditor.sections
-                    .map(sec => ({ ...sec, items: sec.items.filter(it => it.text.trim()) }))
-                    .filter(sec => sec.items.length > 0);
-                  if (cleanSections.length === 0) { showSuccess("Add at least one item before saving."); return; }
-                  const payload = {
-                    name: templateEditor.name.trim(),
-                    description: templateEditor.description.trim(),
-                    frequency: templateEditor.frequency,
-                    scoring: templateEditor.scoring,
-                    sections: cleanSections,
-                    active: true,
-                  };
-                  if (templateEditor.code) {
-                    await onUpdateTemplate(templateEditor.code, payload);
-                    showSuccess("Template updated");
-                  } else {
-                    await onSaveTemplate(payload);
-                    showSuccess("Template created");
-                  }
-                  setTemplateEditor(null);
-                } catch (err) { showSuccess("Error: " + (err.message || "Save failed")); }
-              }}>{templateEditor.code ? "Save Changes" : "Create Template"}</button>
-              <button style={s.btn("ghost")} onClick={() => setTemplateEditor(null)}>Cancel</button>
+      {tab === "History" && (
+        <div style={s.card}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>Completed inspections ({done.length})</div>
+            <ExportButton mobile={mobile} onClick={() => generateCSV(
+              [{ label: "Date", key: "date" }, { label: "Property", key: "property" }, { label: "Unit", key: "unit" }, { label: "Kind", key: "kind" }, { label: "Resident", key: "resident" }, { label: "Inspector", key: "inspector" }, { label: "Result", key: "outcome" }, { label: "Findings", key: "findings" }],
+              done.map(i => ({ ...i, property: unitOf(i).propertyName || "", kind: typeLabel(i), resident: residentOf(i)?.name || "", outcome: resultLabel(i.result), findings: (Array.isArray(i.failedItems) ? i.failedItems : []).join("; ") })), "inspections"
+            )} />
+          </div>
+          {done.length === 0 ? <EmptyState icon="🔍" text="No completed inspections yet." /> : (
+            <SortableTable mobile={mobile} data={done} onRowClick={row => setViewingId(row.id)} columns={[
+              { key: "date", label: "Date" },
+              { key: "propertyId", label: "Property", render: (v, row) => unitOf(row).propertyName || v || "—", filterOptions: [...new Set(done.map(i => unitOf(i).propertyName).filter(Boolean))], filterValue: row => unitOf(row).propertyName || "" },
+              { key: "unit", label: "Unit", render: v => <span style={{ fontWeight: 600 }}>{v}</span> },
+              { key: "category", label: "Kind", render: (v, row) => <span style={s.badge(T.infoDim, T.info)}>{typeLabel(row)}</span>, filterOptions: [...new Set(done.map(i => typeLabel(i)))], filterValue: row => typeLabel(row) },
+              { key: "residentId", label: "Resident", render: (v, row) => residentOf(row)?.name || "—", sortable: false, filterable: false },
+              { key: "inspector", label: "Inspector" },
+              { key: "result", label: "Result", render: (v, row) => { const n = Array.isArray(row.failedItems) ? row.failedItems.length : 0; return <span><InspResultBadge result={v} />{n > 0 ? <span style={{ color: T.muted, fontSize: 13 }}> {n} noted</span> : null}</span>; }, filterOptions: [...new Set(done.map(i => resultLabel(i.result)))], filterValue: row => resultLabel(row.result) },
+            ]} />
+          )}
+        </div>
+      )}
+
+      {tab === "Agency" && (
+        <div>
+          <div style={{ fontSize: 13, color: T.muted, marginBottom: 12 }}>Inspections of a whole property by an outside agency or lender.</div>
+          <RegulatoryInspections mobile={mobile} isAdmin={isAdmin} selectedProperty={selectedProperty} onScheduleReg={onScheduleReg} onUpdateReg={onUpdateReg} onDeleteReg={onDeleteReg} />
+        </div>
+      )}
+
+      {editRow && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={() => setEditRow(null)}>
+          <div style={{ ...s.card, maxWidth: 440, width: "100%", marginBottom: 0 }} onClick={e => e.stopPropagation()}>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 14 }}>Change the appointment</div>
+            <div style={{ marginBottom: 12 }}><label style={s.label}>Date</label><input style={s.mInput(mobile)} type="date" value={editRow.date} onChange={e => setEditRow(p => ({ ...p, date: e.target.value }))} /></div>
+            <div style={{ marginBottom: 12 }}><label style={s.label}>Time or window</label><input style={s.mInput(mobile)} value={editRow.timeWindow} onChange={e => setEditRow(p => ({ ...p, timeWindow: e.target.value }))} /></div>
+            <div style={{ marginBottom: 12 }}><label style={s.label}>Inspector</label>
+              <select style={{ ...s.mSelect(mobile), width: "100%" }} value={editRow.inspector} onChange={e => setEditRow(p => ({ ...p, inspector: e.target.value }))}>
+                {[...new Set([...inspectorOptions, "External Vendor", editRow.inspector].filter(Boolean))].map(n => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </div>
+            <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>The resident is not told automatically about a change. Message them if the date moves.</div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button style={s.btn()} onClick={async () => {
+                try { await onUpdate(editRow.id, { date: editRow.date, timeWindow: editRow.timeWindow, inspector: editRow.inspector }); setEditRow(null); showSuccess("Appointment updated"); }
+                catch (err) { showSuccess("Error: " + (err.message || "Could not save")); setEditRow(null); }
+              }}>Save</button>
+              <button style={s.btn("ghost")} onClick={() => setEditRow(null)}>Close</button>
+              {onDelete && <button style={{ ...s.btn("ghost"), color: T.danger, marginLeft: "auto" }} onClick={() => removeInspection(unitInspections.find(i => i.id === editRow.id), "Cancel")}>Cancel inspection</button>}
             </div>
           </div>
         </div>
@@ -10073,8 +9823,8 @@ const buildCalendarEvents = (maintenance, vendors, unitInspections, threads = []
   });
   // Unit inspections
   unitInspections.forEach(i => {
-    const desc = `${i.result || "Scheduled"}${i.score ? ` (${i.score})` : ""}${i.inspector ? ` — ${i.inspector}` : ""}${i.timeWindow ? ` · ${i.timeWindow}` : ""}`;
-    add(i.date, "inspection", "🔍", T.accent, `${i.category} — ${i.unit}`, desc, "inspections");
+    const desc = `${resultLabel(i.result || "Scheduled")}${i.inspector ? ` — ${i.inspector}` : ""}${i.timeWindow ? ` · ${i.timeWindow}` : ""}`;
+    add(i.date, "inspection", "🔍", T.accent, `${typeLabel(i)} — ${i.unit}`, desc, "inspections");
   });
   // Maintenance
   maintenance.forEach(m => {
@@ -11196,11 +10946,6 @@ export default function App() {
   const [unitInspections, setUnitInspections] = useState([]);
   const [allUnits, setAllUnits] = useState([]);
   const [savedChecklists, setSavedChecklists] = useState([]);
-  const [inspectionTemplates, setInspectionTemplates] = useState([]);
-  // Load custom templates once after auth — fetchInspectionTemplates returns
-  // [] gracefully if the table doesn't exist yet, so the app keeps working
-  // even before the SQL migration is run.
-  useEffect(() => { if (profile && !DESIGN_PREVIEW_ROLE) fetchInspectionTemplates().then(t => setInspectionTemplates(t || [])).catch(() => {}); }, [profile]);
   const [staffMembers, setStaffMembers] = useState([]);
   const [emergencyContacts, setEmergencyContacts] = useState({});
   const [adminNotes, setAdminNotes] = useState({});
@@ -11352,7 +11097,7 @@ export default function App() {
         LIVE_RENT_LEDGER = f.rentLedger; LIVE_RENT_PAYMENTS = f.rentPayments;
         setSbProperties(f.properties); setSbResidents(f.residents); setSbResidentsExt(f.residentsExtended);
         setSbRentLedger(f.rentLedger); setMaintenance(f.maintenance); setVendors(f.vendors);
-        setAllUnits(f.allUnits); setStaffMembers(f.staffMembers); setThreads(f.threads); setMessages(f.messages);
+        setAllUnits(f.allUnits); setUnitInspections(f.unitInspections || []); setStaffMembers(f.staffMembers); setThreads(f.threads); setMessages(f.messages);
         setOnboardingData([]); setDataReady(true); setDataVersion(v => v + 1);
         const p = f.profiles[DESIGN_PREVIEW_ROLE] || f.profiles.admin;
         setAuthUser({ id: p.id, email: p.email });
@@ -11418,9 +11163,10 @@ export default function App() {
       });
       if (saved?.code) setMaintenance(prev => prev.map(m => m.id === optimistic.id ? { ...optimistic, id: saved.code } : m));
 
-      // Send email + SMS notifications to staff/admin
+      // Send email + SMS notifications to staff/admin (not for requests staff
+      // create in a batch from inspection findings: they are already there)
       const propName = LIVE_PROPERTIES.find(p => p.id === req.propertyId)?.name || req.propertyId || '';
-      fetch('/api/notify', {
+      if (!req.skipNotify) fetch('/api/notify', {
         method: 'POST',
         headers: await getAuthHeaders(),
         body: JSON.stringify({
@@ -11438,7 +11184,8 @@ export default function App() {
           },
         }),
       }).catch(err => console.warn('Maintenance notification failed:', err));
-    } catch (err) { console.warn('Supabase insert maintenance failed:', err); }
+      return true;
+    } catch (err) { console.warn('Supabase insert maintenance failed:', err); return false; }
   };
   const updateMaintenance = async (id, changes) => {
     const prev = maintenance;
@@ -11486,10 +11233,12 @@ export default function App() {
   };
   const addInspection = async (insp) => {
     setUnitInspections(prev => [insp, ...prev]);
+    if (DESIGN_PREVIEW_ROLE) return insp; // invented data: nothing to save
     try {
       const saved = await insertUnitInspection(insp);
       // Replace optimistic record with the saved version (so we have the real UUID)
       if (saved) setUnitInspections(prev => prev.map(i => i.id === insp.id ? saved : i));
+      return saved || insp;
     } catch (err) {
       console.error('Supabase insert inspection failed:', err);
       // Roll back the optimistic update so the row doesn't ghost-disappear later
@@ -11497,15 +11246,24 @@ export default function App() {
       throw new Error(err.message || 'Failed to save inspection to database');
     }
   };
+  // Both throw on failure so the screen that asked can say so; only the
+  // fields that were being changed are rolled back, so a slow failed save
+  // cannot wipe answers typed in the meantime.
   const updateInspection = async (id, changes) => {
-    const prev = unitInspections;
+    const before = unitInspections.find(i => i.id === id);
     setUnitInspections(p => p.map(i => i.id === id ? { ...i, ...changes } : i));
-    try { await updateUnitInspection(id, changes); } catch (err) { setUnitInspections(prev); showSuccess('Error updating inspection: ' + err.message); }
+    if (DESIGN_PREVIEW_ROLE) return;
+    try { await updateUnitInspection(id, changes); }
+    catch (err) {
+      if (before) setUnitInspections(p => p.map(i => i.id === id ? { ...i, ...Object.fromEntries(Object.keys(changes).map(k => [k, before[k]])) } : i));
+      throw err;
+    }
   };
   const deleteInspection = async (id) => {
     const prev = unitInspections;
     setUnitInspections(p => p.filter(i => i.id !== id));
-    try { await deleteUnitInspection(id); } catch (err) { setUnitInspections(prev); showSuccess('Error deleting inspection: ' + err.message); }
+    if (DESIGN_PREVIEW_ROLE) return;
+    try { await deleteUnitInspection(id); } catch (err) { setUnitInspections(prev); throw err; }
   };
   const updateEmergencyContacts = (residentId, contacts) => setEmergencyContacts(prev => ({ ...prev, [residentId]: contacts }));
   const addAdminNote = async (residentId, note, replace = false) => {
@@ -11569,9 +11327,10 @@ export default function App() {
   const markAllRead = () => { setNotifReadAt(prev => ({ ...prev, [role]: new Date().toISOString() })); };
 
   const addMaintenanceN = (req) => {
-    addMaintenance(req);
+    const saving = addMaintenance(req);
     pushNotif({ id: `N-${Date.now()}`, type: "maintenance", icon: "🔧", message: `New request: ${req.description.slice(0, 50)} (${req.unit})${req.priority === "critical" ? " — Critical" : ""}`, timestamp: new Date().toISOString(), roles: ["admin", "maintenance"] });
     // Email + SMS notifications are handled inside addMaintenance via /api/notify
+    return saving; // resolves true when saved, false when not
   };
   const updateMaintenanceN = (id, changes) => {
     updateMaintenance(id, changes);
@@ -11630,18 +11389,20 @@ export default function App() {
   };
   const addInspectionN = async (insp) => {
     try {
-      await addInspection(insp);
-      pushNotif({ id: `N-${Date.now()}`, type: "inspection", icon: "🔍", message: `Inspection scheduled: ${insp.category} — ${insp.unit}`, timestamp: new Date().toISOString(), roles: ["admin", "maintenance", ...(insp.unit === (residentCtx?.unit || "") ? ["resident"] : [])] });
+      const saved = await addInspection(insp);
+      pushNotif({ id: `N-${Date.now()}`, type: "inspection", icon: "🔍", message: `Inspection scheduled: ${typeLabel(insp)} — ${insp.unit}`, timestamp: new Date().toISOString(), roles: ["admin", "maintenance", ...(insp.unit === (residentCtx?.unit || "") ? ["resident"] : [])] });
+      return saved;
     } catch (err) {
       // Surface the actual DB error so we can tell why the insert failed
       throw err;
     }
   };
-  const updateInspectionN = (id, changes) => {
-    updateInspection(id, changes);
+  const updateInspectionN = async (id, changes) => {
     const insp = unitInspections.find(i => i.id === id);
-    if (changes.result) {
-      pushNotif({ id: `N-${Date.now()}`, type: "inspection", icon: "🔍", message: `Inspection ${changes.result === "Pass" ? "completed" : "updated"}: ${insp?.category || "Inspection"} — ${insp?.unit || ""}`, timestamp: new Date().toISOString(), roles: ["admin", "maintenance", ...(insp?.unit === (residentCtx?.unit || "") ? ["resident"] : [])] });
+    await updateInspection(id, changes);
+    // Announce a finished inspection once, not every saved answer along the way.
+    if (changes.result && !["Scheduled", "In progress"].includes(changes.result) && insp?.result !== changes.result) {
+      pushNotif({ id: `N-${Date.now()}`, type: "inspection", icon: "🔍", message: `Inspection completed: ${typeLabel(insp || {})} — ${insp?.unit || ""}`, timestamp: new Date().toISOString(), roles: ["admin", "maintenance"] });
     }
   };
   const deleteInspectionN = async (id) => {
@@ -11774,7 +11535,7 @@ export default function App() {
         case "rent": return <RentPayments mobile={mobile} rc={rc} />;
         case "recert": return <IncomeCertification role="resident" mobile={mobile} selectedProperty={selectedProperty} rc={rc} pushNotif={pushNotif} />;
         case "unit": return <UnitDetails leaseDocs={leaseDocs} setLeaseDocs={setLeaseDocs} mobile={mobile} rc={rc} />;
-        case "inspections": return <Inspections role="resident" mobile={mobile} unitInspections={unitInspections} rc={rc} staffMembers={staffMembers} />;
+        case "inspections": return <Inspections role="resident" mobile={mobile} unitInspections={unitInspections} rc={rc} allUnits={allUnits} savedChecklists={savedChecklists} />;
         case "profile": return <ResidentProfile mobile={mobile} commPrefs={commPrefs} setCommPrefs={setCommPrefs} emergencyContacts={emergencyContacts} onUpdateEmergencyContacts={updateEmergencyContacts} rc={rc} />;
         case "messages": return <Communications role="resident" commPrefs={commPrefs} setCommPrefs={setCommPrefs} mobile={mobile} threads={myThreads} messages={messages} onAddThread={addThreadN} onAddMessage={addMessageN} onUpdateThread={updateThread} rc={rc} />;
         default: return <ResidentDashboard mobile={mobile} maintenance={maintenance} threads={threads} messages={messages} unitInspections={unitInspections} notifications={roleNotifs} rc={rc} onNavigate={handleNav} />;
@@ -11795,7 +11556,7 @@ export default function App() {
         case "documents": return <AdminDocuments leaseDocs={leaseDocs} setLeaseDocs={setLeaseDocs} mobile={mobile} selectedProperty={sp} />;
         case "maintenance": return <AdminMaintenance mobile={mobile} maintenance={fMaint} onUpdate={updateMaintenanceN} onAdd={addMaintenanceN} staffMembers={staffMembers} vendors={vendors} profile={profile} pendingOpenId={pendingMaintenanceId} onClearPendingOpen={() => setPendingMaintenanceId(null)} />;
         case "recert": return <IncomeCertification role="admin" mobile={mobile} selectedProperty={sp} />;
-        case "inspections": return <Inspections role="admin" mobile={mobile} unitInspections={fInsp} onSchedule={addInspectionN} onUpdate={updateInspectionN} onDelete={deleteInspectionN} selectedProperty={sp} allUnits={allUnits} savedChecklists={savedChecklists} onSaveChecklist={async (cl) => { const saved = await insertInspectionChecklist(cl); setSavedChecklists(prev => [saved, ...prev]); return saved; }} onUpdateChecklist={async (uuid, changes) => { await updateInspectionChecklist(uuid, changes); setSavedChecklists(prev => prev.map(c => c._uuid === uuid ? { ...c, ...changes } : c)); }} staffMembers={staffMembers} onScheduleReg={scheduleRegInspection} onUpdateReg={updateRegInspectionN} onDeleteReg={deleteRegInspectionN} inspectionTemplates={inspectionTemplates} onSaveTemplate={async (tpl) => { const saved = await insertInspectionTemplate(tpl); setInspectionTemplates(prev => [saved, ...prev]); return saved; }} onUpdateTemplate={async (code, changes) => { await updateInspectionTemplate(code, changes); setInspectionTemplates(prev => prev.map(t => t.id === code ? { ...t, ...changes } : t)); }} onDeleteTemplate={async (code) => { await deleteInspectionTemplate(code); setInspectionTemplates(prev => prev.filter(t => t.id !== code)); }} />;
+        case "inspections": return <Inspections role="admin" mobile={mobile} unitInspections={fInsp} onSchedule={addInspectionN} onUpdate={updateInspectionN} onDelete={deleteInspectionN} selectedProperty={sp} allUnits={allUnits} savedChecklists={savedChecklists} staffMembers={staffMembers} onScheduleReg={scheduleRegInspection} onUpdateReg={updateRegInspectionN} onDeleteReg={deleteRegInspectionN} onCreateRequest={addMaintenanceN} staffName={profile?.displayName || ""} />;
         case "property": return <PropertyDetails leaseDocs={leaseDocs} setLeaseDocs={setLeaseDocs} mobile={mobile} selectedProperty={sp} onSelectProperty={selectProperty} onDataRefresh={reloadData} settings={settings} maintenance={fMaint} unitInspections={fInsp} threads={threads} setPage={setPage} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} />;
         case "vendors": return <Vendors role="admin" mobile={mobile} vendors={vendors} onAddVendor={addVendorN} onUpdateVendor={(id, changes) => { updateVendor(id, changes).then(() => reloadData()).catch(err => console.warn(err)); setVendors(prev => prev.map(v => v.id === id ? { ...v, ...changes } : v)); }} />;
         case "communications": return <Communications role="admin" pendingOpenId={pendingThreadId} onClearPendingOpen={() => setPendingThreadId(null)} commPrefs={commPrefs} setCommPrefs={setCommPrefs} mobile={mobile} threads={threads} messages={messages} staffMembers={staffMembers} vendors={vendors} onAddThread={addThreadN} onAddMessage={addMessageN} onUpdateThread={updateThread} onDeleteThread={deleteThreadPermanently} onArchiveThreads={archiveThreads} />;
@@ -11810,7 +11571,7 @@ export default function App() {
       switch (page) {
         case "dashboard": return <MaintenanceDashboard mobile={mobile} maintenance={maintenance} notifications={roleNotifs} profile={profile} staffMembers={staffMembers} threads={threads} onOpenWorkOrder={(id) => { setPendingMaintenanceId(id); setPage("work-orders"); }} onOpenMessages={() => setPage("messages")} onNavigateTo={setPage} />;
         case "work-orders": return <WorkOrders mobile={mobile} maintenance={maintenance} onUpdate={updateMaintenanceN} onAdd={addMaintenanceN} profile={profile} vendors={vendors} staffMembers={staffMembers} pendingOpenId={pendingMaintenanceId} onClearPendingOpen={() => setPendingMaintenanceId(null)} />;
-        case "inspections": return <Inspections role="maintenance" mobile={mobile} unitInspections={unitInspections} onUpdate={updateInspectionN} allUnits={allUnits} staffMembers={staffMembers} onUpdateReg={updateRegInspectionN} inspectionTemplates={inspectionTemplates} savedChecklists={savedChecklists} onSaveChecklist={async (cl) => { const saved = await insertInspectionChecklist(cl); setSavedChecklists(prev => [saved, ...prev]); return saved; }} onUpdateChecklist={async (uuid, changes) => { await updateInspectionChecklist(uuid, changes); setSavedChecklists(prev => prev.map(c => c._uuid === uuid ? { ...c, ...changes } : c)); }} />;
+        case "inspections": return <Inspections role="maintenance" mobile={mobile} unitInspections={unitInspections} onSchedule={addInspectionN} onUpdate={updateInspectionN} allUnits={allUnits} savedChecklists={savedChecklists} staffMembers={staffMembers} onUpdateReg={updateRegInspectionN} onCreateRequest={addMaintenanceN} staffName={profile?.displayName || ""} />;
         case "vendors": return <Vendors role="maintenance" mobile={mobile} vendors={vendors} onAddVendor={addVendorN} onUpdateVendor={(id, changes) => { updateVendor(id, changes).then(() => reloadData()).catch(err => console.warn(err)); setVendors(prev => prev.map(v => v.id === id ? { ...v, ...changes } : v)); }} />;
         case "messages": return <Communications role="maintenance" commPrefs={commPrefs} setCommPrefs={setCommPrefs} mobile={mobile} threads={threads} messages={messages} staffMembers={staffMembers} vendors={vendors} onAddThread={addThreadN} onAddMessage={addMessageN} onUpdateThread={updateThread} onArchiveThreads={archiveThreads} />;
         case "schedule": return <CalendarView mobile={mobile} maintenance={maintenance} vendors={vendors} unitInspections={unitInspections} onNavigate={setPage} threads={threads} />;
