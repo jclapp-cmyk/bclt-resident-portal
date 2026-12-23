@@ -6,7 +6,7 @@ import { sendNotification, sendSMS, sendBoth, getAuthHeaders } from "./lib/notif
 import { supabase } from "./lib/supabase";
 import { I18nProvider, useI18n, TRANSLATIONS } from "./lib/i18n";
 import { todayPT, monthPT, ymd, addDays, asDate } from "./lib/dates";
-import { INSPECTION_TYPES, inspectionType, typeOf, typeLabel, isOpen, isDone, resultLabel, resultTone, OPTIONS, optionLabel, isChoice, answerTone, isFlagged, needsNote, buildForm, formFor, answersFor, summarize, maintenanceCategory, dueInspections } from "./lib/inspectionForms";
+import { INSPECTION_TYPES, inspectionType, typeOf, typeLabel, isOpen, isDone, isSkipped, resultLabel, resultTone, OPTIONS, optionLabel, isChoice, answerTone, isFlagged, needsNote, buildForm, formFor, answersFor, summarize, maintenanceCategory, dueInspections } from "./lib/inspectionForms";
 
 // HEIC files (default iPhone photo format) don't render in <img> on
 // Chrome/Firefox/Edge — only Safari. Convert client-side to JPEG so
@@ -6106,7 +6106,7 @@ const AdminReports = ({ mobile, maintenance, vendors, unitInspections, selectedP
 
   // Compliance aggregations
   const regInsp = filterByProperty(LIVE_REG_INSPECTIONS, selectedProperty);
-  const uniqueUnitsInspected = [...new Set(unitInspections.map(i => i.unit))].length;
+  const uniqueUnitsInspected = [...new Set(unitInspections.filter(i => !isSkipped(i)).map(i => i.unit))].length;
   // Of inspections that have an outcome (move-ins and unfinished ones have none).
   const judged = unitInspections.filter(i => i.result === "Pass" || i.result === "Fail");
   const passRate = judged.length ? Math.round(judged.filter(i => i.result === "Pass").length / judged.length * 100) : 0;
@@ -6386,7 +6386,8 @@ const InspectionReport = ({ insp, unit, resident, legacyChecklist, mobile, lang 
           })}
         </div>
       ))}
-      {!hasForm && <div style={{ fontSize: 13, color: T.muted }}>{L("This is an older record. It was saved without an item-by-item form.", "Este es un registro anterior, guardado sin el formulario detallado.")}</div>}
+      {isSkipped(insp) && <div style={{ fontSize: 13, color: T.muted }}>This inspection was skipped, so it left the Due list until the next one falls due.{isAdmin ? " Delete this record to put it back on the Due list." : ""}</div>}
+      {!hasForm && !isSkipped(insp) && <div style={{ fontSize: 13, color: T.muted }}>{L("This is an older record. It was saved without an item-by-item form.", "Este es un registro anterior, guardado sin el formulario detallado.")}</div>}
     </div>
   );
 };
@@ -7188,6 +7189,25 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
     showSuccess(wasDone ? "Corrections saved" : `${failedReq || outcome.includes("did NOT") ? "Error: " : ""}Inspection completed${made ? ` — ${made} maintenance request${made === 1 ? "" : "s"} created` : ""}${failedReq ? ` — ${failedReq} maintenance request${failedReq === 1 ? "" : "s"} could NOT be created; add ${failedReq === 1 ? "it" : "them"} by hand` : ""}${outcome}`);
   };
 
+  // Take something off the Due list without carrying it out. Saved as a
+  // "Skipped" record with no resident on it, so residents never see it.
+  const skipDue = async (d) => {
+    const kind = inspectionType(d.type);
+    const every = kind.everyMonths;
+    const reason = prompt(`Skip the ${kind.label.toLowerCase()} inspection for ${d.unit.propertyName ? `${d.unit.propertyName} · ` : ""}Unit ${d.unit.number}?\n\n${every ? `It will come due again in ${every} months.` : "It will not be asked for again for this move-in."}\n\nReason (optional):`, "");
+    if (reason === null) return; // cancelled
+    const code = `UI-${Date.now().toString(36)}`;
+    try {
+      await onSchedule({
+        id: code, code, type: d.type, category: kind.category,
+        unitId: d.unit._uuid, unit: d.unit.number, propertyId: d.unit.propertyId, residentId: null,
+        date: today, timeWindow: "", inspector: staffName || "", result: "Skipped", score: null, failedItems: [],
+        notes: reason.trim() ? `Skipped: ${reason.trim()}` : "Skipped",
+      });
+      showSuccess("Skipped. It is listed under History if you need to undo it.");
+    } catch (err) { showSuccess("Error: " + (err.message || "Could not skip")); }
+  };
+
   const removeInspection = async (row, word = "Delete") => {
     if (!confirm(`${word} this ${typeLabel(row).toLowerCase()} inspection for ${whereOf(row)}? This cannot be undone.`)) return;
     try { await onDelete(row.id); setViewingId(null); setEditRow(null); showSuccess(word === "Cancel" ? "Inspection cancelled" : "Inspection deleted"); }
@@ -7272,7 +7292,10 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
                     {d.type === "move_in" ? `Moved in ${d.dueOn}` : d.last ? `Last done ${d.last} · due ${d.dueOn}` : "No inspection on record"}
                   </div>
                 </div>
-                <button style={s.btn("ghost")} onClick={() => setScheduling({ type: d.type, unitId: d.unit._uuid, residentId: d.resident?._uuid || "" })}>Schedule</button>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button style={s.btn("ghost")} onClick={() => setScheduling({ type: d.type, unitId: d.unit._uuid, residentId: d.resident?._uuid || "" })}>Schedule</button>
+                  {isAdmin && <button style={{ ...s.btn("ghost"), color: T.muted }} onClick={() => skipDue(d)}>Skip</button>}
+                </div>
               </div>
             ))}
             {due.length > 6 && <button style={{ ...s.btn("ghost"), marginTop: 10 }} onClick={() => setShowAllDue(v => !v)}>{showAllDue ? "Show fewer" : `Show all ${due.length}`}</button>}
@@ -7283,7 +7306,7 @@ const Inspections = ({ role, mobile, unitInspections, onSchedule, onUpdate, onDe
       {tab === "History" && (
         <div style={s.card}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>Completed inspections ({done.length})</div>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>Past inspections ({done.length})</div>
             <ExportButton mobile={mobile} onClick={() => generateCSV(
               [{ label: "Date", key: "date" }, { label: "Property", key: "property" }, { label: "Unit", key: "unit" }, { label: "Kind", key: "kind" }, { label: "Resident", key: "resident" }, { label: "Inspector", key: "inspector" }, { label: "Result", key: "outcome" }, { label: "Findings", key: "findings" }],
               done.map(i => ({ ...i, property: unitOf(i).propertyName || "", kind: typeLabel(i), resident: residentOf(i)?.name || "", outcome: resultLabel(i.result), findings: (Array.isArray(i.failedItems) ? i.failedItems : []).join("; ") })), "inspections"
@@ -9832,7 +9855,7 @@ const buildCalendarEvents = (maintenance, vendors, unitInspections, threads = []
     if (i.nextDue) add(i.nextDue, "inspection", "🔍", T.info, `${i.type} Next Due`, detail, "inspections");
   });
   // Unit inspections
-  unitInspections.forEach(i => {
+  unitInspections.filter(i => !isSkipped(i)).forEach(i => {
     const desc = `${resultLabel(i.result || "Scheduled")}${i.inspector ? ` — ${i.inspector}` : ""}${i.timeWindow ? ` · ${i.timeWindow}` : ""}`;
     add(i.date, "inspection", "🔍", T.accent, `${typeLabel(i)} — ${i.unit}`, desc, "inspections");
   });
@@ -11400,7 +11423,7 @@ export default function App() {
   const addInspectionN = async (insp) => {
     try {
       const saved = await addInspection(insp);
-      pushNotif({ id: `N-${Date.now()}`, type: "inspection", icon: "🔍", message: `Inspection scheduled: ${typeLabel(insp)} — ${insp.unit}`, timestamp: new Date().toISOString(), roles: ["admin", "maintenance", ...(insp.unit === (residentCtx?.unit || "") ? ["resident"] : [])] });
+      if (insp.result === "Scheduled") pushNotif({ id: `N-${Date.now()}`, type: "inspection", icon: "🔍", message: `Inspection scheduled: ${typeLabel(insp)} — ${insp.unit}`, timestamp: new Date().toISOString(), roles: ["admin", "maintenance", ...(insp.unit === (residentCtx?.unit || "") ? ["resident"] : [])] });
       return saved;
     } catch (err) {
       // Surface the actual DB error so we can tell why the insert failed

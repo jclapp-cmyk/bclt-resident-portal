@@ -45,9 +45,13 @@ export const typeLabel = (row, lang = 'en') => {
 export const OPEN_RESULTS = ['Scheduled', 'In progress'];
 export const isOpen = (row) => OPEN_RESULTS.includes(row?.result);
 export const isDone = (row) => !!row?.result && !isOpen(row);
+// Staff decided this one would not be carried out. It is kept as a record (never
+// attached to a resident) and counts as the last one for working out what is
+// due, so the item leaves the Due list until the next cycle.
+export const isSkipped = (row) => row?.result === 'Skipped';
 const RESULT_LABELS = {
-  en: { Scheduled: 'Scheduled', 'In progress': 'In progress', Complete: 'Complete', Pass: 'No issues', Fail: 'Follow-up needed' },
-  es: { Scheduled: 'Programada', 'In progress': 'En curso', Complete: 'Completada', Pass: 'Sin problemas', Fail: 'Requiere seguimiento' },
+  en: { Scheduled: 'Scheduled', 'In progress': 'In progress', Complete: 'Complete', Pass: 'No issues', Fail: 'Follow-up needed', Skipped: 'Skipped' },
+  es: { Scheduled: 'Programada', 'In progress': 'En curso', Complete: 'Completada', Pass: 'Sin problemas', Fail: 'Requiere seguimiento', Skipped: 'Omitida' },
 };
 export const resultLabel = (result, lang = 'en') => (RESULT_LABELS[lang] || RESULT_LABELS.en)[result] || result || '';
 // 'good' | 'warn' | 'info' | 'muted'
@@ -309,6 +313,8 @@ export function dueInspections({ units = [], residents = [], inspections = [], t
     for (const r of occupants) {
       if (!r.moveIn || r.moveIn < addDaysYmd(today, -60) || r.moveIn > addDaysYmd(today, 30)) continue;
       if (inspections.some(i => typeOf(i) === 'move_in' && i.residentId === r._uuid)) continue;
+      // A skipped move-in has no resident on it: match on the unit, around this move-in.
+      if (mine.some(i => typeOf(i) === 'move_in' && isSkipped(i) && (i.date || '') >= addDaysYmd(r.moveIn, -60))) continue;
       out.push({ key: `${u._uuid}:move_in:${r._uuid}`, unit: u, type: 'move_in', resident: r, last: null, dueOn: r.moveIn, overdue: r.moveIn < today });
     }
   }

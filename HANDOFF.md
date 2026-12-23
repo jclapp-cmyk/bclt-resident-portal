@@ -197,6 +197,10 @@ inspections, keeping the two RV forms and removing the other kinds.
   "Repair" findings become maintenance requests on completion (no staff
   page per request). The "Due" list tracks annual (12 months), RV annual and
   RV quarterly, and recent move-ins with no move-in record.
+- Skipping (Dec 23): admins can Skip a Due item. It is saved as a row with
+  result `Skipped` and **no resident_id** (so residents never see it), and it
+  counts as the last inspection, so the item returns after the next cycle.
+  Deleting the Skipped record from History puts it back on the Due list.
 - Removed: move-out, pre-HQS, housekeeping, safety, pest and seasonal kinds,
   the custom template editor, and the separate Checklists tab. Their old
   records stay readable in History; `inspection_templates` and
