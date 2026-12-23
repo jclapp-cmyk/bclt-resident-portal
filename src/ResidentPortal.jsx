@@ -10664,6 +10664,34 @@ const OnboardingChecklist = ({ mobile, selectedProperty, initialRecords }) => {
 
 // ── LOGIN PAGE ─────────────────────────────────────────────
 
+// How to put HomeBase on a phone's home screen. Phones only offer this from
+// their own menus, so this is instructions, not a button. The steps for the
+// phone in hand come first; on a computer both are shown.
+const HomeScreenTip = () => {
+  const ua = typeof navigator === "undefined" ? "" : navigator.userAgent || "";
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && typeof navigator !== "undefined" && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const ios = { key: "ios", name: "iPhone or iPad (Safari)", nameEs: "iPhone o iPad (Safari)",
+    en: ["Tap the Share button (the square with an arrow pointing up).", "Scroll down and tap “Add to Home Screen”.", "Tap “Add”."],
+    es: ["Toque el botón Compartir (el cuadro con una flecha hacia arriba).", "Baje y toque “Agregar a inicio”.", "Toque “Agregar”."] };
+  const android = { key: "android", name: "Android (Chrome)", nameEs: "Android (Chrome)",
+    en: ["Tap the ⋮ menu at the top right.", "Tap “Add to Home screen”.", "Tap “Add”."],
+    es: ["Toque el menú ⋮ arriba a la derecha.", "Toque “Agregar a la pantalla principal”.", "Toque “Agregar”."] };
+  const shown = isIOS ? [ios] : isAndroid ? [android] : [ios, android];
+  const steps = (list) => <ol style={{ margin: "4px 0 0", paddingLeft: 20 }}>{list.map((x, i) => <li key={i} style={{ marginBottom: 3 }}>{x}</li>)}</ol>;
+  return (
+    <details style={{ marginTop: 24, paddingTop: 18, borderTop: `1px solid ${T.borderLight}`, textAlign: "left", fontSize: 13, color: T.muted, lineHeight: 1.5 }}>
+      <summary style={{ cursor: "pointer", color: T.accent, fontWeight: 600, fontSize: 14, textAlign: "center" }}>Add HomeBase to your phone · Agregar a su teléfono</summary>
+      <div style={{ marginTop: 12 }}>
+        <div>Put a HomeBase icon on your home screen so it is one tap away.</div>
+        {shown.map(d => <div key={d.key} style={{ marginTop: 10 }}><strong style={{ color: T.text }}>{d.name}</strong>{steps(d.en)}</div>)}
+        <div style={{ marginTop: 16 }}>Ponga el ícono de HomeBase en su pantalla de inicio para abrirlo con un toque.</div>
+        {shown.map(d => <div key={d.key} style={{ marginTop: 10 }}><strong style={{ color: T.text }}>{d.nameEs}</strong>{steps(d.es)}</div>)}
+      </div>
+    </details>
+  );
+};
+
 const LoginPage = ({ accessNotice }) => {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
@@ -10726,6 +10754,7 @@ const LoginPage = ({ accessNotice }) => {
             <div style={{ color: T.muted, fontSize: 13 }}>Don't have an account? Contact your property manager.</div>
           </form>
         )}
+        <HomeScreenTip />
       </div>
     </div>
   );
