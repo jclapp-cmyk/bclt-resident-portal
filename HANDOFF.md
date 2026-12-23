@@ -210,6 +210,16 @@ inspections, keeping the two RV forms and removing the other kinds.
   yet run against production: saving, photo upload, resident notices, and the
   resident's view from a real login.
 
+### Home-screen icon — Dec 23 2026
+
+Same treatment as the BCLT Expenses app: icons and `site.webmanifest` in
+`public/`, linked from `index.html`. Icons are drawn by `scripts/make-icons.py`
+(needs Pillow). The manifest uses `"display": "browser"` **on purpose**: sign-in
+is by emailed link, which opens in the phone's browser. A "standalone"
+home-screen app on iPhone keeps its own separate sign-in, so the link would
+sign in Safari and leave the home-screen app signed out. Do not switch to
+standalone unless sign-in gains a typed code.
+
 Decided against (Jeff, Dec 18): staff replying to a resident by text from a
 maintenance alert. Staff reply in HomeBase; do not build or re-offer it.
 

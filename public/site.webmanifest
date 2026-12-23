@@ -1,0 +1,15 @@
+{
+  "name": "BCLT HomeBase",
+  "short_name": "HomeBase",
+  "description": "Bolinas Community Land Trust resident portal: rent, maintenance requests and messages",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "background_color": "#ffffff",
+  "theme_color": "#1E6B56",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
