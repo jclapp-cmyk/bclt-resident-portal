@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { fetchProperties, fetchResidents, fetchResidentsExtended, fetchLeaseDocsByResident, fetchRentLedger, fetchRentPayments, recordPayment, recordDeposit, fetchMaintenanceRequests, insertMaintenanceRequest, updateMaintenanceRequest, fetchVendors, insertVendor, updateVendor, fetchUnitInspections, insertUnitInspection, updateUnitInspection, deleteUnitInspection, fetchRegInspections, insertRegInspection, updateRegInspection, deleteRegInspection, fetchThreads, fetchMessages, insertThread, insertMessage, updateThread as updateThreadDb, setThreadsArchived, fetchComplianceDocs, fetchOnboardingWorkflows, insertOnboardingWorkflow, updateOnboardingWorkflow, insertResident, insertLease, uploadLeaseFile, getLeaseFileUrl, deleteLeaseFile, uploadInspectionAttachment, getInspectionAttachmentUrl, deleteInspectionAttachment, insertLeaseDocument, deleteLeaseDocument, fetchAuditLog, insertProperty, insertUnit, fetchUnits, updateProperty, updateUnit, deleteUnit, updateResident, updateResidentContact, fetchEmergencyContacts, saveEmergencyContact, deleteEmergencyContact, deleteResident, updateLease, fetchResidentLease, fetchHouseholdMembers, insertHouseholdMember, updateHouseholdMember, deleteHouseholdMember, fetchStaffMembers, insertStaffMember, updateStaffMember, deleteStaffMember, deleteProperty, deleteThread as deleteThreadFromDb, fetchAllUnits, fetchInspectionChecklists, fetchIncomeCertifications, insertIncomeCertification, updateIncomeCertification, fetchTICMembers, insertTICMember, updateTICMember, deleteTICMember, fetchTICIncome, insertTICIncome, updateTICIncome, deleteTICIncome, fetchTICAssets, insertTICAsset, updateTICAsset, deleteTICAsset, fetchAMIReference, fetchRentLimits, uploadTICDocument, getTICDocumentUrl, fetchEmailTemplates, updateEmailTemplate, insertEmailTemplate, deleteEmailTemplate, fetchAllDeposits, fetchTenantDeposits, insertTenantDeposit, updateTenantDeposit, deleteTenantDeposit, fetchAdminNotes, insertAdminNote, deleteAdminNote, uploadMessageAttachment, uploadMaintenancePhoto, fetchPropertyDocuments, uploadPropertyDocument, getPropertyDocumentUrl, deletePropertyDocument } from "./lib/data";
-import { signInWithMagicLink, signOut, onAuthStateChange, getCurrentSession, fetchProfile, fetchUserProfiles, inviteUser, updateUserProfile, deleteUserProfile } from "./lib/auth";
+import { signInWithMagicLink, signInWithEmailCode, signOut, onAuthStateChange, getCurrentSession, fetchProfile, fetchUserProfiles, inviteUser, updateUserProfile, deleteUserProfile } from "./lib/auth";
 import { sendNotification, sendSMS, sendBoth, getAuthHeaders } from "./lib/notify";
 import { supabase } from "./lib/supabase";
 import { I18nProvider, useI18n, TRANSLATIONS } from "./lib/i18n";
@@ -10697,6 +10697,35 @@ const LoginPage = ({ accessNotice }) => {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const [code, setCode] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [resendIn, setResendIn] = useState(0); // seconds until another email may be requested
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn(n => n - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
+
+  // On success the app's auth listener takes over and this page goes away.
+  const submitCode = async (value) => {
+    const token = (value ?? code).replace(/\D/g, "");
+    if (token.length < 6 || verifying) return;
+    setVerifying(true);
+    setError("");
+    try {
+      await signInWithEmailCode(email.trim(), token);
+    } catch (err) {
+      setError(/expired|invalid/i.test(err.message || "") ? "That code is not right or has expired. Check the newest email, or send a new code." : (err.message || "Could not check the code"));
+      setVerifying(false);
+    }
+  };
+  const resend = async () => {
+    if (resendIn > 0 || loading) return;
+    setLoading(true); setError(""); setCode("");
+    try { await signInWithMagicLink(email.trim()); setResendIn(60); }
+    catch (err) { setError(err.message || "Failed to send a new code"); }
+    finally { setLoading(false); }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -10706,8 +10735,10 @@ const LoginPage = ({ accessNotice }) => {
     try {
       await signInWithMagicLink(email.trim());
       setSent(true);
+      setCode("");
+      setResendIn(60);
     } catch (err) {
-      setError(err.message || "Failed to send login link");
+      setError(err.message || "Failed to send the sign-in email");
     } finally {
       setLoading(false);
     }
@@ -10729,14 +10760,28 @@ const LoginPage = ({ accessNotice }) => {
           </div>
         )}
         {sent ? (
-          <div>
-            <div style={{ fontSize: 40, marginBottom: 16 }}></div>
+          <form onSubmit={e => { e.preventDefault(); submitCode(); }}>
             <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>Check your email</div>
-            <div style={{ color: T.muted, fontSize: 13, lineHeight: 1.5, marginBottom: 20 }}>
-              We sent a login link to <strong style={{ color: T.text }}>{email}</strong>. Click the link in the email to sign in.
+            <div style={{ color: T.muted, fontSize: 14, lineHeight: 1.5, marginBottom: 18 }}>
+              We sent a sign-in email to <strong style={{ color: T.text }}>{email}</strong>. Enter the code from it here, or tap the link in the email.
             </div>
-            <button onClick={() => { setSent(false); setEmail(""); }} style={{ ...s.btn("ghost"), fontSize: 13 }}>Use a different email</button>
-          </div>
+            <label htmlFor="login-code" style={{ ...s.label, textAlign: "left", marginBottom: 6 }}>Code from the email</label>
+            <input
+              id="login-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={10} autoFocus
+              value={code} disabled={verifying}
+              onChange={e => { const v = e.target.value.replace(/\D/g, "").slice(0, 10); setCode(v); setError(""); }}
+              style={{ ...s.input, width: "100%", padding: "13px 15px", fontSize: 24, letterSpacing: "0.3em", textAlign: "center", fontVariantNumeric: "tabular-nums" }}
+            />
+            {error && <div style={{ color: T.danger, fontSize: 13, marginTop: 10 }}>{error}</div>}
+            <button type="submit" disabled={verifying || code.length < 6} style={{ ...s.btn("primary"), width: "100%", padding: "13px", fontSize: 15, margin: "14px 0 16px", opacity: verifying || code.length < 6 ? 0.6 : 1 }}>
+              {verifying ? "Signing in…" : "Sign in"}
+            </button>
+            <div style={{ color: T.muted, fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>No email after a minute? Check spam, then send another.</div>
+            <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+              <button type="button" onClick={resend} disabled={resendIn > 0 || loading} style={{ ...s.btn("ghost"), fontSize: 13, opacity: resendIn > 0 || loading ? 0.6 : 1 }}>{loading ? "Sending…" : resendIn > 0 ? `Send a new code (${resendIn}s)` : "Send a new code"}</button>
+              <button type="button" onClick={() => { setSent(false); setEmail(""); setCode(""); setError(""); }} style={{ ...s.btn("ghost"), fontSize: 13 }}>Use a different email</button>
+            </div>
+          </form>
         ) : (
           <form onSubmit={handleSubmit}>
             <div style={{ textAlign: "left", marginBottom: 16 }}>
@@ -10749,7 +10794,7 @@ const LoginPage = ({ accessNotice }) => {
             </div>
             {error && <div style={{ color: T.danger, fontSize: 13, marginBottom: 12 }}>{error}</div>}
             <button type="submit" disabled={loading} style={{ ...s.btn("primary"), width: "100%", padding: "13px", fontSize: 15, marginBottom: 20 }}>
-              {loading ? "Sending..." : "Send Login Link"}
+              {loading ? "Sending..." : "Email me a sign-in code"}
             </button>
             <div style={{ color: T.muted, fontSize: 13 }}>Don't have an account? Contact your property manager.</div>
           </form>

@@ -12,6 +12,15 @@ export async function signInWithMagicLink(email) {
   // Always show a generic message to the caller
 }
 
+// The same email also carries a one-time code (once the Supabase email
+// templates include {{ .Token }}). Typing it signs in this device, which a
+// link cannot do when the email is read somewhere else.
+export async function signInWithEmailCode(email, code) {
+  const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
+  if (error) throw error;
+  return data;
+}
+
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
   if (error) throw error;

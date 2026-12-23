@@ -210,6 +210,19 @@ inspections, keeping the two RV forms and removing the other kinds.
   yet run against production: saving, photo upload, resident notices, and the
   resident's view from a real login.
 
+### Sign-in by emailed code — Dec 23 2026
+
+The sign-in page now asks for the code from the sign-in email
+(`signInWithEmailCode` in `src/lib/auth.js`, `verifyOtp` type `email`). The
+link in the same email still works. **The code only appears in the email once
+the Supabase templates include `{{ .Token }}`**: Authentication → Emails →
+both "Magic Link" (returning users) and "Confirm signup" (first sign-in).
+Until then the page shows a code box but the email has only the link. No new
+endpoint and no change to who can get in: it is the same one-time token the
+link carries, checked by Supabase, and access is still gated by
+`user_profiles`. Once codes are confirmed working, the manifest could move to
+`"display": "standalone"` (see the next section).
+
 ### Home-screen icon — Dec 23 2026
 
 Same treatment as the BCLT Expenses app: icons and `site.webmanifest` in
