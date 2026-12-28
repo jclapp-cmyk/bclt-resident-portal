@@ -13,7 +13,9 @@ export const UNIT_COLUMNS = [
   ['property', 'Property'], ['unit', 'Unit number'], ['type', 'Unit type'],
   ['bedrooms', 'Bedrooms'], ['bathrooms', 'Bathrooms'], ['sqft', 'Square feet'], ['ami', 'AMI set-aside'],
   ['first', 'First name'], ['last', 'Last name'], ['business', 'Business name'],
-  ['phone', 'Phone'], ['email', 'Email'], ['moveIn', 'Move-in date'],
+  ['phone', 'Phone'], ['email', 'Email'],
+  ['mailingStreet', 'Mailing street'], ['mailingCity', 'Mailing city'], ['mailingState', 'Mailing state'], ['mailingZip', 'Mailing zip'],
+  ['moveIn', 'Move-in date'],
   ['leaseStart', 'Lease start'], ['leaseEnd', 'Lease end'], ['leaseType', 'Lease type'],
   ['rent', 'Total rent'], ['tenantPortion', 'Tenant portion'], ['hap', 'Housing authority portion'],
   ['balance', 'Starting balance'],
@@ -216,7 +218,7 @@ export function buildPlan(parsed, snapshot, { today, trackFrom }) {
       if (!hasLease) warnings.push('No lease details, so rent will not be tracked');
 
       if (!existingResident) {
-        resident = { firstName: first, lastName: last, name, business, phone: text(raw.phone), email, moveIn: moveIn || leaseStart, balance, trackFrom };
+        resident = { firstName: first, lastName: last, name, business, phone: text(raw.phone), email, mailingStreet: text(raw.mailingStreet), mailingCity: text(raw.mailingCity), mailingState: text(raw.mailingState), mailingZip: text(raw.mailingZip), moveIn: moveIn || leaseStart, balance, trackFrom };
       } else if (balance && Number(existingResident.starting_balance || 0) !== balance) {
         warnings.push('This resident is already in HomeBase, so the starting balance here will not be applied');
       }

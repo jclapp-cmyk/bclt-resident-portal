@@ -1240,6 +1240,8 @@ export const importWrites = {
       property_id: propertyUuid, unit_id: unitUuid,
       name: r.name, first_name: r.firstName || r.name, last_name: r.lastName, business_name: r.business || null,
       phone: r.phone || null, email: r.email || null, preferred_channel: 'email', status: 'active',
+      mailing_street: r.mailingStreet || null, mailing_city: r.mailingCity || null,
+      mailing_state: r.mailingState || null, mailing_zip: r.mailingZip || null,
       move_in_date: r.moveIn, starting_balance: r.balance, rent_tracked_from: r.trackFrom,
     }).select('id').single();
     if (error) throw error;
