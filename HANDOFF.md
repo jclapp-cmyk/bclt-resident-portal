@@ -233,6 +233,26 @@ home-screen app on iPhone keeps its own separate sign-in, so the link would
 sign in Safari and leave the home-screen app signed out. Do not switch to
 standalone unless sign-in gains a typed code.
 
+### Import page — Dec 28 2026 (not deployed yet)
+
+Residents → Import (`#/import`, admin only) adds units, residents, leases and
+household members from one spreadsheet. Page: `src/ImportResidents.jsx`; rules:
+`src/lib/importResidents.js` (pure, testable); file reader: `src/lib/xlsxRead.js`
+(in the browser, no dependency). Blank file: `public/homebase-import-blank.xlsx`.
+
+- **Needs `supabase/import-residents.sql` run first.** Until then a file can be
+  checked but not imported.
+- It only adds. Existing records are never changed, a re-run skips what is
+  there, and a run that stops part-way is resumed by choosing the file again.
+  It sends no email or text and creates no portal logins.
+- `residents.rent_tracked_from` (YYYY-MM): `fetchRentLedger` drops earlier
+  months, so real lease starts do not show years of unpaid rent. The
+  `rent_ledger` view itself is unchanged; anything reading the view directly
+  must apply the same cutoff.
+- `fetchRentLedger` now reads in pages; it was capped at 1,000 rows.
+- Tested offline against a stand-in database with invented data. Not yet run
+  against production.
+
 Decided against (Jeff, Dec 18): staff replying to a resident by text from a
 maintenance alert. Staff reply in HomeBase; do not build or re-offer it.
 

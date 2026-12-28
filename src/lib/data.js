@@ -1161,10 +1161,29 @@ export async function updateOnboardingWorkflow(code, changes) {
 // ── RENT LEDGER (computed view) ──
 
 export async function fetchRentLedger() {
-  const { data, error } = await supabase
-    .from('rent_ledger')
-    .select('*');
-  if (error) throw error;
+  // The ledger has a row per resident per month since lease start, which passes
+  // Supabase's 1,000-row limit per request once every tenant is loaded. Read it
+  // in pages, or later rows silently go missing.
+  const PAGE = 1000;
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from('rent_ledger')
+      .select('*')
+      .order('resident_id').order('month')
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    all.push(...(data || []));
+    if (!data || data.length < PAGE) break;
+  }
+  // Imported residents keep their real lease start but have no payment history
+  // here, so months before rent_tracked_from are left out of the ledger; what
+  // was owed by then is their starting balance. The column comes from
+  // supabase/import-residents.sql; until that is run nothing is left out.
+  const { data: tracked } = await supabase
+    .from('residents').select('id, rent_tracked_from').not('rent_tracked_from', 'is', null);
+  const trackedFrom = new Map((tracked || []).map(r => [r.id, r.rent_tracked_from]));
+  const data = all.filter(r => !r.month || !(r.month < trackedFrom.get(r.resident_uuid)));
   return (data || []).map(r => ({
     _key: `${r.resident_id}-${r.month || 'current'}`,
     propertyId: r.property_id,
@@ -1181,6 +1200,65 @@ export async function fetchRentLedger() {
     month: r.month || monthPT(),
   }));
 }
+
+// ── IMPORT FROM SPREADSHEET ──
+// Used only by the Import page. Rules live in importResidents.js.
+
+export async function fetchImportSnapshot() {
+  const get = async (table, columns) => {
+    const { data, error } = await supabase.from(table).select(columns);
+    if (error) throw error;
+    return data || [];
+  };
+  // Without the column a resident cannot be imported safely, so say so up front.
+  const { error: setupError } = await supabase.from('residents').select('rent_tracked_from').limit(1);
+  const ready = !setupError;
+  if (setupError && !/rent_tracked_from/.test(setupError.message || '')) throw setupError;
+  const [properties, units, residents, leases, household] = await Promise.all([
+    get('properties', 'id, name, street'),
+    get('units', 'id, property_id, number'),
+    get('residents', `id, unit_id, name, first_name, last_name, email, status, starting_balance${ready ? ', rent_tracked_from' : ''}`),
+    get('leases', 'id, resident_id, status'),
+    get('household_members', 'id, resident_id, name'),
+  ]);
+  return { ready, properties, units, residents, leases, household };
+}
+
+export const importWrites = {
+  async addUnit(u, propertyUuid) {
+    const { data, error } = await supabase.from('units').insert({
+      property_id: propertyUuid, number: u.number, bedrooms: u.bedrooms, bathrooms: u.bathrooms,
+      sqft: u.sqft, floor_plan: '', unit_type: u.unitType, is_rv: u.unitType === 'rv', ami_set_aside: u.ami,
+    }).select('id').single();
+    if (error) throw error;
+    return data.id;
+  },
+  async addResident(r, propertyUuid, unitUuid) {
+    const base = r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'resident';
+    const { data, error } = await supabase.from('residents').insert({
+      slug: `${base}-${Math.random().toString(36).slice(2, 9)}`,
+      property_id: propertyUuid, unit_id: unitUuid,
+      name: r.name, first_name: r.firstName || r.name, last_name: r.lastName, business_name: r.business || null,
+      phone: r.phone || null, email: r.email || null, preferred_channel: 'email', status: 'active',
+      move_in_date: r.moveIn, starting_balance: r.balance, rent_tracked_from: r.trackFrom,
+    }).select('id').single();
+    if (error) throw error;
+    return data.id;
+  },
+  async addLease(l, residentUuid, unitUuid) {
+    await insertLease(l, residentUuid, unitUuid);
+  },
+  async addHousehold(m, residentUuid) {
+    await insertHouseholdMember({ ...m, residentId: residentUuid });
+  },
+  // Raise the property's unit count if it is now too low; never lower it.
+  async updateUnitCount(propertyUuid) {
+    const { count, error } = await supabase.from('units').select('id', { count: 'exact', head: true }).eq('property_id', propertyUuid);
+    if (error) throw error;
+    const { error: e2 } = await supabase.from('properties').update({ total_units: count }).eq('id', propertyUuid).lt('total_units', count);
+    if (e2) throw e2;
+  },
+};
 
 // ── DEPOSITS RECORDED FROM THE PAYMENT FORM ──
 // A security deposit is not rent. It must land in tenant_deposits, or the

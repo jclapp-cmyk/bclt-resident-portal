@@ -6,6 +6,7 @@ import { sendNotification, sendSMS, sendBoth, getAuthHeaders } from "./lib/notif
 import { supabase } from "./lib/supabase";
 import { I18nProvider, useI18n, TRANSLATIONS } from "./lib/i18n";
 import { todayPT, monthPT, ymd, addDays, asDate } from "./lib/dates";
+import ImportResidents from "./ImportResidents";
 import { INSPECTION_TYPES, inspectionType, typeOf, typeLabel, isOpen, isDone, isSkipped, resultLabel, resultTone, OPTIONS, optionLabel, isChoice, answerTone, isFlagged, needsNote, buildForm, formFor, answersFor, summarize, maintenanceCategory, dueInspections } from "./lib/inspectionForms";
 
 // HEIC files (default iPhone photo format) don't render in <img> on
@@ -3977,7 +3978,7 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
 };
 
 // --- ADMIN RESIDENTS ---
-const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, adminNotes, onAddAdminNote, selectedProperty, onResidentAdded, onDataChanged, leaseDocs: leaseDocsFromApp, sbRentLedger, pendingResidentView, onClearPendingResident, onAddThread, onAddMessage }) => {
+const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, adminNotes, onAddAdminNote, selectedProperty, onResidentAdded, onDataChanged, leaseDocs: leaseDocsFromApp, sbRentLedger, pendingResidentView, onClearPendingResident, onAddThread, onAddMessage, onOpenImport }) => {
   const [selectedResident, setSelectedResident] = useState(null);
   const [tab, setTab] = useState("Overview");
 
@@ -4893,6 +4894,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
           <button onClick={() => setShowAddForm(v => !v)} style={{ ...s.btn(showAddForm ? "ghost" : "primary"), fontSize: 13 }}>
             {showAddForm ? "Cancel" : "Add Resident"}
           </button>
+          {onOpenImport && <button onClick={onOpenImport} style={{ ...s.btn("ghost"), fontSize: 13 }}>Import</button>}
           <ExportButton mobile={mobile} onClick={() => generateCSV(
           [{ label: "Name", key: "name" }, { label: "Unit", key: "unit" }, { label: "BR", key: "bedrooms" }, { label: "Rent", key: "rentAmount" }, { label: "Lease Start", key: "leaseStart" }, { label: "Lease End", key: "leaseEnd" }, { label: "Phone", key: "phone" }, { label: "Email", key: "email" }],
           filterByProperty(LIVE_RESIDENTS, selectedProperty).map(r => ({ ...r, ...(LIVE_RESIDENTS_EXTENDED[r.id] || {}) })), "residents"
@@ -11656,7 +11658,8 @@ export default function App() {
         case "dashboard": return mobile
           ? <AdminMobileHome maintenance={fMaint} threads={threads.filter(t => !t.archivedAt)} selectedProperty={sp} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} onOpenThread={(id) => { setPendingThreadId(id); setPage("communications"); }} onNavigateTo={setPage} />
           : <AdminDashboard mobile={mobile} maintenance={fMaint} vendors={vendors} notifications={roleNotifs} selectedProperty={sp} onSelectProperty={selectProperty} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} onNavigateTo={setPage} />;
-        case "residents": return <AdminResidents mobile={mobile} maintenance={fMaint} threads={threads} emergencyContacts={emergencyContacts} adminNotes={adminNotes} onAddAdminNote={addAdminNote} selectedProperty={sp} onDataChanged={reloadData} leaseDocs={leaseDocs} sbRentLedger={sbRentLedger} pendingResidentView={pendingResidentView} onClearPendingResident={() => setPendingResidentView(null)} onAddThread={addThreadN} onAddMessage={addMessageN} onResidentAdded={async () => {
+        case "import": return <ImportResidents mobile={mobile} T={T} s={s} onDone={reloadData} onBack={() => setPage("residents")} preview={!!DESIGN_PREVIEW_ROLE} />;
+        case "residents": return <AdminResidents onOpenImport={() => setPage("import")} mobile={mobile} maintenance={fMaint} threads={threads} emergencyContacts={emergencyContacts} adminNotes={adminNotes} onAddAdminNote={addAdminNote} selectedProperty={sp} onDataChanged={reloadData} leaseDocs={leaseDocs} sbRentLedger={sbRentLedger} pendingResidentView={pendingResidentView} onClearPendingResident={() => setPendingResidentView(null)} onAddThread={addThreadN} onAddMessage={addMessageN} onResidentAdded={async () => {
           try { const [res, resExt] = await Promise.all([fetchResidents(), fetchResidentsExtended()]); LIVE_RESIDENTS = res; LIVE_RESIDENTS_EXTENDED = resExt; setSbResidents(res); setSbResidentsExt(resExt); } catch(e) { console.warn(e); }
         }} />;
         case "onboarding": return <OnboardingChecklist mobile={mobile} selectedProperty={sp} initialRecords={onboardingData} />;
