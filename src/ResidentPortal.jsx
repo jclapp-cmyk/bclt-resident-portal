@@ -5027,8 +5027,12 @@ const PropertyCard = ({ p, mobile, onSelect, maintenance = [] }) => {
   const residents = LIVE_RESIDENTS.filter(r => r.propertyId === p.id);
   const maint = maintenance.filter(m => m.propertyId === p.id);
   const openMaint = maint.filter(m => MAINT_OPEN(m)).length;
-  const ledger = getAdjustedLedger().filter(r => r.propertyId === p.id);
-  const rentRoll = ledger.reduce((s, r) => s + r.rentDue, 0);
+  const ledgerAll = getAdjustedLedger().filter(r => r.propertyId === p.id);
+  const cur = monthPT();
+  const ledger = ledgerAll.filter(r => r.month === cur);
+  const rentRoll = ledger.length > 0
+    ? ledger.reduce((s, r) => s + r.rentDue, 0)
+    : residents.reduce((s, r) => s + ((LIVE_RESIDENTS_EXTENDED[r.id] || {}).rentAmount || 0), 0);
   const collected = ledger.reduce((s, r) => s + r.tenantPaid + r.hapReceived, 0);
   const collRate = rentRoll ? Math.round((collected / rentRoll) * 100) : 0;
   const occupancy = p.totalUnits > 0 ? Math.round((residents.length / p.totalUnits) * 100) : 0;
