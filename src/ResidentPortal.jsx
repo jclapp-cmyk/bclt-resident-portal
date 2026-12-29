@@ -1277,7 +1277,7 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
       </div>
       <p style={{ fontSize: 13, color: T.muted, margin: "0 0 20px" }}>
         {household
-          ? `${peopleCount} people: ${dashResidents.length} lease holder${dashResidents.length === 1 ? "" : "s"} plus ${dashHousehold.length} household member${dashHousehold.length === 1 ? "" : "s"} (spouses, children and others), ${childCount} of them marked as children.`
+          ? `${peopleCount} people: ${dashResidents.length} lease holder${dashResidents.length === 1 ? "" : "s"} plus ${dashHousehold.length} household member${dashHousehold.length === 1 ? "" : "s"} (spouses, children and others), ${childCount} of them children.`
           : `${dashResidents.length} lease holders. Household members could not be loaded, so they are not counted here.`}
       </p>
 

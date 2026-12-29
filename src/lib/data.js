@@ -1437,12 +1437,21 @@ export async function deleteTenantDeposit(id) {
 
 // ── HOUSEHOLD MEMBERS ──
 
+// The household forms never asked adult or child, so is_adult is true on
+// almost every row. Relationship and birth date are the reliable signals.
+const CHILD_RELATIONSHIP = /child|son\b|daughter|minor|infant|baby|kid/i;
+export function isChildMember(m) {
+  if (m.is_adult === false) return true;
+  if (m.date_of_birth) return (Date.now() - new Date(m.date_of_birth).getTime()) / 31557600000 < 18;
+  return CHILD_RELATIONSHIP.test(m.relationship || '');
+}
+
 // Head counts only: which resident each household member belongs to and
-// whether they are an adult. No names leave the database for this.
+// whether they are a child. No names leave the database for this.
 export async function fetchHouseholdCounts() {
-  const { data, error } = await supabase.from('household_members').select('resident_id, is_adult');
+  const { data, error } = await supabase.from('household_members').select('resident_id, is_adult, relationship, date_of_birth');
   if (error) throw error;
-  return data || [];
+  return (data || []).map(m => ({ resident_id: m.resident_id, is_adult: !isChildMember(m) }));
 }
 
 export async function fetchHouseholdMembers(residentUuid) {
@@ -1463,7 +1472,7 @@ export async function insertHouseholdMember(member) {
     phone: member.phone || null,
     email: member.email || null,
     date_of_birth: member.dob || null,
-    is_adult: member.isAdult !== false,
+    is_adult: member.isAdult ?? !isChildMember({ relationship: member.relationship, date_of_birth: member.dob || null }),
     notes: member.notes || null,
   }).select().single();
   if (error) throw error;
