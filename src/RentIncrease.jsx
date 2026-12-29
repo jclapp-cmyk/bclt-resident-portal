@@ -33,27 +33,28 @@ function esc(text) {
 }
 
 const LETTER_CSS = `
-  @page { margin: 0.75in 1in; }
+  @page { margin: 0.5in 0.75in; }
   @media print { body { margin: 0; padding: 0; } .no-print { display: none; } }
-  body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.55; color: #000; max-width: 7in; margin: 0 auto; padding: 40px; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.4; color: #000; max-width: 7in; margin: 0 auto; padding: 20px 40px; }
   .letter { page-break-after: always; }
   .letter:last-child { page-break-after: auto; }
-  .letterhead { text-align: center; margin-bottom: 32px; padding-bottom: 16px; border-bottom: 3px solid #1b3a5c; }
-  .letterhead img { width: 80px; height: 80px; margin-bottom: 8px; }
-  .letterhead h1 { font-size: 18pt; margin: 0 0 2px; letter-spacing: 0.5px; color: #1b3a5c; }
-  .letterhead .tagline { font-size: 10pt; color: #555; margin: 0 0 6px; font-style: italic; }
-  .letterhead .contact { font-size: 9pt; color: #666; margin: 0; }
-  .date { text-align: right; margin-bottom: 20px; }
-  .address { margin-bottom: 20px; line-height: 1.4; }
-  .subject { font-weight: bold; margin: 20px 0; text-align: center; text-decoration: underline; font-size: 13pt; }
-  .rent-table { width: 100%; border-collapse: collapse; margin: 16px 0; }
-  .rent-table td, .rent-table th { padding: 6px 12px; border: 1px solid #999; text-align: left; }
+  .letterhead { text-align: center; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid #1b3a5c; }
+  .letterhead img { width: 60px; height: 60px; margin-bottom: 4px; }
+  .letterhead h1 { font-size: 16pt; margin: 0 0 2px; letter-spacing: 0.5px; color: #1b3a5c; }
+  .letterhead .tagline { font-size: 9pt; color: #555; margin: 0 0 4px; font-style: italic; }
+  .letterhead .contact { font-size: 8pt; color: #666; margin: 0; }
+  .date { text-align: right; margin-bottom: 12px; }
+  .address { margin-bottom: 12px; line-height: 1.3; }
+  .subject { font-weight: bold; margin: 12px 0; text-align: center; text-decoration: underline; font-size: 12pt; }
+  p { margin: 8px 0; }
+  .rent-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+  .rent-table td, .rent-table th { padding: 4px 10px; border: 1px solid #999; text-align: left; }
   .rent-table th { background: #f5f5f5; font-weight: 600; }
-  .narrative { margin: 20px 0; padding: 0; white-space: pre-wrap; }
-  .statutory { margin-top: 24px; padding: 12px 16px; border: 1px solid #999; font-size: 10pt; line-height: 1.5; }
-  .statutory strong { display: block; margin-bottom: 4px; }
-  .signature { margin-top: 48px; }
-  .sig-line { border-top: 1px solid #000; width: 280px; margin-top: 48px; padding-top: 4px; }
+  .narrative { margin: 10px 0; padding: 0; white-space: pre-wrap; }
+  .statutory { margin-top: 14px; padding: 8px 12px; border: 1px solid #999; font-size: 9pt; line-height: 1.4; }
+  .statutory strong { display: block; margin-bottom: 2px; }
+  .signature { margin-top: 24px; }
+  .sig-line { border-top: 1px solid #000; width: 280px; margin-top: 28px; padding-top: 4px; }
 `;
 
 function generateLetterBody(resident, property, currentRent, newRent, effectiveDate, noticeDays, narrative, signedBy) {
