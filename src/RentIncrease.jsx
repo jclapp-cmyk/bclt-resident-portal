@@ -1,6 +1,5 @@
 import { useState, useMemo, useCallback } from "react";
 import { todayPT, addDays } from "./lib/dates";
-import BCLT_LOGO from "./lib/bcltLogo";
 import { generateRentIncreaseDocx } from "./lib/generateDocx";
 
 // California rent increase notice: Civil Code §§ 827, 1947.12, AB 1482.
@@ -80,7 +79,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
       }
     }
 
-    const count = await generateRentIncreaseDocx(withEdits, edits, effectiveDate, narrative, signedBy, BCLT_LOGO);
+    const count = await generateRentIncreaseDocx(withEdits, edits, effectiveDate, narrative, signedBy);
     if (count) alert(`Downloaded ${count} rent increase notice${count > 1 ? "s" : ""} as Word document.`);
   }, [edits, effectiveDate, delivery, narrative, signedBy]);
 
