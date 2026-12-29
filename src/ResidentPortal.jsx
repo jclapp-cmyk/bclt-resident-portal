@@ -1257,104 +1257,6 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
       <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Admin Dashboard</h1>
       <p style={s.sectionSub}>{propLabel} — {totalUnits} Units</p>
 
-      {/* Financials roll-up */}
-      <div style={{ ...s.card, marginBottom: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>Financials <span style={{ fontSize: 13, color: T.muted, fontWeight: 400 }}>· {selectedProperty === "all" ? "all properties" : propLabel} · current month</span></div>
-          {onSelectProperty && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => onSelectProperty(selectedProperty, "financial")}>Full report →</button>}
-        </div>
-        <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap", marginBottom: finTopDelinquent.length > 0 ? 16 : 0 }}>
-          {(() => {
-            const goFinance = onNavigateTo ? () => onNavigateTo("financial") : undefined;
-            return <>
-              <StatCard label="Monthly Rent" value={`$${finRent.toLocaleString()}`} accent={T.accent} mobile={mobile} onClick={goFinance} />
-              <StatCard label="Collected" value={`$${finCollected.toLocaleString()}`} accent={T.success} mobile={mobile} onClick={goFinance} />
-              <StatCard label="Tenant Paid" value={`$${finTenantPaid.toLocaleString()}`} accent={T.info} mobile={mobile} onClick={goFinance} />
-              <StatCard label="HAP / Subsidy" value={`$${finHap.toLocaleString()}`} accent={T.info} mobile={mobile} onClick={goFinance} />
-              <StatCard label="Collection Rate" value={`${finRate}%`} accent={finRate >= 95 ? T.success : finRate >= 80 ? T.warn : T.danger} mobile={mobile} onClick={goFinance} />
-              <StatCard label="Outstanding" value={`$${finOutstanding.toLocaleString()}`} accent={finOutstanding > 0 ? T.danger : T.success} mobile={mobile} onClick={goFinance} />
-            </>;
-          })()}
-        </div>
-        {finTopDelinquent.length > 0 && (
-          <div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Top delinquencies</div>
-            <table style={s.table}>
-              <thead><tr>{["Resident", "Unit", "Months Behind", "Balance"].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
-              <tbody>
-                {finTopDelinquent.map((l, i) => (
-                  <tr key={i} onClick={() => onNavigateTo && onNavigateTo("financial")} style={{ cursor: onNavigateTo ? "pointer" : "default" }}
-                    onMouseEnter={e => { if (onNavigateTo) e.currentTarget.style.background = T.surfaceHover; }}
-                    onMouseLeave={e => { if (onNavigateTo) e.currentTarget.style.background = "transparent"; }}>
-                    <td style={s.td}>{l.resident?.name || "—"}</td>
-                    <td style={s.td}>{l.resident?.unit || "—"}</td>
-                    <td style={s.td}>{l.monthsBehind || 0}</td>
-                    <td style={{ ...s.td, fontWeight: 600, color: T.danger }}>${(l.balance || 0).toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Per-property performance cards — portfolio view */}
-      {selectedProperty === "all" && (
-        <div style={{ marginBottom: 24 }}>
-          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>Property Performance</div>
-          <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap" }}>
-            {LIVE_PROPERTIES.map(p => {
-              const pMaint = maintenance.filter(m => m.propertyId === p.id);
-              const pOpen = pMaint.filter(m => MAINT_OPEN(m)).length;
-              const pCrit = pMaint.filter(m => m.priority === "critical" && MAINT_OPEN(m)).length;
-              const pRes = LIVE_RESIDENTS.filter(r => r.propertyId === p.id);
-              const pLedger = getAdjustedLedger().filter(r => r.propertyId === p.id);
-              const pRent = pLedger.reduce((s, r) => s + r.rentDue, 0);
-              const pColl = pLedger.reduce((s, r) => s + r.tenantPaid + r.hapReceived, 0);
-              const pRate = pRent ? Math.round((pColl / pRent) * 100) : 0;
-              return (
-                <div key={p.id} onClick={() => onSelectProperty?.(p.id, "property")} style={{ ...s.card, flex: 1, minWidth: mobile ? "100%" : 280, cursor: "pointer" }}>
-                  <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 2 }}>{p.name} <span style={{ fontSize: 14, color: T.accent }}>→</span></div>
-                  <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>{p.totalUnits} units · {pRes.length} residents</div>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    {[
-                      { label: "Open W/O", value: pOpen, color: pOpen > 0 ? T.warn : T.success },
-                      { label: "Critical", value: pCrit, color: pCrit > 0 ? T.danger : T.success },
-                      { label: "Collection", value: `${pRate}%`, color: pRate >= 95 ? T.success : pRate >= 80 ? T.warn : T.danger },
-                    ].map(st => (
-                      <div key={st.label} style={{ flex: 1, minWidth: 70, padding: "12px 10px", background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
-                        <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.01em", fontVariantNumeric: "tabular-nums", color: st.color, lineHeight: 1.1 }}>{st.value}</div>
-                        <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{st.label}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      <div style={{ ...s.grid("1fr 1fr", mobile), marginBottom: 24 }}>
-        {(() => {
-          const active = maintenance.filter(m => m.status !== "rejected");
-          const openCount = active.filter(m => MAINT_OPEN(m)).length;
-          return (<>
-            <div style={s.card}>
-              <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Work Order Status</div>
-              <DonutChart segments={[
-                { value: active.filter(m => MAINT_AWAITING(m)).length, color: T.info, label: "New / Submitted" },
-                { value: active.filter(m => MAINT_ACTIVE_WO(m)).length, color: T.warn, label: "To Do / In Progress" },
-                { value: active.filter(m => MAINT_DONE(m)).length, color: T.success, label: "Completed" },
-              ]} size={120} centerValue={String(openCount)} centerLabel="Open" mobile={mobile} />
-            </div>
-            <div style={s.card}>
-              <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Orders by Category</div>
-              <MiniBarChart bars={Object.entries(active.filter(m => MAINT_OPEN(m)).reduce((acc, m) => ({ ...acc, [m.category]: (acc[m.category] || 0) + 1 }), {})).map(([label, value]) => ({ label, value, color: T.accent }))} mobile={mobile} />
-            </div>
-          </>);
-        })()}
-      </div>
       <div style={s.card}>
         <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Recent Work Orders</div>
         <table style={s.table}>
@@ -1442,6 +1344,104 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
           </div>
         ))}
       </div>
+      <div style={{ ...s.grid("1fr 1fr", mobile), marginBottom: 24 }}>
+        {(() => {
+          const active = maintenance.filter(m => m.status !== "rejected");
+          const openCount = active.filter(m => MAINT_OPEN(m)).length;
+          return (<>
+            <div style={s.card}>
+              <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Work Order Status</div>
+              <DonutChart segments={[
+                { value: active.filter(m => MAINT_AWAITING(m)).length, color: T.info, label: "New / Submitted" },
+                { value: active.filter(m => MAINT_ACTIVE_WO(m)).length, color: T.warn, label: "To Do / In Progress" },
+                { value: active.filter(m => MAINT_DONE(m)).length, color: T.success, label: "Completed" },
+              ]} size={120} centerValue={String(openCount)} centerLabel="Open" mobile={mobile} />
+            </div>
+            <div style={s.card}>
+              <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Orders by Category</div>
+              <MiniBarChart bars={Object.entries(active.filter(m => MAINT_OPEN(m)).reduce((acc, m) => ({ ...acc, [m.category]: (acc[m.category] || 0) + 1 }), {})).map(([label, value]) => ({ label, value, color: T.accent }))} mobile={mobile} />
+            </div>
+          </>);
+        })()}
+      </div>
+      {/* Per-property performance cards — portfolio view */}
+      {selectedProperty === "all" && (
+        <div style={{ marginBottom: 24 }}>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>Property Performance</div>
+          <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap" }}>
+            {LIVE_PROPERTIES.map(p => {
+              const pMaint = maintenance.filter(m => m.propertyId === p.id);
+              const pOpen = pMaint.filter(m => MAINT_OPEN(m)).length;
+              const pCrit = pMaint.filter(m => m.priority === "critical" && MAINT_OPEN(m)).length;
+              const pRes = LIVE_RESIDENTS.filter(r => r.propertyId === p.id);
+              const pLedger = getAdjustedLedger().filter(r => r.propertyId === p.id);
+              const pRent = pLedger.reduce((s, r) => s + r.rentDue, 0);
+              const pColl = pLedger.reduce((s, r) => s + r.tenantPaid + r.hapReceived, 0);
+              const pRate = pRent ? Math.round((pColl / pRent) * 100) : 0;
+              return (
+                <div key={p.id} onClick={() => onSelectProperty?.(p.id, "property")} style={{ ...s.card, flex: 1, minWidth: mobile ? "100%" : 280, cursor: "pointer" }}>
+                  <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 2 }}>{p.name} <span style={{ fontSize: 14, color: T.accent }}>→</span></div>
+                  <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>{p.totalUnits} units · {pRes.length} residents</div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {[
+                      { label: "Open W/O", value: pOpen, color: pOpen > 0 ? T.warn : T.success },
+                      { label: "Critical", value: pCrit, color: pCrit > 0 ? T.danger : T.success },
+                      { label: "Collection", value: `${pRate}%`, color: pRate >= 95 ? T.success : pRate >= 80 ? T.warn : T.danger },
+                    ].map(st => (
+                      <div key={st.label} style={{ flex: 1, minWidth: 70, padding: "12px 10px", background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
+                        <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.01em", fontVariantNumeric: "tabular-nums", color: st.color, lineHeight: 1.1 }}>{st.value}</div>
+                        <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{st.label}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Financials roll-up */}
+      <div style={{ ...s.card, marginBottom: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Financials <span style={{ fontSize: 13, color: T.muted, fontWeight: 400 }}>· {selectedProperty === "all" ? "all properties" : propLabel} · current month</span></div>
+          {onSelectProperty && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => onSelectProperty(selectedProperty, "financial")}>Full report →</button>}
+        </div>
+        <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap", marginBottom: finTopDelinquent.length > 0 ? 16 : 0 }}>
+          {(() => {
+            const goFinance = onNavigateTo ? () => onNavigateTo("financial") : undefined;
+            return <>
+              <StatCard label="Monthly Rent" value={`$${finRent.toLocaleString()}`} accent={T.accent} mobile={mobile} onClick={goFinance} />
+              <StatCard label="Collected" value={`$${finCollected.toLocaleString()}`} accent={T.success} mobile={mobile} onClick={goFinance} />
+              <StatCard label="Tenant Paid" value={`$${finTenantPaid.toLocaleString()}`} accent={T.info} mobile={mobile} onClick={goFinance} />
+              <StatCard label="HAP / Subsidy" value={`$${finHap.toLocaleString()}`} accent={T.info} mobile={mobile} onClick={goFinance} />
+              <StatCard label="Collection Rate" value={`${finRate}%`} accent={finRate >= 95 ? T.success : finRate >= 80 ? T.warn : T.danger} mobile={mobile} onClick={goFinance} />
+              <StatCard label="Outstanding" value={`$${finOutstanding.toLocaleString()}`} accent={finOutstanding > 0 ? T.danger : T.success} mobile={mobile} onClick={goFinance} />
+            </>;
+          })()}
+        </div>
+        {finTopDelinquent.length > 0 && (
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Top delinquencies</div>
+            <table style={s.table}>
+              <thead><tr>{["Resident", "Unit", "Months Behind", "Balance"].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
+              <tbody>
+                {finTopDelinquent.map((l, i) => (
+                  <tr key={i} onClick={() => onNavigateTo && onNavigateTo("financial")} style={{ cursor: onNavigateTo ? "pointer" : "default" }}
+                    onMouseEnter={e => { if (onNavigateTo) e.currentTarget.style.background = T.surfaceHover; }}
+                    onMouseLeave={e => { if (onNavigateTo) e.currentTarget.style.background = "transparent"; }}>
+                    <td style={s.td}>{l.resident?.name || "—"}</td>
+                    <td style={s.td}>{l.resident?.unit || "—"}</td>
+                    <td style={s.td}>{l.monthsBehind || 0}</td>
+                    <td style={{ ...s.td, fontWeight: 600, color: T.danger }}>${(l.balance || 0).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       <ActivityFeed items={notifications} mobile={mobile} />
     </div>
   );
