@@ -32,16 +32,11 @@ function esc(text) {
   return (text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\n/g, "<br>");
 }
 
-function generateLetterHtml(resident, property, currentRent, newRent, effectiveDate, noticeDays, tenantPortion, newTenantPortion, hapPayment, newHapPayment, delivery, narrative) {
+function generateLetterHtml(resident, property, currentRent, newRent, effectiveDate, noticeDays, tenantPortion, newTenantPortion, hapPayment, newHapPayment, delivery, narrative, signedBy) {
   const increase = pct(currentRent, newRent);
   const today = todayPT();
   const tenantChanged = newTenantPortion !== tenantPortion;
   const hapChanged = newHapPayment !== hapPayment;
-  const isHand = delivery === "hand";
-
-  const deliveryLine = isHand
-    ? `This notice was personally delivered on ${fmtDate(today)}.`
-    : `This notice was mailed on or before ${fmtDate(deliverByDate(effectiveDate, noticeDays, "mail"))} to ensure at least ${noticeDays} days' notice plus ${MAIL_EXTRA_DAYS} days for mailing (Cal. Civ. Code § 827).`;
 
   const narrativeHtml = narrative ? `<div class="narrative">${esc(narrative)}</div>` : "";
 
@@ -67,7 +62,6 @@ function generateLetterHtml(resident, property, currentRent, newRent, effectiveD
   .statutory strong { display: block; margin-bottom: 4px; }
   .signature { margin-top: 48px; }
   .sig-line { border-top: 1px solid #000; width: 280px; margin-top: 48px; padding-top: 4px; }
-  .delivery { margin-top: 24px; font-size: 9.5pt; color: #666; }
   @media print { .no-print { display: none; } }
 </style>
 </head><body>
@@ -126,11 +120,10 @@ of Consumer Affairs for more information.
 <div class="signature">
 <p>Sincerely,</p>
 <div class="sig-line">
-${LANDLORD_NAME}
+${signedBy ? `${esc(signedBy)}<br>` : ""}${LANDLORD_NAME}
 </div>
 </div>
 
-<p class="delivery">${deliveryLine}</p>
 
 </body></html>`;
 }
@@ -141,6 +134,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
   const [selectedProp, setSelectedProp] = useState("all");
   const [delivery, setDelivery] = useState("hand");
   const [narrative, setNarrative] = useState("");
+  const [signedBy, setSignedBy] = useState("");
 
   const activeResidents = useMemo(() => {
     return residents
@@ -188,7 +182,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
       resident, prop, currentRent, newRent, effectiveDate, noticeDays,
       resident.tenantPortion || 0, newTenantPortion,
       resident.hapPayment || 0, newHapPayment,
-      delivery, narrative
+      delivery, narrative, signedBy
     );
 
     const w = window.open("", "_blank");
@@ -196,7 +190,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
       w.document.write(html);
       w.document.close();
     }
-  }, [edits, effectiveDate, delivery, narrative]);
+  }, [edits, effectiveDate, delivery, narrative, signedBy]);
 
   const handleGenerateAll = useCallback(() => {
     if (!effectiveDate) { alert("Set an effective date first."); return; }
@@ -250,6 +244,11 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
               <option value="hand">Hand delivery</option>
               <option value="mail">Mail</option>
             </select>
+          </div>
+          <div>
+            <label style={s.label}>Signed by</label>
+            <input type="text" style={{ ...s.mInput(mobile), width: 160 }} value={signedBy} onChange={e => setSignedBy(e.target.value)}
+              placeholder="Your name" />
           </div>
           <div>
             <label style={s.label}>Apply % to All</label>
