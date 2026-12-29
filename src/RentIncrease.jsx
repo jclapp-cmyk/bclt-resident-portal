@@ -195,7 +195,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
       const newRent = Math.round(current * (1 + pctIncrease / 100) * 100) / 100;
       const hapPortion = r.hapPayment || 0;
       const newTenant = Math.round((newRent - hapPortion) * 100) / 100;
-      newEdits[r.id] = { newRent: String(newRent), newTenantPortion: String(newTenant), newHapPayment: String(hapPortion) };
+      newEdits[r.id] = { pct: String(pctIncrease), newRent: String(newRent), newTenantPortion: String(newTenant), newHapPayment: String(hapPortion) };
     });
     setEdits(prev => ({ ...prev, ...newEdits }));
   }, [activeResidents]);
@@ -255,7 +255,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr>
-                {["Resident", "Unit", "Current Rent", "New Rent", "Tenant Portion", "HAP", "Increase %", "Notice", ""].map(h =>
+                {["Resident", "Unit", "Current Rent", "Increase %", "New Rent", "Tenant Portion", "HAP", "Notice", ""].map(h =>
                   <th key={h} style={{ ...s.th, padding: "8px 10px", whiteSpace: "nowrap" }}>{h}</th>
                 )}
               </tr>
@@ -267,6 +267,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
                 const increase = newRent > 0 ? pct(r.rentAmount, newRent) : 0;
                 const noticeDays = newRent > 0 ? requiredNoticeDays(increase) : 30;
                 const overCap = increase > 10;
+                const pctVal = edit.pct ?? "";
                 return (
                   <tr key={r.id} style={{ borderBottom: `1px solid ${T.borderLight}` }}>
                     <td style={{ padding: "8px 10px" }}>
@@ -276,25 +277,35 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
                     <td style={{ padding: "8px 10px" }}>{r.unit}</td>
                     <td style={{ padding: "8px 10px", fontVariantNumeric: "tabular-nums" }}>{fmtMoney(r.rentAmount)}</td>
                     <td style={{ padding: "8px 10px" }}>
-                      <input type="number" step="0.01" style={{ ...s.mInput(mobile), width: 100 }}
-                        value={edit.newRent || ""} placeholder="0.00"
-                        onChange={e => {
-                          const val = e.target.value;
-                          const nr = parseFloat(val) || 0;
-                          const hap = r.hapPayment || 0;
-                          setEdit(r.id, "newRent", val);
-                          if (nr > 0) setEdit(r.id, "newTenantPortion", String(Math.round((nr - hap) * 100) / 100));
-                        }} />
+                      <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                        <input type="number" step="0.1" min="0" style={{ ...s.mInput(mobile), width: 70, textAlign: "right" }}
+                          value={pctVal} placeholder="0"
+                          onChange={e => {
+                            const val = e.target.value;
+                            const p = parseFloat(val);
+                            const current = r.rentAmount || 0;
+                            setEdit(r.id, "pct", val);
+                            if (!isNaN(p) && p >= 0 && current > 0) {
+                              const nr = Math.round(current * (1 + p / 100) * 100) / 100;
+                              const hap = r.hapPayment || 0;
+                              setEdit(r.id, "newRent", String(nr));
+                              setEdit(r.id, "newTenantPortion", String(Math.round((nr - hap) * 100) / 100));
+                              setEdit(r.id, "newHapPayment", String(hap));
+                            } else {
+                              setEdit(r.id, "newRent", "");
+                            }
+                          }} />
+                        <span style={{ fontSize: 13, color: T.muted }}>%</span>
+                      </div>
+                    </td>
+                    <td style={{ padding: "8px 10px", fontVariantNumeric: "tabular-nums", fontWeight: newRent > 0 ? 600 : 400, color: overCap ? T.danger : T.text }}>
+                      {newRent > 0 ? fmtMoney(newRent) : "—"}
                     </td>
                     <td style={{ padding: "8px 10px", fontSize: 12, color: T.muted }}>
                       {newRent > 0 ? fmtMoney(parseFloat(edit.newTenantPortion) || (newRent - (r.hapPayment || 0))) : fmtMoney(r.tenantPortion)}
                     </td>
                     <td style={{ padding: "8px 10px", fontSize: 12, color: T.muted }}>
                       {fmtMoney(r.hapPayment)}
-                    </td>
-                    <td style={{ padding: "8px 10px", fontWeight: 600, color: overCap ? T.danger : increase > 0 ? T.warn : T.muted }}>
-                      {newRent > 0 ? `${increase.toFixed(1)}%` : "—"}
-                      {overCap && <div style={{ fontSize: 11, fontWeight: 400 }}>over 10% cap</div>}
                     </td>
                     <td style={{ padding: "8px 10px", fontSize: 12 }}>
                       {newRent > 0 ? `${noticeDays} days` : "—"}
