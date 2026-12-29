@@ -279,7 +279,7 @@ const NAV_ICONS = {
   dashboard: "home", property: "building", maintenance: "wrench", "work-orders": "wrench",
   communications: "message", messages: "message", residents: "users", financial: "finance",
   rent: "card", recert: "clipboard", inspections: "search", reports: "chart", calendar: "calendar",
-  schedule: "calendar", vendors: "briefcase", settings: "settings", profile: "user", unit: "door",
+  schedule: "calendar", vendors: "briefcase", onboarding: "door", settings: "settings", profile: "user", unit: "door",
 };
 
 // Data still tags tiles, empty states and notifications with emoji; draw the
@@ -756,6 +756,7 @@ const NAV = {
     { id: "maintenance", label: "Maintenance Requests", icon: "🔧" },
     { id: "communications", label: "Communications", icon: "💬" },
     { id: "residents", label: "Residents", icon: "👥" },
+    { id: "onboarding", label: "Move-ins & Move-outs", icon: "🔑" },
     { id: "financial", label: "Finance", icon: "💰" },
     { id: "recert", label: "Income Certification", icon: "📋" },
     { id: "inspections", label: "Inspections", icon: "🔍" },
@@ -5522,7 +5523,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
             <li>Record the security deposit (Payments)</li>
             <li>Upload the signed lease (Lease &amp; Docs)</li>
             <li>Add spouse, children and other household members (Household)</li>
-            <li>Do the move-in walkthrough and hand over keys (Onboarding checklist)</li>
+            <li>Do the move-in walkthrough and hand over keys (Move-ins &amp; Move-outs in the menu)</li>
           </ol>
           <button style={s.btn()} onClick={() => { const slug = movedIn.slug; setMovedIn(null); onSelectProperty?.(selectedProperty, "residents", slug); }}>Open {movedIn.name}</button>
           <button style={{ ...s.btn("ghost"), marginLeft: 8 }} onClick={() => setMovedIn(null)}>Done</button>
@@ -10785,7 +10786,7 @@ const OnboardingChecklist = ({ mobile, selectedProperty, initialRecords }) => {
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
-        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Onboarding Checklist</h1><p style={s.sectionSub}>Track move-in and move-out workflows</p></div>
+        <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Move-ins &amp; Move-outs</h1><p style={s.sectionSub}>One checklist per move. It starts by itself when you add a resident to a unit or click Move out on a resident.</p></div>
         <PrintButton mobile={mobile} />
       </div>
       <TabBar tabs={tabs} active={tab} onChange={setTab} mobile={mobile} />
