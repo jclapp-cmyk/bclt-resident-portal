@@ -1219,6 +1219,7 @@ const AdminMobileHome = ({ maintenance, threads = [], selectedProperty, onOpenMa
 
 const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notifications, selectedProperty, onSelectProperty, onOpenMaintenance, onNavigateTo }) => {
   const [dashCerts, setDashCerts] = useState([]);
+  const [showCerts, setShowCerts] = useState(false);
   useEffect(() => { fetchIncomeCertifications().then(c => setDashCerts(c || [])).catch((err) => { console.error('Failed to fetch certifications:', err); }); }, []);
   const regInsp = filterByProperty(LIVE_REG_INSPECTIONS, selectedProperty);
   const propLabel = selectedProperty === "all" ? "All Properties" : getProperty(selectedProperty).name;
@@ -1342,7 +1343,6 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
         ))}
       </div>
       <div style={s.card}>
-        <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Recertifications</div>
         {(() => {
           const residents = filterByProperty(LIVE_RESIDENTS, selectedProperty);
           const certRows = residents.map(r => {
@@ -1356,6 +1356,11 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
           const current = certRows.filter(r => r.approved || r.cs.status === "ok" || r.cs.status === "current");
           return (
             <>
+              <button onClick={() => setShowCerts(v => !v)} aria-expanded={showCerts} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, width: "100%", background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", color: "inherit", textAlign: "left" }}>
+                <span style={{ fontWeight: 700, fontSize: 15 }}>Recertifications <span style={{ fontWeight: 400, fontSize: 13, color: needsAction.length ? T.warn : T.muted, marginLeft: 8 }}>{needsAction.length ? `${needsAction.length} need action` : "all current"} · {certRows.length} residents</span></span>
+                <span style={{ fontSize: 13, color: T.accent, fontWeight: 600, whiteSpace: "nowrap" }}>{showCerts ? "Hide ▴" : "Show ▾"}</span>
+              </button>
+              {showCerts && <div style={{ marginTop: 14 }}>
               {needsAction.length === 0 && current.length === certRows.length && (
                 <div style={{ padding: "12px 0", color: T.success, fontSize: 13, fontWeight: 600 }}>✓ All certifications are current</div>
               )}
@@ -1384,6 +1389,7 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
                 <div style={{ padding: "12px 0", color: T.muted, fontSize: 13 }}>No certifications currently need attention</div>
               )}
               <div style={{ marginTop: 8, fontSize: 13, color: T.dim }}>{current.length} of {certRows.length} residents current</div>
+              </div>}
             </>
           );
         })()}
