@@ -5318,7 +5318,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
           <div>
             <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Property Portfolio</h1>
-            <p style={s.sectionSub}>BCLT — {LIVE_PROPERTIES.length} Properties · {totalUnits} Units · {totalSF.toLocaleString()} SF</p>
+            <p style={s.sectionSub}>BCLT — {LIVE_PROPERTIES.length} Properties · {totalUnits} Units</p>
           </div>
           <button onClick={() => setShowAddProp(v => !v)} style={{ ...s.btn(showAddProp ? "ghost" : "primary"), fontSize: 13 }}>
             {showAddProp ? "Cancel" : "Add Property"}
@@ -5396,7 +5396,6 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
           <StatCard label="Properties" value={LIVE_PROPERTIES.length} mobile={mobile} />
           <StatCard label="Total Units" value={totalUnits} accent={T.accent} mobile={mobile} />
           <StatCard label="Total Residents" value={totalResidents} accent={T.info} mobile={mobile} />
-          <StatCard label="Total SF" value={totalSF.toLocaleString()} accent={T.success} mobile={mobile} />
         </div>
         {LIVE_PROPERTIES.length === 0 && <EmptyState icon="🏘️" text="No properties yet. Click Add Property above to get started." />}
         {LIVE_PROPERTIES.map(p => <PropertyCard key={p.id} p={p} mobile={mobile} maintenance={maintenance} onSelect={() => onSelectProperty?.(p.id, "property")} />)}
