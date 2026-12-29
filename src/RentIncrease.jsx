@@ -1,12 +1,13 @@
 import { useState, useMemo, useCallback } from "react";
 import { todayPT, addDays } from "./lib/dates";
+import BCLT_LOGO from "./lib/bcltLogo";
 
 // California rent increase notice: Civil Code §§ 827, 1947.12, AB 1482.
-// 30 days for ≤10%, 90 days for >10%. Add 5 calendar days when mailing.
+// 30 days for ≤10%, 90 days for >10%.
+// Hand delivery: notice period only. Mail: add 5 calendar days.
 
 const MAIL_EXTRA_DAYS = 5;
 const LANDLORD_NAME = "Bolinas Community Land Trust";
-const LANDLORD_TITLE = "Property Manager";
 
 const pct = (oldAmt, newAmt) => oldAmt > 0 ? ((newAmt - oldAmt) / oldAmt) * 100 : 0;
 const fmtMoney = (n) => Number(n || 0).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -20,57 +21,75 @@ function requiredNoticeDays(increasePct) {
   return increasePct > 10 ? 90 : 30;
 }
 
-function mailByDate(effectiveDate, noticeDays) {
+function deliverByDate(effectiveDate, noticeDays, delivery) {
+  const extra = delivery === "mail" ? MAIL_EXTRA_DAYS : 0;
   const d = new Date(effectiveDate + "T12:00:00");
-  d.setDate(d.getDate() - noticeDays - MAIL_EXTRA_DAYS);
+  d.setDate(d.getDate() - noticeDays - extra);
   return d.toISOString().slice(0, 10);
 }
 
-function generateLetterHtml(resident, property, currentRent, newRent, effectiveDate, noticeDays, tenantPortion, newTenantPortion, hapPayment, newHapPayment) {
+function esc(text) {
+  return (text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\n/g, "<br>");
+}
+
+function generateLetterHtml(resident, property, currentRent, newRent, effectiveDate, noticeDays, tenantPortion, newTenantPortion, hapPayment, newHapPayment, delivery, narrative) {
   const increase = pct(currentRent, newRent);
   const today = todayPT();
-  const mailBy = mailByDate(effectiveDate, noticeDays);
   const tenantChanged = newTenantPortion !== tenantPortion;
   const hapChanged = newHapPayment !== hapPayment;
+  const isHand = delivery === "hand";
+
+  const deliveryLine = isHand
+    ? `This notice was personally delivered on ${fmtDate(today)}.`
+    : `This notice was mailed on or before ${fmtDate(deliverByDate(effectiveDate, noticeDays, "mail"))} to ensure at least ${noticeDays} days' notice plus ${MAIL_EXTRA_DAYS} days for mailing (Cal. Civ. Code § 827).`;
+
+  const narrativeHtml = narrative ? `<div class="narrative">${esc(narrative)}</div>` : "";
 
   return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Rent Increase Notice</title>
+<html><head><meta charset="utf-8"><title>Rent Increase Notice — ${resident.name}</title>
 <style>
-  @media print { body { margin: 0.75in 1in; } }
-  body { font-family: "Times New Roman", Times, serif; font-size: 13pt; line-height: 1.6; color: #000; max-width: 7in; margin: 0 auto; padding: 40px; }
-  .header { text-align: center; margin-bottom: 30px; }
-  .header h1 { font-size: 16pt; margin: 0 0 4px; }
-  .header p { margin: 0; font-size: 11pt; color: #444; }
+  @page { margin: 0.75in 1in; }
+  @media print { body { margin: 0; padding: 0; } }
+  body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.55; color: #000; max-width: 7in; margin: 0 auto; padding: 40px; }
+  .letterhead { text-align: center; margin-bottom: 32px; padding-bottom: 16px; border-bottom: 3px solid #1b3a5c; }
+  .letterhead img { width: 80px; height: 80px; margin-bottom: 8px; }
+  .letterhead h1 { font-size: 18pt; margin: 0 0 2px; letter-spacing: 0.5px; color: #1b3a5c; }
+  .letterhead .tagline { font-size: 10pt; color: #555; margin: 0 0 6px; font-style: italic; }
+  .letterhead .contact { font-size: 9pt; color: #666; margin: 0; }
   .date { text-align: right; margin-bottom: 20px; }
   .address { margin-bottom: 20px; line-height: 1.4; }
-  .subject { font-weight: bold; margin: 20px 0; text-align: center; text-decoration: underline; }
+  .subject { font-weight: bold; margin: 20px 0; text-align: center; text-decoration: underline; font-size: 13pt; }
   .rent-table { width: 100%; border-collapse: collapse; margin: 16px 0; }
   .rent-table td, .rent-table th { padding: 6px 12px; border: 1px solid #999; text-align: left; }
   .rent-table th { background: #f5f5f5; font-weight: 600; }
-  .statutory { margin-top: 24px; padding: 12px 16px; border: 1px solid #999; font-size: 11pt; line-height: 1.5; }
+  .narrative { margin: 20px 0; padding: 0; white-space: pre-wrap; }
+  .statutory { margin-top: 24px; padding: 12px 16px; border: 1px solid #999; font-size: 10pt; line-height: 1.5; }
   .statutory strong { display: block; margin-bottom: 4px; }
   .signature { margin-top: 48px; }
   .sig-line { border-top: 1px solid #000; width: 280px; margin-top: 48px; padding-top: 4px; }
+  .delivery { margin-top: 24px; font-size: 9.5pt; color: #666; }
   @media print { .no-print { display: none; } }
 </style>
 </head><body>
 
-<div class="header">
+<div class="letterhead">
+  <img src="${BCLT_LOGO}" alt="BCLT Logo" />
   <h1>${LANDLORD_NAME}</h1>
-  <p>${property.street || property.address || ""}<br>${[property.city, property.state, property.zip].filter(Boolean).join(", ")}</p>
+  <p class="tagline">Preserving community through permanently affordable housing</p>
+  <p class="contact">P.O. Box 97 &bull; Bolinas, CA 94924</p>
 </div>
 
 <div class="date">${fmtDate(today)}</div>
 
 <div class="address">
-${resident.name}<br>
-${property.street || property.address || ""}, Unit ${resident.unit || ""}<br>
+${esc(resident.name)}<br>
+${esc(property.street || property.address || "")}, Unit ${esc(resident.unit || "")}<br>
 ${[property.city || "", property.state || "CA", property.zip || ""].filter(Boolean).join(", ")}
 </div>
 
 <div class="subject">NOTICE OF RENT INCREASE</div>
 
-<p>Dear ${resident.name},</p>
+<p>Dear ${esc(resident.name)},</p>
 
 <p>This letter serves as formal notice, pursuant to California Civil Code Section 827, that
 your monthly rent will be adjusted as described below, effective
@@ -85,6 +104,8 @@ ${tenantChanged || hapChanged ? `<tr><td>Tenant Portion</td><td>${fmtMoney(tenan
 
 <p>This represents a ${increase.toFixed(1)}% increase (${fmtMoney(newRent - currentRent)} per month).
 You are receiving at least ${noticeDays} days' written notice as required by California law${noticeDays === 90 ? " for increases exceeding 10%" : ""}.</p>
+
+${narrativeHtml}
 
 <p>If your rent is subsidized through a housing assistance program, the new total rent
 is subject to approval by the administering housing authority. Your tenant portion
@@ -105,16 +126,11 @@ of Consumer Affairs for more information.
 <div class="signature">
 <p>Sincerely,</p>
 <div class="sig-line">
-${LANDLORD_NAME}<br>
-${LANDLORD_TITLE}
+${LANDLORD_NAME}
 </div>
 </div>
 
-<p style="margin-top: 24px; font-size: 10pt; color: #666;">
-This notice was mailed on or before ${fmtDate(mailBy)} to ensure at least
-${noticeDays} days' notice plus ${MAIL_EXTRA_DAYS} days for mailing
-(Cal. Civ. Code § 827).
-</p>
+<p class="delivery">${deliveryLine}</p>
 
 </body></html>`;
 }
@@ -123,7 +139,8 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
   const [effectiveDate, setEffectiveDate] = useState("");
   const [edits, setEdits] = useState({});
   const [selectedProp, setSelectedProp] = useState("all");
-  const [generating, setGenerating] = useState(null);
+  const [delivery, setDelivery] = useState("hand");
+  const [narrative, setNarrative] = useState("");
 
   const activeResidents = useMemo(() => {
     return residents
@@ -142,22 +159,24 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
     setEdits(prev => ({ ...prev, [resId]: { ...(prev[resId] || {}), [field]: value } }));
   }, []);
 
+  const minDays = delivery === "mail" ? 35 : 30;
+
   const handleGenerate = useCallback((resident) => {
     const edit = edits[resident.id] || {};
     const newRent = parseFloat(edit.newRent);
-    if (!newRent || newRent <= 0) { alert("Enter a new rent amount."); return; }
+    if (!newRent || newRent <= 0) { alert("Enter a rent increase percentage."); return; }
     if (!effectiveDate) { alert("Set an effective date for the increase."); return; }
 
     const currentRent = resident.rentAmount || 0;
     const increase = pct(currentRent, newRent);
     const noticeDays = requiredNoticeDays(increase);
-    const mailBy = mailByDate(effectiveDate, noticeDays);
+    const dBy = deliverByDate(effectiveDate, noticeDays, delivery);
     const today = todayPT();
 
-    if (mailBy < today) {
-      const needed = new Date(effectiveDate + "T12:00:00");
-      needed.setDate(needed.getDate() - noticeDays - MAIL_EXTRA_DAYS);
-      alert(`This ${increase.toFixed(1)}% increase requires ${noticeDays} days' notice plus ${MAIL_EXTRA_DAYS} mailing days. The letter must be mailed by ${fmtDate(needed.toISOString().slice(0, 10))}, which has already passed. Choose a later effective date.`);
+    if (dBy < today) {
+      const extra = delivery === "mail" ? MAIL_EXTRA_DAYS : 0;
+      const label = delivery === "mail" ? `${noticeDays} days' notice plus ${MAIL_EXTRA_DAYS} mailing days` : `${noticeDays} days' notice`;
+      alert(`This ${increase.toFixed(1)}% increase requires ${label}. The notice must be ${delivery === "mail" ? "mailed" : "delivered"} by ${fmtDate(dBy)}, which has already passed. Choose a later effective date.`);
       return;
     }
 
@@ -168,7 +187,8 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
     const html = generateLetterHtml(
       resident, prop, currentRent, newRent, effectiveDate, noticeDays,
       resident.tenantPortion || 0, newTenantPortion,
-      resident.hapPayment || 0, newHapPayment
+      resident.hapPayment || 0, newHapPayment,
+      delivery, narrative
     );
 
     const w = window.open("", "_blank");
@@ -176,7 +196,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
       w.document.write(html);
       w.document.close();
     }
-  }, [edits, effectiveDate]);
+  }, [edits, effectiveDate, delivery, narrative]);
 
   const handleGenerateAll = useCallback(() => {
     if (!effectiveDate) { alert("Set an effective date first."); return; }
@@ -184,7 +204,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
       const e = edits[r.id];
       return e && parseFloat(e.newRent) > 0;
     });
-    if (withEdits.length === 0) { alert("Enter new rent amounts for at least one resident."); return; }
+    if (withEdits.length === 0) { alert("Enter a rent increase percentage for at least one resident."); return; }
     withEdits.forEach(r => handleGenerate(r));
   }, [activeResidents, edits, effectiveDate, handleGenerate]);
 
@@ -215,7 +235,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
           <div>
             <label style={s.label}>Effective Date</label>
             <input type="date" style={s.mInput(mobile)} value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)}
-              min={addDays(todayPT(), 35)} />
+              min={addDays(todayPT(), minDays)} />
           </div>
           <div>
             <label style={s.label}>Property</label>
@@ -225,7 +245,14 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
             </select>
           </div>
           <div>
-            <label style={s.label}>Apply % Increase to All</label>
+            <label style={s.label}>Delivery</label>
+            <select style={s.mSelect(mobile)} value={delivery} onChange={e => setDelivery(e.target.value)}>
+              <option value="hand">Hand delivery</option>
+              <option value="mail">Mail</option>
+            </select>
+          </div>
+          <div>
+            <label style={s.label}>Apply % to All</label>
             <div style={{ display: "flex", gap: 6 }}>
               <input type="number" step="0.1" min="0" max="10" style={{ ...s.mInput(mobile), width: 80 }} placeholder="e.g. 5"
                 value={uniformPct} onChange={e => setUniformPct(e.target.value)} />
@@ -234,15 +261,25 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
           </div>
         </div>
         {effectiveDate && (() => {
-          const mailBy30 = mailByDate(effectiveDate, 30);
-          const mailBy90 = mailByDate(effectiveDate, 90);
+          const by30 = deliverByDate(effectiveDate, 30, delivery);
+          const by90 = deliverByDate(effectiveDate, 90, delivery);
+          const verb = delivery === "mail" ? "mail" : "deliver";
+          const extra = delivery === "mail" ? " + 5 mailing" : "";
           return (
             <div style={{ marginTop: 12, fontSize: 13, color: T.muted }}>
-              For ≤10% increases: mail by <strong style={{ color: T.text }}>{fmtDate(mailBy30)}</strong> (30 days + 5 mailing).
-              {" "}For &gt;10%: mail by <strong style={{ color: T.text }}>{fmtDate(mailBy90)}</strong> (90 days + 5 mailing).
+              For ≤10% increases: {verb} by <strong style={{ color: T.text }}>{fmtDate(by30)}</strong> (30 days{extra}).
+              {" "}For &gt;10%: {verb} by <strong style={{ color: T.text }}>{fmtDate(by90)}</strong> (90 days{extra}).
             </div>
           );
         })()}
+      </div>
+
+      <div style={{ ...s.card, marginTop: 16 }}>
+        <div style={{ fontWeight: 700, marginBottom: 8, fontSize: 15 }}>Additional Notes</div>
+        <p style={{ fontSize: 13, color: T.muted, margin: "0 0 8px" }}>This text will appear in every letter, between the rent table and the standard language.</p>
+        <textarea style={{ ...s.mInput(mobile), width: "100%", minHeight: 80, resize: "vertical", fontFamily: "inherit" }}
+          value={narrative} onChange={e => setNarrative(e.target.value)}
+          placeholder="e.g. This increase reflects the annual adjustment permitted under your lease agreement and California law..." />
       </div>
 
       <div style={{ ...s.card, marginTop: 16 }}>
@@ -329,6 +366,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
           <li><strong>AB 1482 Cap:</strong> Maximum increase is 5% + local CPI, or 10%, whichever is lower.</li>
           <li><strong>30-day notice</strong> required for increases of 10% or less.</li>
           <li><strong>90-day notice</strong> required for increases over 10% (applies to AB 1482-exempt properties only).</li>
+          <li><strong>Hand delivery:</strong> Notice period starts the day the notice is delivered.</li>
           <li><strong>Mailing:</strong> Add 5 calendar days when serving by mail within California (Civ. Code § 827).</li>
           <li><strong>Section 8 / HAP:</strong> Total rent changes are subject to housing authority approval. The tenant portion may be adjusted separately by the agency.</li>
           <li>Letters open in a new window for printing. Use File → Print or Ctrl/Cmd+P.</li>
