@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.99.3",
+    "docx": "^9.22.0",
+    "file-saver": "^2.0.5",
     "heic2any": "^0.0.4",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.0",
