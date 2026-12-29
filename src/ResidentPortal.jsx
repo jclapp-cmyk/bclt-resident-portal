@@ -7,6 +7,7 @@ import { supabase } from "./lib/supabase";
 import { I18nProvider, useI18n, TRANSLATIONS } from "./lib/i18n";
 import { todayPT, monthPT, ymd, addDays, asDate } from "./lib/dates";
 import ImportResidents from "./ImportResidents";
+import RentIncrease from "./RentIncrease";
 import { INSPECTION_TYPES, inspectionType, typeOf, typeLabel, isOpen, isDone, isSkipped, resultLabel, resultTone, OPTIONS, optionLabel, isChoice, answerTone, isFlagged, needsNote, buildForm, formFor, answersFor, summarize, maintenanceCategory, dueInspections } from "./lib/inspectionForms";
 
 // HEIC files (default iPhone photo format) don't render in <img> on
@@ -10043,7 +10044,7 @@ const CalendarView = ({ mobile, maintenance, vendors, unitInspections, onNavigat
 // --- COMPLIANCE & AUDIT DASHBOARD (Admin) ---
 
 // --- FINANCIAL OVERVIEW (Admin) ---
-const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty }) => {
+const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty, onNavigateTo }) => {
   const tabs = ["Overview", "Rent Roll", "Payments"];
   const [tab, setTab] = useState(tabs[0]);
   const [dateRange, setDateRange] = useState({ preset: "all", from: null, to: null });
@@ -10103,7 +10104,10 @@ const FinancialOverview = ({ mobile, selectedProperty, onSelectProperty }) => {
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
         <div><h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Financial Overview</h1><p style={s.sectionSub}>{propLabel} — Rent roll, revenue, and payment tracking</p></div>
-        <PrintButton mobile={mobile} />
+        <div style={{ display: "flex", gap: 8 }}>
+          {onNavigateTo && <button style={{ ...s.btn("ghost"), fontSize: 13 }} onClick={() => onNavigateTo("rent-increase")}>Rent Increase</button>}
+          <PrintButton mobile={mobile} />
+        </div>
       </div>
       <div style={{ marginBottom: 14 }}><DateRangeFilter value={dateRange} onChange={setDateRange} mobile={mobile} /></div>
       <TabBar tabs={tabs} active={tab} onChange={setTab} mobile={mobile} />
@@ -11663,6 +11667,7 @@ export default function App() {
           ? <AdminMobileHome maintenance={fMaint} threads={threads.filter(t => !t.archivedAt)} selectedProperty={sp} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} onOpenThread={(id) => { setPendingThreadId(id); setPage("communications"); }} onNavigateTo={setPage} />
           : <AdminDashboard mobile={mobile} maintenance={fMaint} vendors={vendors} notifications={roleNotifs} selectedProperty={sp} onSelectProperty={selectProperty} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} onNavigateTo={setPage} />;
         case "import": return <ImportResidents mobile={mobile} T={T} s={s} onDone={reloadData} onBack={() => setPage("residents")} preview={!!DESIGN_PREVIEW_ROLE} />;
+        case "rent-increase": return <RentIncrease mobile={mobile} T={T} s={s} residents={LIVE_RESIDENTS} residentsExtended={LIVE_RESIDENTS_EXTENDED} properties={LIVE_PROPERTIES} onDone={reloadData} onBack={() => setPage("financial")} />;
         case "residents": return <AdminResidents onOpenImport={() => setPage("import")} mobile={mobile} maintenance={fMaint} threads={threads} emergencyContacts={emergencyContacts} adminNotes={adminNotes} onAddAdminNote={addAdminNote} selectedProperty={sp} onDataChanged={reloadData} leaseDocs={leaseDocs} sbRentLedger={sbRentLedger} pendingResidentView={pendingResidentView} onClearPendingResident={() => setPendingResidentView(null)} onAddThread={addThreadN} onAddMessage={addMessageN} onResidentAdded={async () => {
           try { const [res, resExt] = await Promise.all([fetchResidents(), fetchResidentsExtended()]); LIVE_RESIDENTS = res; LIVE_RESIDENTS_EXTENDED = resExt; setSbResidents(res); setSbResidentsExt(resExt); } catch(e) { console.warn(e); }
         }} />;
@@ -11674,7 +11679,7 @@ export default function App() {
         case "property": return <PropertyDetails leaseDocs={leaseDocs} setLeaseDocs={setLeaseDocs} mobile={mobile} selectedProperty={sp} onSelectProperty={selectProperty} onDataRefresh={reloadData} settings={settings} maintenance={fMaint} unitInspections={fInsp} threads={threads} setPage={setPage} onOpenMaintenance={(id) => { setPendingMaintenanceId(id); setPage("maintenance"); }} />;
         case "vendors": return <Vendors role="admin" mobile={mobile} vendors={vendors} onAddVendor={addVendorN} onUpdateVendor={(id, changes) => { updateVendor(id, changes).then(() => reloadData()).catch(err => console.warn(err)); setVendors(prev => prev.map(v => v.id === id ? { ...v, ...changes } : v)); }} />;
         case "communications": return <Communications role="admin" pendingOpenId={pendingThreadId} onClearPendingOpen={() => setPendingThreadId(null)} commPrefs={commPrefs} setCommPrefs={setCommPrefs} mobile={mobile} threads={threads} messages={messages} staffMembers={staffMembers} vendors={vendors} onAddThread={addThreadN} onAddMessage={addMessageN} onUpdateThread={updateThread} onDeleteThread={deleteThreadPermanently} onArchiveThreads={archiveThreads} />;
-        case "financial": return <FinancialOverview mobile={mobile} selectedProperty={sp} onSelectProperty={selectProperty} />;
+        case "financial": return <FinancialOverview mobile={mobile} selectedProperty={sp} onSelectProperty={selectProperty} onNavigateTo={setPage} />;
         case "reports": return <AdminReports mobile={mobile} maintenance={fMaint} vendors={vendors} unitInspections={fInsp} selectedProperty={sp} />;
         case "calendar": return <CalendarView mobile={mobile} maintenance={fMaint} vendors={vendors} unitInspections={fInsp} onNavigate={setPage} threads={threads} />;
         case "settings": return <AdminSettings mobile={mobile} settings={settings} setSettings={setSettings} darkMode={darkMode} setDarkMode={setDarkMode} maintenance={maintenance} vendors={vendors} unitInspections={unitInspections} onReset={resetAllState} staffMembers={staffMembers} allUnits={allUnits} onDataChanged={reloadData} />;
