@@ -43,6 +43,14 @@ export const allUnits = residentRows.map(([, , , prop, unit, beds], i) => ({
   bedrooms: beds, bathrooms: 1, sqft: beds === 2 ? 900 : 650, is_rv: false, unit_type: "apartment", amiSetAside: i % 2 ? "60%" : "80%",
 }));
 
+// Units as the units table returns them, including vacant ones, keyed by
+// property uuid, so the property page has something to list.
+const vacant = [["mesa-commons", "3A", 2, "apartment"], ["mesa-commons", "3B", 0, "sro"], ["lagoon-cottages", "C4", 1, "house"]];
+export const unitsByProperty = Object.fromEntries(properties.map(p => [p._uuid, [
+  ...allUnits.filter(u => u.propertyId === p.id).map(u => ({ id: u._uuid, _uuid: u._uuid, number: u.number, bedrooms: u.bedrooms, bathrooms: u.bathrooms, sqft: u.sqft, ami_set_aside: u.amiSetAside, unit_type: u.unit_type, is_rv: false })),
+  ...vacant.filter(v => v[0] === p.id).map(([, number, bedrooms, unit_type]) => ({ id: `v-${number}`, _uuid: `v-${number}`, number, bedrooms, bathrooms: 1, sqft: 600, ami_set_aside: "60%", unit_type, is_rv: false })),
+]]));
+
 // Inspections: one scheduled, one part-way through, two finished.
 const insp = (i, n, extra) => ({
   id: `UI-demo${n}`, unitId: allUnits[i]._uuid, unit: allUnits[i].number, propertyId: allUnits[i].propertyId,

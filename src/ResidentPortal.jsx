@@ -3979,6 +3979,90 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
 };
 
 // --- ADMIN RESIDENTS ---
+// One form for adding a resident, used from the Residents page and from a
+// vacant unit on a property page (lockedUnit fixes the property and unit).
+let PREVIEW_UNITS = null;
+const loadUnits = (propertyUuid) => PREVIEW_UNITS ? Promise.resolve(PREVIEW_UNITS[propertyUuid] || []) : fetchUnits(propertyUuid);
+const NewResidentForm = ({ mobile, defaultPropId, lockedUnit, onAdded, onCancel }) => {
+  const blank = { firstName: "", lastName: "", unitId: lockedUnit ? (lockedUnit._uuid || lockedUnit.id) : "", phone: "", email: "", propertyId: defaultPropId, rentAmount: "", tenantPortion: "", hapPayment: "", leaseStart: "", leaseEnd: "", leaseType: "fixed", businessName: "" };
+  const [form, setForm] = useState(blank);
+  const [units, setUnits] = useState(lockedUnit ? [lockedUnit] : []);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState("");
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
+  const prop = LIVE_PROPERTIES.find(x => x.id === form.propertyId);
+  useEffect(() => {
+    if (lockedUnit || !prop?._uuid) return;
+    loadUnits(prop._uuid).then(u => setUnits(u || [])).catch((err) => { console.error('Failed to fetch units:', err); });
+  }, [prop?._uuid, lockedUnit]);
+  const selUnit = units.find(u => (u._uuid || u.id) === form.unitId);
+  const commercial = selUnit?.unit_type === "commercial";
+  const name = `${form.firstName} ${form.lastName}`.trim();
+  const ready = form.firstName.trim() && form.lastName.trim() && form.unitId && prop?._uuid;
+  const input = { ...s.mInput(mobile), width: "100%" };
+  const submit = async () => {
+    setAdding(true); setError("");
+    try {
+      if (DESIGN_PREVIEW_ROLE) { onAdded?.(name); return; } // invented data: nothing to save
+      const resData = await insertResident({
+        name, firstName: form.firstName.trim(), lastName: form.lastName.trim(), phone: form.phone, email: form.email,
+        preferredChannel: "email", status: "active", moveInDate: form.leaseStart || null,
+        businessName: form.businessName || null,
+      }, prop._uuid, form.unitId);
+      if (form.rentAmount && form.leaseStart) {
+        await insertLease({
+          startDate: form.leaseStart, endDate: form.leaseType === "fixed" ? (form.leaseEnd || null) : null, leaseType: form.leaseType,
+          rentAmount: parseFloat(form.rentAmount) || 0,
+          tenantPortion: parseFloat(form.tenantPortion) || 0,
+          hapPayment: parseFloat(form.hapPayment) || 0,
+        }, resData.id, form.unitId);
+      }
+      onAdded?.(name);
+    } catch (err) {
+      setError(err.message || "Failed to add resident");
+    } finally { setAdding(false); }
+  };
+  return (
+    <div style={{ ...s.card, marginBottom: 16 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14 }}>
+        <div style={{ fontWeight: 700, fontSize: 15 }}>{lockedUnit ? `New resident for unit ${lockedUnit.number}` : "New Resident"}{lockedUnit && prop ? <span style={{ fontWeight: 400, color: T.muted, fontSize: 13 }}> · {prop.name}</span> : null}</div>
+        {onCancel && <button style={{ ...s.btn("ghost"), fontSize: 13 }} onClick={onCancel}>Cancel</button>}
+      </div>
+      <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
+        <div><label style={s.label}>First Name *</label><input style={input} value={form.firstName} onChange={set("firstName")} placeholder="First" autoFocus={!!lockedUnit} /></div>
+        <div><label style={s.label}>Last Name *</label><input style={input} value={form.lastName} onChange={set("lastName")} placeholder="Last" /></div>
+        {!lockedUnit && (<>
+          <div><label style={s.label}>Property *</label>
+            <select style={{ ...s.mSelect(mobile), width: "100%" }} value={form.propertyId} onChange={e => setForm(f => ({ ...f, propertyId: e.target.value, unitId: "" }))}>
+              {LIVE_PROPERTIES.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </div>
+          <div><label style={s.label}>Unit *</label>
+            <select style={{ ...s.mSelect(mobile), width: "100%" }} value={form.unitId} onChange={set("unitId")}>
+              <option value="">Select unit...</option>
+              {units.map(u => <option key={u._uuid || u.id} value={u._uuid || u.id}>{u.number} {u.unit_type === "commercial" ? "(Commercial)" : `(${u.bedrooms}BR)`}</option>)}
+            </select>
+          </div>
+        </>)}
+        <div><label style={s.label}>Phone</label><input style={input} value={form.phone} onChange={set("phone")} placeholder="(415) 555-0000" /></div>
+        <div><label style={s.label}>Email</label><input type="email" style={input} value={form.email} onChange={set("email")} placeholder="name@email.com" /></div>
+        {commercial && <div><label style={s.label}>Business Name</label><input style={input} value={form.businessName} onChange={set("businessName")} placeholder="e.g. Bolinas Bakery" /></div>}
+      </div>
+      <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 10, color: T.muted }}>Lease Details</div>
+      <div style={{ ...s.grid("1fr 1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
+        <div><label style={s.label}>Monthly Rent</label><input type="number" step="0.01" style={input} value={form.rentAmount} onChange={set("rentAmount")} placeholder="0.00" /></div>
+        <div><label style={s.label}>Tenant Portion</label><input type="number" step="0.01" style={input} value={form.tenantPortion} onChange={set("tenantPortion")} placeholder="0.00" /></div>
+        <div><label style={s.label}>HAP Payment</label><input type="number" step="0.01" style={input} value={form.hapPayment} onChange={set("hapPayment")} placeholder="0.00" /></div>
+        <div><label style={s.label}>Lease Start</label><input type="date" style={input} value={form.leaseStart} onChange={set("leaseStart")} /></div>
+        <div><label style={s.label}>Lease Type</label><select style={{ ...s.mSelect(mobile), width: "100%" }} value={form.leaseType} onChange={set("leaseType")}><option value="fixed">Fixed Term</option><option value="month-to-month">Month-to-Month</option></select></div>
+        {form.leaseType === "fixed" && <div><label style={s.label}>Lease End</label><input type="date" style={input} value={form.leaseEnd} onChange={set("leaseEnd")} /></div>}
+      </div>
+      {error && <div style={{ color: T.danger, fontSize: 13, marginBottom: 10 }}>Error: {error}</div>}
+      <button disabled={!ready || adding} onClick={submit} style={{ ...s.mBtn("primary", mobile), opacity: !ready || adding ? 0.6 : 1 }}>{adding ? "Adding..." : "Add Resident"}</button>
+    </div>
+  );
+};
+
 const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, adminNotes, onAddAdminNote, selectedProperty, onResidentAdded, onDataChanged, leaseDocs: leaseDocsFromApp, sbRentLedger, pendingResidentView, onClearPendingResident, onAddThread, onAddMessage, onOpenImport }) => {
   const [selectedResident, setSelectedResident] = useState(null);
   const [tab, setTab] = useState("Overview");
@@ -3995,9 +4079,6 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
   const [success, showSuccess] = useSuccess();
   const [showAddForm, setShowAddForm] = useState(false);
   const defaultPropId = selectedProperty === "all" ? (LIVE_PROPERTIES[0]?.id || "") : selectedProperty;
-  const [addForm, setAddForm] = useState({ name: "", unit: "", unitId: "", phone: "", email: "", propertyId: defaultPropId, bedrooms: "1", rentAmount: "", tenantPortion: "", hapPayment: "", leaseStart: "", leaseEnd: "", businessName: "" });
-  const [adding, setAdding] = useState(false);
-  const [addFormUnits, setAddFormUnits] = useState([]);
   const [editingResident, setEditingResident] = useState(false);
   const [editResForm, setEditResForm] = useState({});
   const [msgSubject, setMsgSubject] = useState("");
@@ -4017,11 +4098,6 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
   const [inviteResForm, setInviteResForm] = useState({ firstName: "", lastName: "", email: "", phone: "" });
   const [invitingRes, setInvitingRes] = useState(false);
 
-  // Load units when property changes or form opens
-  useEffect(() => {
-    const prop = LIVE_PROPERTIES.find(p => p.id === addForm.propertyId);
-    if (prop?._uuid) fetchUnits(prop._uuid).then(u => setAddFormUnits(u || [])).catch((err) => { console.error('Failed to fetch units:', err); });
-  }, [addForm.propertyId]);
 
   const detailTabs = ["Overview", "Household", "Portal Access", "Lease & Docs", "Maintenance", "Payments", "Communications", "Notes"];
 
@@ -4904,65 +4980,8 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
       </div>
       <p style={{ ...s.sectionSub, marginTop: 4 }}>Click a row to see household members, lease details, and portal access.</p>
       {showAddForm && (
-        <div style={{ ...s.card, marginBottom: 16 }}>
-          <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>New Resident</div>
-          <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
-            <div><label style={s.label}>First Name *</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={addForm.firstName || ""} onChange={e => setAddForm(p => ({ ...p, firstName: e.target.value, name: e.target.value + " " + (p.lastName || "") }))} placeholder="First" /></div>
-            <div><label style={s.label}>Last Name *</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={addForm.lastName || ""} onChange={e => setAddForm(p => ({ ...p, lastName: e.target.value, name: (p.firstName || "") + " " + e.target.value }))} placeholder="Last" /></div>
-            <div><label style={s.label}>Property *</label>
-              <select style={{ ...s.mSelect(mobile), width: "100%" }} value={addForm.propertyId} onChange={e => { setAddForm(p => ({ ...p, propertyId: e.target.value, unitId: "" })); const pr = LIVE_PROPERTIES.find(x => x.id === e.target.value); if (pr?._uuid) fetchUnits(pr._uuid).then(u => setAddFormUnits(u || [])).catch((err) => { console.error('Failed to fetch units:', err); }); }}>
-                {LIVE_PROPERTIES.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </div>
-            <div><label style={s.label}>Unit *</label>
-              <select style={{ ...s.mSelect(mobile), width: "100%" }} value={addForm.unitId || ""} onChange={e => { const u = addFormUnits.find(x => x.id === e.target.value); setAddForm(p => ({ ...p, unitId: e.target.value, unit: u?.number || "", bedrooms: u?.unit_type === "commercial" ? "0" : String(u?.bedrooms || 1) })); }}>
-                <option value="">Select unit...</option>
-                {addFormUnits.map(u => <option key={u.id} value={u.id}>{u.number} {u.unit_type === "commercial" ? "(Commercial)" : `(${u.bedrooms}BR)`}</option>)}
-              </select>
-            </div>
-            <div><label style={s.label}>Phone</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={addForm.phone} onChange={e => setAddForm(p => ({ ...p, phone: e.target.value }))} placeholder="(415) 555-0000" /></div>
-            <div><label style={s.label}>Email</label><input type="email" style={{ ...s.mInput(mobile), width: "100%" }} value={addForm.email} onChange={e => setAddForm(p => ({ ...p, email: e.target.value }))} placeholder="name@email.com" /></div>
-            {(() => { const selUnit = addFormUnits.find(u => u.id === addForm.unitId); return selUnit?.unit_type === "commercial" ? null : <div><label style={s.label}>Bedrooms</label><input type="number" min="0" max="5" style={{ ...s.mInput(mobile), width: "100%" }} value={addForm.bedrooms} onChange={e => setAddForm(p => ({ ...p, bedrooms: e.target.value }))} /></div>; })()}
-            {(() => { const selUnit = addFormUnits.find(u => u.id === addForm.unitId); return selUnit?.unit_type === "commercial" ? <div><label style={s.label}>Business Name</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={addForm.businessName} onChange={e => setAddForm(p => ({ ...p, businessName: e.target.value }))} placeholder="e.g. Bolinas Bakery" /></div> : null; })()}
-          </div>
-          <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 10, color: T.muted }}>Lease Details</div>
-          <div style={{ ...s.grid("1fr 1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
-            <div><label style={s.label}>Monthly Rent</label><input type="number" step="0.01" style={{ ...s.mInput(mobile), width: "100%" }} value={addForm.rentAmount} onChange={e => setAddForm(p => ({ ...p, rentAmount: e.target.value }))} placeholder="0.00" /></div>
-            <div><label style={s.label}>Tenant Portion</label><input type="number" step="0.01" style={{ ...s.mInput(mobile), width: "100%" }} value={addForm.tenantPortion} onChange={e => setAddForm(p => ({ ...p, tenantPortion: e.target.value }))} placeholder="0.00" /></div>
-            <div><label style={s.label}>HAP Payment</label><input type="number" step="0.01" style={{ ...s.mInput(mobile), width: "100%" }} value={addForm.hapPayment} onChange={e => setAddForm(p => ({ ...p, hapPayment: e.target.value }))} placeholder="0.00" /></div>
-            <div><label style={s.label}>Lease Start</label><input type="date" style={{ ...s.mInput(mobile), width: "100%" }} value={addForm.leaseStart} onChange={e => setAddForm(p => ({ ...p, leaseStart: e.target.value }))} /></div>
-            <div><label style={s.label}>Lease Type</label><select style={{ ...s.mSelect(mobile), width: "100%" }} value={addForm.leaseType || "fixed"} onChange={e => setAddForm(p => ({ ...p, leaseType: e.target.value }))}><option value="fixed">Fixed Term</option><option value="month-to-month">Month-to-Month</option></select></div>
-            {(addForm.leaseType || "fixed") === "fixed" && <div><label style={s.label}>Lease End</label><input type="date" style={{ ...s.mInput(mobile), width: "100%" }} value={addForm.leaseEnd} onChange={e => setAddForm(p => ({ ...p, leaseEnd: e.target.value }))} /></div>}
-          </div>
-          <button disabled={!addForm.name || !addForm.unit || adding} onClick={async () => {
-            setAdding(true);
-            try {
-              const prop = LIVE_PROPERTIES.find(p => p.id === addForm.propertyId);
-              if (!prop?._uuid) throw new Error("Select a property");
-              if (!addForm.unitId) throw new Error("Select a unit");
-              const resData = await insertResident({
-                name: addForm.name, phone: addForm.phone, email: addForm.email,
-                preferredChannel: "email", status: "active", moveInDate: addForm.leaseStart || null,
-                businessName: addForm.businessName || null,
-              }, prop._uuid, addForm.unitId);
-              // Create lease
-              if (addForm.rentAmount && addForm.leaseStart) {
-                await insertLease({
-                  startDate: addForm.leaseStart, endDate: addForm.leaseEnd || null, leaseType: addForm.leaseType || "fixed",
-                  rentAmount: parseFloat(addForm.rentAmount) || 0,
-                  tenantPortion: parseFloat(addForm.tenantPortion) || 0,
-                  hapPayment: parseFloat(addForm.hapPayment) || 0,
-                }, resData.id, addForm.unitId);
-              }
-              showSuccess(`Added ${addForm.name}`);
-              setShowAddForm(false);
-              setAddForm({ name: "", unit: "", unitId: "", phone: "", email: "", propertyId: defaultPropId, bedrooms: "1", rentAmount: "", tenantPortion: "", hapPayment: "", leaseStart: "", leaseEnd: "", businessName: "" });
-              if (onResidentAdded) onResidentAdded();
-            } catch (err) {
-              showSuccess("Error: " + (err.message || "Failed to add resident"));
-            } finally { setAdding(false); }
-          }} disabled={adding || !addForm.name.trim()} style={{ ...s.mBtn("primary", mobile), opacity: adding ? 0.6 : 1 }}>{adding ? "Adding..." : "Add Resident"}</button>
-        </div>
+        <NewResidentForm mobile={mobile} defaultPropId={defaultPropId}
+          onAdded={(name) => { showSuccess(`Added ${name}`); setShowAddForm(false); if (onResidentAdded) onResidentAdded(); }} />
       )}
       {(() => {
         const allRes = filterByProperty(LIVE_RESIDENTS, selectedProperty).map(r => ({ ...r, ...(LIVE_RESIDENTS_EXTENDED[r.id] || {}) }));
@@ -5149,12 +5168,15 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
   const [docUploading, setDocUploading] = useState(false);
   const [detailsTab, setDetailsTab] = useState("Overview");
   const [unitDetailModal, setUnitDetailModal] = useState(null); // { unit, tab, editing?: bool }
+  const [propTab, setPropTab] = useState("units");
+  const [addResUnit, setAddResUnit] = useState(null);
 
   // Load units for selected property (must be before early return to satisfy hooks rules)
   const p = !isAll ? getProperty(selectedProperty) : null;
   useEffect(() => {
-    if (p?._uuid) fetchUnits(p._uuid).then(setUnitList).catch((err) => { console.error('Failed to fetch units:', err); });
-    if (p?._uuid) fetchPropertyDocuments(p._uuid).then(setPropDocs).catch(() => {});
+    setPropTab("units"); setAddResUnit(null); setShowAddUnit(false);
+    if (p?._uuid) loadUnits(p._uuid).then(setUnitList).catch((err) => { console.error('Failed to fetch units:', err); });
+    if (p?._uuid && !PREVIEW_UNITS) fetchPropertyDocuments(p._uuid).then(setPropDocs).catch(() => {});
   }, [p?._uuid]);
 
   if (isAll) {
@@ -5210,6 +5232,9 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
 
   if (!p) return <EmptyState icon="🏘️" text="Property not found" />;
   const propResidents = LIVE_RESIDENTS.filter(r => r.propertyId === selectedProperty);
+  const openMaint = maintenance.filter(m => m.propertyId === selectedProperty && MAINT_OPEN(m));
+  const openMaintCount = openMaint.length;
+  const occupiedCount = unitList.filter(u => propResidents.some(r => r.unit === u.number)).length;
 
   // Financials roll-up for this property
   const propLedger = getAdjustedLedger().filter(l => l.propertyId === selectedProperty);
@@ -5241,302 +5266,21 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 4 }}>
         <div>
           <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>{p.name}</h1>
-          <p style={s.sectionSub}>{p.address}</p>
+          <p style={s.sectionSub}>{p.address} · {unitList.length} unit{unitList.length === 1 ? "" : "s"} · {occupiedCount} occupied · {unitList.length - occupiedCount} vacant</p>
         </div>
-        {onSelectProperty && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button style={s.btn()} onClick={() => onSelectProperty(selectedProperty, "residents")}>Residents ({propResidents.length})</button>
-            <button style={s.btn("ghost")} onClick={() => onSelectProperty(selectedProperty, "financial")}>Financials</button>
-            <button style={s.btn("ghost")} onClick={() => setShowAddUnit(v => !v)}>{showAddUnit ? "Cancel" : "Add Unit"}</button>
-            <button style={s.btn("ghost")} onClick={() => { setShowAddProp(v => !v); }}>{showAddProp ? "Cancel" : "Add Property"}</button>
-            <button style={{ ...s.btn("ghost"), color: T.danger }} onClick={async () => {
-              if (!confirm(`Delete "${p.name}" and all its units? This cannot be undone.`)) return;
-              try {
-                await deleteProperty(p._uuid);
-                if (onDataRefresh) await onDataRefresh();
-                if (onSelectProperty) onSelectProperty("all", "property");
-              } catch (err) { alert("Error: " + err.message); }
-            }}>Delete Property</button>
-          </div>
-        )}
       </div>
-      {/* Financials roll-up for this property */}
-      <div style={{ ...s.card, marginBottom: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>Financials <span style={{ fontSize: 13, color: T.muted, fontWeight: 400 }}>· current month</span></div>
-          {onSelectProperty && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => onSelectProperty(selectedProperty, "financial")}>Full report →</button>}
+      <TabBar mobile={mobile} active={propTab} onChange={setPropTab} tabs={[
+        { id: "units", label: "Units and residents" },
+        { id: "maintenance", label: openMaintCount ? `Maintenance (${openMaintCount})` : "Maintenance" },
+        { id: "messages", label: "Messages" },
+        { id: "money", label: "Money" },
+        { id: "details", label: "Details" },
+      ]} />
+      {propTab === "units" && (<>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
+          <div style={{ fontSize: 13, color: T.muted }}>Click a unit to see its details. Click a name to open the resident.</div>
+          <button style={{ ...s.btn(showAddUnit ? "ghost" : "primary"), fontSize: 13 }} onClick={() => { setShowAddUnit(v => !v); setAddResUnit(null); }}>{showAddUnit ? "Cancel" : "Add unit"}</button>
         </div>
-        <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap", marginBottom: outstanding > 0 ? 16 : 0 }}>
-          <StatCard label="Monthly Rent" value={`$${monthlyRent.toLocaleString()}`} accent={T.accent} mobile={mobile} />
-          <StatCard label="Collected" value={`$${collected.toLocaleString()}`} accent={T.success} mobile={mobile} />
-          <StatCard label="Tenant Paid" value={`$${tenantCollected.toLocaleString()}`} accent={T.info} mobile={mobile} />
-          <StatCard label="HAP / Subsidy" value={`$${hapCollected.toLocaleString()}`} accent={T.info} mobile={mobile} />
-          <StatCard label="Collection Rate" value={`${collectionRate}%`} accent={collectionRate >= 95 ? T.success : collectionRate >= 80 ? T.warn : T.danger} mobile={mobile} />
-          <StatCard label="Outstanding" value={`$${outstanding.toLocaleString()}`} accent={outstanding > 0 ? T.danger : T.success} mobile={mobile} />
-        </div>
-        {topDelinquent.length > 0 && (
-          <div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Top delinquencies</div>
-            <table style={s.table}>
-              <thead><tr>{["Resident", "Unit", "Months Behind", "Balance"].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
-              <tbody>
-                {topDelinquent.map((l, i) => (
-                  <tr key={i} onClick={() => l.resident && onSelectProperty?.(selectedProperty, "residents", l.resident.id)} style={{ cursor: l.resident && onSelectProperty ? "pointer" : "default" }}>
-                    <td style={s.td}>{l.resident?.name || "—"}</td>
-                    <td style={s.td}>{l.resident?.unit || "—"}</td>
-                    <td style={s.td}>{l.monthsBehind || 0}</td>
-                    <td style={{ ...s.td, fontWeight: 600, color: T.danger }}>${(l.balance || 0).toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Maintenance for this property */}
-      <div style={{ ...s.card, marginBottom: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>Maintenance — Open</div>
-          {setPage && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setPage("maintenance")}>See all →</button>}
-        </div>
-        {(() => {
-          const propMaint = maintenance.filter(m => m.propertyId === selectedProperty && MAINT_OPEN(m));
-          if (propMaint.length === 0) return <div style={{ color: T.dim, fontSize: 13, fontStyle: "italic" }}>No open maintenance items for this property.</div>;
-          return (
-            <table style={s.table}>
-              <thead><tr>{["Issue", "Requester", "Unit", "Category", "Priority", "Status", "Assigned"].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
-              <tbody>
-                {propMaint.slice(0, 10).map(m => (
-                  <tr key={m.id} onClick={() => onOpenMaintenance && onOpenMaintenance(m.id)} style={{ cursor: onOpenMaintenance ? "pointer" : "default" }}
-                    onMouseEnter={e => { e.currentTarget.style.background = T.surfaceHover; }}
-                    onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}>
-                    <td style={s.td}>
-                      <div style={{ fontWeight: 600, color: T.accent }}>{m.description}</div>
-                      <div style={{ fontSize: 13, color: T.dim, marginTop: 2 }}>{m.id}</div>
-                    </td>
-                    <td style={s.td}>{m.residentName || m.requesterName || "—"}</td>
-                    <td style={s.td}>{m.unit || "—"}</td>
-                    <td style={s.td}>{m.category}</td>
-                    <td style={s.td}><Badge status={m.priority} type="priority" /></td>
-                    <td style={s.td}><Badge status={m.status} /></td>
-                    <td style={s.td}>{m.assignedTo || <span style={{ color: T.dim }}>Unassigned</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          );
-        })()}
-      </div>
-
-      {/* Recent Communications */}
-      <div style={{ ...s.card, marginBottom: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>Recent Communications</div>
-          {setPage && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setPage("communications")}>See all →</button>}
-        </div>
-        {(() => {
-          const propResIds = new Set(propResidents.map(r => r.id));
-          const propThreads = (threads || [])
-            .filter(t => t.type === "broadcast" || (t.participants || []).some(pid => propResIds.has(pid)))
-            .sort((a, b) => new Date(b.lastDate) - new Date(a.lastDate))
-            .slice(0, 5);
-          if (propThreads.length === 0) return <div style={{ color: T.dim, fontSize: 13, fontStyle: "italic" }}>No recent communications.</div>;
-          return propThreads.map(t => {
-            const isBroadcast = t.type === "broadcast";
-            const resident = !isBroadcast ? propResidents.find(r => (t.participants || []).includes(r.id)) : null;
-            return (
-              <div key={t.id} onClick={() => setPage && setPage("communications")} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${T.borderLight}`, cursor: setPage ? "pointer" : "default" }}>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>{t.subject}</div>
-                  <div style={{ fontSize: 13, color: T.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {isBroadcast ? "Broadcast" : (resident?.name || "Resident")} · {t.lastMessage}
-                  </div>
-                </div>
-                <div style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0, marginLeft: 12 }}>
-                  {t.unread > 0 && <span style={{ width: 8, height: 8, borderRadius: "50%", background: T.accent }} />}
-                  <span style={{ fontSize: 13, color: T.dim }}>{new Date(t.lastDate).toLocaleDateString()}</span>
-                </div>
-              </div>
-            );
-          });
-        })()}
-      </div>
-
-      {/* Property Details — metadata + documents (appliances/finishes live on units) */}
-      {(() => {
-        const detailTabs = ["Overview", "Documents"];
-        return (
-          <div style={{ ...s.card, marginBottom: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
-              <div style={{ fontWeight: 700, fontSize: 15 }}>Property Details</div>
-              {detailsTab === "Overview" && (
-                <button style={s.btn("ghost")} onClick={() => { setShowEditProp(v => !v); if (!showEditProp) setEditPropForm({ name: p.name, address: p.address, type: p.type, totalUnits: String(p.totalUnits || ""), totalSF: String(p.totalSF || ""), lotSize: p.lotSize || "", yearBuilt: String(p.yearBuilt || ""), adaUnits: String(p.adaUnits || ""), manager: p.manager || "", managerPhone: p.managerPhone || "", managerEmail: p.managerEmail || "", officeHours: p.officeHours || "" }); }}>
-                  {showEditProp ? "Cancel" : "Edit"}
-                </button>
-              )}
-            </div>
-            <div style={{ display: "flex", gap: 6, marginBottom: 14, borderBottom: `1px solid ${T.border}` }}>
-              {detailTabs.map(tk => (
-                <button key={tk} onClick={() => setDetailsTab(tk)} style={{
-                  background: "transparent", border: "none", padding: "8px 12px",
-                  fontWeight: 600, cursor: "pointer", fontSize: 13,
-                  borderBottom: detailsTab === tk ? `2px solid ${T.accent}` : "2px solid transparent",
-                  color: detailsTab === tk ? T.accent : T.text,
-                }}>{tk}{tk === "Documents" && propDocs.length > 0 ? ` (${propDocs.length})` : ""}</button>
-              ))}
-            </div>
-
-            {detailsTab === "Overview" && (
-              showEditProp ? (
-                <div>
-                  <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
-                    <div><label style={s.label}>Name</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.name || ""} onChange={e => setEditPropForm(f => ({ ...f, name: e.target.value }))} /></div>
-                    <div><label style={s.label}>Address</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.address || ""} onChange={e => setEditPropForm(f => ({ ...f, address: e.target.value }))} /></div>
-                    <div><label style={s.label}>Type</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.type || ""} onChange={e => setEditPropForm(f => ({ ...f, type: e.target.value }))} /></div>
-                    <div><label style={s.label}>Total Units</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.totalUnits || ""} onChange={e => setEditPropForm(f => ({ ...f, totalUnits: e.target.value }))} /></div>
-                    <div><label style={s.label}>Total SF</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.totalSF || ""} onChange={e => setEditPropForm(f => ({ ...f, totalSF: e.target.value }))} /></div>
-                    <div><label style={s.label}>Year Built</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.yearBuilt || ""} onChange={e => setEditPropForm(f => ({ ...f, yearBuilt: e.target.value }))} /></div>
-                    <div><label style={s.label}>Lot Size</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.lotSize || ""} onChange={e => setEditPropForm(f => ({ ...f, lotSize: e.target.value }))} /></div>
-                    <div><label style={s.label}>ADA Units</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.adaUnits || ""} onChange={e => setEditPropForm(f => ({ ...f, adaUnits: e.target.value }))} /></div>
-                    <div><label style={s.label}>Manager</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.manager || ""} onChange={e => setEditPropForm(f => ({ ...f, manager: e.target.value }))} /></div>
-                    <div><label style={s.label}>Manager Phone</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.managerPhone || ""} onChange={e => setEditPropForm(f => ({ ...f, managerPhone: e.target.value }))} /></div>
-                    <div><label style={s.label}>Manager Email</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.managerEmail || ""} onChange={e => setEditPropForm(f => ({ ...f, managerEmail: e.target.value }))} /></div>
-                    <div><label style={s.label}>Office Hours</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.officeHours || ""} onChange={e => setEditPropForm(f => ({ ...f, officeHours: e.target.value }))} /></div>
-                  </div>
-                  <button style={{ ...s.mBtn("primary", mobile) }} onClick={async () => {
-                    try {
-                      await updateProperty(p._uuid, { ...editPropForm, totalUnits: parseInt(editPropForm.totalUnits) || 0, totalSF: parseInt(editPropForm.totalSF) || 0, yearBuilt: parseInt(editPropForm.yearBuilt) || null, adaUnits: parseInt(editPropForm.adaUnits) || 0 });
-                      showUnitSuccess("Property updated!");
-                      setShowEditProp(false);
-                      if (onDataRefresh) onDataRefresh();
-                    } catch (err) { showUnitSuccess("Error: " + err.message); }
-                  }}>Save Changes</button>
-                </div>
-              ) : (
-                <div style={{ ...s.grid("1fr 1fr", mobile), gap: 10, fontSize: 13 }}>
-                  <div><span style={{ color: T.muted }}>Address:</span> <strong>{p?.address || "—"}</strong></div>
-                  <div><span style={{ color: T.muted }}>Type:</span> <strong>{p?.type || "—"}</strong></div>
-                  <div><span style={{ color: T.muted }}>Year Built:</span> <strong>{p?.yearBuilt || "—"}</strong></div>
-                  <div><span style={{ color: T.muted }}>Last Renovation:</span> <strong>{p?.lastRenovation || "—"}</strong></div>
-                  <div><span style={{ color: T.muted }}>Total Units:</span> <strong>{p?.totalUnits || 0}</strong></div>
-                  <div><span style={{ color: T.muted }}>Total SF:</span> <strong>{p?.totalSF ? p.totalSF.toLocaleString() : "—"}</strong></div>
-                  <div><span style={{ color: T.muted }}>Lot Size:</span> <strong>{p?.lotSize || "—"}</strong></div>
-                  <div><span style={{ color: T.muted }}>ADA Units:</span> <strong>{p?.adaUnits || 0}</strong></div>
-                  <div><span style={{ color: T.muted }}>Manager:</span> <strong>{p?.manager || "—"}</strong></div>
-                  <div><span style={{ color: T.muted }}>Office Hours:</span> <strong>{p?.officeHours || "—"}</strong></div>
-                  {p?.managerPhone && <div><span style={{ color: T.muted }}>Phone:</span> <strong>{p.managerPhone}</strong></div>}
-                  {p?.managerEmail && <div><span style={{ color: T.muted }}>Email:</span> <strong>{p.managerEmail}</strong></div>}
-                </div>
-              )
-            )}
-
-            {detailsTab === "Documents" && (
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10 }}>
-                  <div style={{ fontSize: 13, color: T.muted }}>Plans, manuals, regulatory agreements, insurance, inspection reports, etc.</div>
-                  <button style={{ ...s.btn(showAddDoc ? "ghost" : "primary"), fontSize: 13, padding: "4px 12px" }} onClick={() => setShowAddDoc(v => !v)}>{showAddDoc ? "Cancel" : "Upload"}</button>
-                </div>
-                {showAddDoc && (
-                  <div style={{ padding: 14, background: T.bg, borderRadius: T.radiusSm, marginBottom: 14 }}>
-                    <div style={{ ...s.grid("1fr 1fr 1fr", mobile), gap: 10, marginBottom: 10 }}>
-                      <div><label style={s.label}>Type</label>
-                        <select style={{ ...s.mSelect(mobile), width: "100%" }} value={docForm.docType} onChange={e => setDocForm(f => ({ ...f, docType: e.target.value }))}>
-                          <option value="plan">Plan</option>
-                          <option value="manual">Manual</option>
-                          <option value="regulatory_agreement">Regulatory Agreement</option>
-                          <option value="inspection_report">Inspection Report</option>
-                          <option value="insurance">Insurance</option>
-                          <option value="lease_template">Lease Template</option>
-                          <option value="other">Other</option>
-                        </select>
-                      </div>
-                      <div><label style={s.label}>Document Name</label>
-                        <input style={{ ...s.mInput(mobile), width: "100%" }} placeholder="e.g. 2025 Site Plan" value={docForm.name} onChange={e => setDocForm(f => ({ ...f, name: e.target.value }))} />
-                      </div>
-                      <div><label style={s.label}>File</label>
-                        <input type="file" style={{ fontSize: 13 }} onChange={e => setDocForm(f => ({ ...f, file: e.target.files?.[0] || null, name: f.name || e.target.files?.[0]?.name?.replace(/\.[^.]+$/, "") || "" }))} />
-                      </div>
-                    </div>
-                    <div style={{ marginBottom: 10 }}>
-                      <label style={s.label}>Notes (optional)</label>
-                      <input style={{ ...s.mInput(mobile), width: "100%" }} placeholder="Any context for this document" value={docForm.notes} onChange={e => setDocForm(f => ({ ...f, notes: e.target.value }))} />
-                    </div>
-                    <button disabled={!docForm.file || !p?._uuid || docUploading} style={s.btn("primary")} onClick={async () => {
-                      if (!docForm.file || !p?._uuid) return;
-                      setDocUploading(true);
-                      try {
-                        const saved = await uploadPropertyDocument(docForm.file, p._uuid, docForm.docType, docForm.name || docForm.file.name, docForm.notes);
-                        setPropDocs(prev => [saved, ...prev]);
-                        setDocForm({ docType: "plan", name: "", notes: "", file: null });
-                        setShowAddDoc(false);
-                        showUnitSuccess("Document uploaded");
-                      } catch (err) { showUnitSuccess("Upload failed: " + (err.message || "")); }
-                      setDocUploading(false);
-                    }}>{docUploading ? "Uploading…" : "Upload"}</button>
-                  </div>
-                )}
-                {propDocs.length === 0 && !showAddDoc ? (
-                  <div style={{ color: T.dim, fontSize: 13, fontStyle: "italic" }}>No documents yet. Upload plans, manuals, regulatory agreements, etc.</div>
-                ) : propDocs.length > 0 && (
-                  <table style={s.table}>
-                    <thead><tr>{["Name", "Type", "Notes", "Uploaded", ""].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
-                    <tbody>
-                      {propDocs.map(d => {
-                        const typeLabels = { plan: "Plan", manual: "Manual", regulatory_agreement: "Regulatory Agreement", inspection_report: "Inspection Report", insurance: "Insurance", lease_template: "Lease Template", other: "Other" };
-                        return (
-                          <tr key={d.id}>
-                            <td style={s.td}><span style={{ fontWeight: 600 }}>{d.name}</span></td>
-                            <td style={s.td}><span style={s.badge(T.accentDim, T.accent)}>{typeLabels[d.doc_type] || d.doc_type}</span></td>
-                            <td style={{ ...s.td, color: T.muted, fontSize: 13, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>{d.notes || "—"}</td>
-                            <td style={{ ...s.td, fontSize: 13, color: T.muted }}>{d.uploaded_at ? new Date(d.uploaded_at).toLocaleDateString() : "—"}</td>
-                            <td style={s.td}>
-                              <div style={{ display: "flex", gap: 6 }}>
-                                <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={async () => {
-                                  try { const url = await getPropertyDocumentUrl(d.path); if (url) window.open(url, "_blank"); else showUnitSuccess("Could not generate link"); }
-                                  catch (err) { showUnitSuccess("Error: " + err.message); }
-                                }}>Open</button>
-                                <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px", color: T.danger }} onClick={async () => {
-                                  if (!confirm(`Delete "${d.name}"?`)) return;
-                                  try { await deletePropertyDocument(d.id, d.path); setPropDocs(prev => prev.filter(x => x.id !== d.id)); showUnitSuccess("Deleted"); }
-                                  catch (err) { showUnitSuccess("Error: " + err.message); }
-                                }}></button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })()}
-
-      {showAddProp && (
-        <div style={{ ...s.card, marginBottom: 16 }}>
-          <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>New Property</div>
-          <SuccessMessage message={propSuccess} />
-          <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
-            <div><label style={s.label}>Property Name *</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.name} onChange={e => setPropForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Mesa Road Townhomes" /></div>
-            <div><label style={s.label}>Address</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.address} onChange={e => setPropForm(f => ({ ...f, address: e.target.value }))} placeholder="456 Mesa Rd, Bolinas, CA" /></div>
-            <div><label style={s.label}>Type</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.type} onChange={e => setPropForm(f => ({ ...f, type: e.target.value }))} placeholder="e.g. Townhomes" /></div>
-            <div><label style={s.label}>Total Units</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.totalUnits} onChange={e => setPropForm(f => ({ ...f, totalUnits: e.target.value }))} /></div>
-            <div><label style={s.label}>Total SF</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.totalSF} onChange={e => setPropForm(f => ({ ...f, totalSF: e.target.value }))} /></div>
-          </div>
-          <button disabled={!propForm.name.trim()} onClick={async () => {
-            try {
-              await insertProperty({ ...propForm, totalUnits: parseInt(propForm.totalUnits) || 0, totalSF: parseInt(propForm.totalSF) || 0 });
-              showPropSuccess(`Property "${propForm.name}" created!`);
-              setPropForm({ name: "", address: "", type: "", totalUnits: "", totalSF: "" });
-              setShowAddProp(false);
-              if (onDataRefresh) onDataRefresh();
-            } catch (err) { showPropSuccess("Error: " + err.message); }
-          }} style={{ ...s.mBtn("primary", mobile) }}>Create Property</button>
-        </div>
-      )}
       {showAddUnit && (
         <div style={{ ...s.card, marginBottom: 16 }}>
           <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Add Unit to {p.name}</div>
@@ -5598,46 +5342,53 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
           }} style={{ ...s.mBtn("primary", mobile) }}>Add Unit</button>
         </div>
       )}
+      {addResUnit && (
+        <NewResidentForm mobile={mobile} defaultPropId={selectedProperty} lockedUnit={addResUnit}
+          onCancel={() => setAddResUnit(null)}
+          onAdded={(name) => { showUnitSuccess(`Added ${name} to unit ${addResUnit.number}`); setAddResUnit(null); if (onDataRefresh) onDataRefresh(); }} />
+      )}
       {/* Always show unit list section */}
       <div style={{ ...s.card, marginBottom: 16 }}>
-        <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Units ({unitList.length})</div>
         <SuccessMessage message={unitSuccess} />
       {unitList.length > 0 ? (
         <>
           <table style={s.table}>
-            <thead><tr>{["Unit", "Resident", "BR", "BA", "Sqft", "AMI", "Type", ""].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
+            <thead><tr>{["Unit", "Resident", "Needs attention", ""].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
             <tbody>
               {unitList.map(u => {
                 const uid = u._uuid || u.id;
                 const unitResident = propResidents.find(r => r.unit === u.number);
                 const openUnit = () => setUnitDetailModal({ unit: u, tab: "Overview" });
+                const t = u.unit_type || (u.is_rv ? "rv" : "apartment");
+                const typeLabel = { apartment: `${u.bedrooms}BR`, house: `${u.bedrooms}BR house`, sro: "SRO", rv: "RV", commercial: "Commercial" }[t] || t;
+                const unitMaint = openMaint.filter(m => m.unit === u.number);
+                const urgent = unitMaint.some(m => /critical|urgent|emergency/i.test(m.priority || ""));
+                const arrears = unitResident ? propArrearsList.find(a => a.residentId === unitResident.id && a.balance > 0) : null;
                 return (
                   <tr key={uid}
                     onClick={openUnit}
                     style={{ cursor: "pointer" }}
                     onMouseEnter={e => { e.currentTarget.style.background = T.surfaceHover; }}
                     onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}>
-                    <td style={s.td}><span style={{ fontWeight: 600, color: T.accent }}>{u.number}</span></td>
-                    <td style={s.td}>{unitResident ? (
-                      <button style={{ ...s.btn("ghost"), fontWeight: 600, padding: "2px 6px", fontSize: 13 }} onClick={e => {
+                    <td style={{ ...s.td, whiteSpace: "nowrap" }}><span style={{ fontWeight: 700 }}>{u.number}</span> <span style={{ color: T.dim, fontSize: 13, marginLeft: 6 }}>{typeLabel}</span></td>
+                    <td style={{ ...s.td, whiteSpace: "nowrap" }}>{unitResident ? (
+                      <button style={{ background: "none", border: "none", padding: 0, fontFamily: "inherit", fontSize: "inherit", fontWeight: 600, color: T.accent, cursor: "pointer" }} onClick={e => {
                         e.stopPropagation();
                         if (onSelectProperty) onSelectProperty(selectedProperty, "residents", unitResident.id);
                       }}>{unitResident.name}</button>
                     ) : <span style={{ color: T.dim, fontSize: 13 }}>Vacant</span>}</td>
-                    <td style={s.td}>{u.bedrooms}</td>
-                    <td style={s.td}>{u.bathrooms}</td>
-                    <td style={s.td}>{u.sqft || "—"}</td>
-                    <td style={s.td}>{u.ami_set_aside ? <span style={s.badge(T.accentDim, T.accent)}>{u.ami_set_aside}</span> : <span style={{ color: T.dim, fontSize: 13 }}>—</span>}</td>
-                    <td style={s.td}>{(() => {
-                      const t = u.unit_type || (u.is_rv ? "rv" : "apartment");
-                      const labels = { apartment: "Apartment", house: "House", sro: "SRO", rv: "RV" };
-                      const styles = { rv: [T.warnDim, T.warn], house: [T.successDim, T.success], sro: [T.infoDim, T.info], apartment: [T.accentDim, T.accent] };
-                      const [bg, fg] = styles[t] || styles.apartment;
-                      return <span style={s.badge(bg, fg)}>{labels[t] || t}</span>;
-                    })()}</td>
-                    <td style={s.td} onClick={e => e.stopPropagation()}>
-                      <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-                        <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 8px", color: T.danger }} onClick={async () => {
+                    <td style={s.td}>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        {unitMaint.length > 0 && <span style={s.badge(urgent ? T.dangerDim : T.warnDim, urgent ? T.danger : T.warn)}>{unitMaint.length} open request{unitMaint.length > 1 ? "s" : ""}</span>}
+                        {arrears && <span style={s.badge(T.dimLight, T.muted)}>Rent {arrears.monthsBehind} month{arrears.monthsBehind === 1 ? "" : "s"} behind</span>}
+                        {unitMaint.length === 0 && !arrears && <span style={{ color: T.dim, fontSize: 13 }}>—</span>}
+                      </div>
+                    </td>
+                    <td style={{ ...s.td, textAlign: "right", whiteSpace: "nowrap" }} onClick={e => e.stopPropagation()}>
+                      <div style={{ display: "flex", gap: 4, alignItems: "center", justifyContent: "flex-end" }}>
+                        {!unitResident && <button style={{ ...s.btn(), fontSize: 13, padding: "4px 10px" }} onClick={() => { setAddResUnit(u); setShowAddUnit(false); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Add resident</button>}
+                        <button title="QR code for maintenance requests" style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 8px" }} onClick={() => setQrUnit(qrUnit === u.number ? null : u.number)}>QR code</button>
+                        {!unitResident && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 8px", color: T.danger }} onClick={async () => {
                           if (!confirm(`Delete unit ${u.number}?`)) return;
                           try {
                             await deleteUnit(uid);
@@ -5647,8 +5398,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                             showUnitSuccess(`Unit ${u.number} deleted`);
                             if (onDataRefresh) onDataRefresh();
                           } catch (err) { showUnitSuccess("Error: " + err.message); }
-                        }}>Delete</button>
-                        <button title="QR Code — Maintenance Request" style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 8px" }} onClick={() => setQrUnit(qrUnit === u.number ? null : u.number)}>QR Code</button>
+                        }}>Delete</button>}
                       </div>
                     </td>
                   </tr>
@@ -5950,9 +5700,280 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
           )}
         </>
       ) : (
-        <div style={{ color: T.dim, fontSize: 13, textAlign: "center", padding: "12px 0" }}>No units yet. Click "Add Unit" above to create one.</div>
+        <div style={{ color: T.dim, fontSize: 13, textAlign: "center", padding: "12px 0" }}>No units yet. Click "Add unit" above to create the first one.</div>
       )}
       </div>
+      </>)}
+      {propTab === "maintenance" && (<>
+      {/* Maintenance for this property */}
+      <div style={{ ...s.card, marginBottom: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10 }}>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Maintenance — Open</div>
+          {setPage && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setPage("maintenance")}>See all →</button>}
+        </div>
+        {(() => {
+          const propMaint = maintenance.filter(m => m.propertyId === selectedProperty && MAINT_OPEN(m));
+          if (propMaint.length === 0) return <div style={{ color: T.dim, fontSize: 13, fontStyle: "italic" }}>No open maintenance items for this property.</div>;
+          return (
+            <table style={s.table}>
+              <thead><tr>{["Issue", "Requester", "Unit", "Category", "Priority", "Status", "Assigned"].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
+              <tbody>
+                {propMaint.slice(0, 10).map(m => (
+                  <tr key={m.id} onClick={() => onOpenMaintenance && onOpenMaintenance(m.id)} style={{ cursor: onOpenMaintenance ? "pointer" : "default" }}
+                    onMouseEnter={e => { e.currentTarget.style.background = T.surfaceHover; }}
+                    onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}>
+                    <td style={s.td}>
+                      <div style={{ fontWeight: 600, color: T.accent }}>{m.description}</div>
+                      <div style={{ fontSize: 13, color: T.dim, marginTop: 2 }}>{m.id}</div>
+                    </td>
+                    <td style={s.td}>{m.residentName || m.requesterName || "—"}</td>
+                    <td style={s.td}>{m.unit || "—"}</td>
+                    <td style={s.td}>{m.category}</td>
+                    <td style={s.td}><Badge status={m.priority} type="priority" /></td>
+                    <td style={s.td}><Badge status={m.status} /></td>
+                    <td style={s.td}>{m.assignedTo || <span style={{ color: T.dim }}>Unassigned</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          );
+        })()}
+      </div>
+      </>)}
+      {propTab === "messages" && (<>
+      {/* Recent Communications */}
+      <div style={{ ...s.card, marginBottom: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10 }}>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Recent Communications</div>
+          {setPage && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => setPage("communications")}>See all →</button>}
+        </div>
+        {(() => {
+          const propResIds = new Set(propResidents.map(r => r.id));
+          const propThreads = (threads || [])
+            .filter(t => t.type === "broadcast" || (t.participants || []).some(pid => propResIds.has(pid)))
+            .sort((a, b) => new Date(b.lastDate) - new Date(a.lastDate))
+            .slice(0, 5);
+          if (propThreads.length === 0) return <div style={{ color: T.dim, fontSize: 13, fontStyle: "italic" }}>No recent communications.</div>;
+          return propThreads.map(t => {
+            const isBroadcast = t.type === "broadcast";
+            const resident = !isBroadcast ? propResidents.find(r => (t.participants || []).includes(r.id)) : null;
+            return (
+              <div key={t.id} onClick={() => setPage && setPage("communications")} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${T.borderLight}`, cursor: setPage ? "pointer" : "default" }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>{t.subject}</div>
+                  <div style={{ fontSize: 13, color: T.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {isBroadcast ? "Broadcast" : (resident?.name || "Resident")} · {t.lastMessage}
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0, marginLeft: 12 }}>
+                  {t.unread > 0 && <span style={{ width: 8, height: 8, borderRadius: "50%", background: T.accent }} />}
+                  <span style={{ fontSize: 13, color: T.dim }}>{new Date(t.lastDate).toLocaleDateString()}</span>
+                </div>
+              </div>
+            );
+          });
+        })()}
+      </div>
+      </>)}
+      {propTab === "money" && (<>
+      {/* Financials roll-up for this property */}
+      <div style={{ ...s.card, marginBottom: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Financials <span style={{ fontSize: 13, color: T.muted, fontWeight: 400 }}>· current month</span></div>
+          {onSelectProperty && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={() => onSelectProperty(selectedProperty, "financial")}>Full report →</button>}
+        </div>
+        <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap", marginBottom: outstanding > 0 ? 16 : 0 }}>
+          <StatCard label="Monthly Rent" value={`$${monthlyRent.toLocaleString()}`} accent={T.accent} mobile={mobile} />
+          <StatCard label="Collected" value={`$${collected.toLocaleString()}`} accent={T.success} mobile={mobile} />
+          <StatCard label="Tenant Paid" value={`$${tenantCollected.toLocaleString()}`} accent={T.info} mobile={mobile} />
+          <StatCard label="HAP / Subsidy" value={`$${hapCollected.toLocaleString()}`} accent={T.info} mobile={mobile} />
+          <StatCard label="Collection Rate" value={`${collectionRate}%`} accent={collectionRate >= 95 ? T.success : collectionRate >= 80 ? T.warn : T.danger} mobile={mobile} />
+          <StatCard label="Outstanding" value={`$${outstanding.toLocaleString()}`} accent={outstanding > 0 ? T.danger : T.success} mobile={mobile} />
+        </div>
+        {topDelinquent.length > 0 && (
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Top delinquencies</div>
+            <table style={s.table}>
+              <thead><tr>{["Resident", "Unit", "Months Behind", "Balance"].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
+              <tbody>
+                {topDelinquent.map((l, i) => (
+                  <tr key={i} onClick={() => l.resident && onSelectProperty?.(selectedProperty, "residents", l.resident.id)} style={{ cursor: l.resident && onSelectProperty ? "pointer" : "default" }}>
+                    <td style={s.td}>{l.resident?.name || "—"}</td>
+                    <td style={s.td}>{l.resident?.unit || "—"}</td>
+                    <td style={s.td}>{l.monthsBehind || 0}</td>
+                    <td style={{ ...s.td, fontWeight: 600, color: T.danger }}>${(l.balance || 0).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+      </>)}
+      {propTab === "details" && (<>
+      {/* Property Details — metadata + documents (appliances/finishes live on units) */}
+      {(() => {
+        const detailTabs = ["Overview", "Documents"];
+        return (
+          <div style={{ ...s.card, marginBottom: 16 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>Property Details</div>
+              {detailsTab === "Overview" && (
+                <button style={s.btn("ghost")} onClick={() => { setShowEditProp(v => !v); if (!showEditProp) setEditPropForm({ name: p.name, address: p.address, type: p.type, totalUnits: String(p.totalUnits || ""), totalSF: String(p.totalSF || ""), lotSize: p.lotSize || "", yearBuilt: String(p.yearBuilt || ""), adaUnits: String(p.adaUnits || ""), manager: p.manager || "", managerPhone: p.managerPhone || "", managerEmail: p.managerEmail || "", officeHours: p.officeHours || "" }); }}>
+                  {showEditProp ? "Cancel" : "Edit"}
+                </button>
+              )}
+            </div>
+            <div style={{ display: "flex", gap: 6, marginBottom: 14, borderBottom: `1px solid ${T.border}` }}>
+              {detailTabs.map(tk => (
+                <button key={tk} onClick={() => setDetailsTab(tk)} style={{
+                  background: "transparent", border: "none", padding: "8px 12px",
+                  fontWeight: 600, cursor: "pointer", fontSize: 13,
+                  borderBottom: detailsTab === tk ? `2px solid ${T.accent}` : "2px solid transparent",
+                  color: detailsTab === tk ? T.accent : T.text,
+                }}>{tk}{tk === "Documents" && propDocs.length > 0 ? ` (${propDocs.length})` : ""}</button>
+              ))}
+            </div>
+
+            {detailsTab === "Overview" && (
+              showEditProp ? (
+                <div>
+                  <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
+                    <div><label style={s.label}>Name</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.name || ""} onChange={e => setEditPropForm(f => ({ ...f, name: e.target.value }))} /></div>
+                    <div><label style={s.label}>Address</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.address || ""} onChange={e => setEditPropForm(f => ({ ...f, address: e.target.value }))} /></div>
+                    <div><label style={s.label}>Type</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.type || ""} onChange={e => setEditPropForm(f => ({ ...f, type: e.target.value }))} /></div>
+                    <div><label style={s.label}>Total Units</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.totalUnits || ""} onChange={e => setEditPropForm(f => ({ ...f, totalUnits: e.target.value }))} /></div>
+                    <div><label style={s.label}>Total SF</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.totalSF || ""} onChange={e => setEditPropForm(f => ({ ...f, totalSF: e.target.value }))} /></div>
+                    <div><label style={s.label}>Year Built</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.yearBuilt || ""} onChange={e => setEditPropForm(f => ({ ...f, yearBuilt: e.target.value }))} /></div>
+                    <div><label style={s.label}>Lot Size</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.lotSize || ""} onChange={e => setEditPropForm(f => ({ ...f, lotSize: e.target.value }))} /></div>
+                    <div><label style={s.label}>ADA Units</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.adaUnits || ""} onChange={e => setEditPropForm(f => ({ ...f, adaUnits: e.target.value }))} /></div>
+                    <div><label style={s.label}>Manager</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.manager || ""} onChange={e => setEditPropForm(f => ({ ...f, manager: e.target.value }))} /></div>
+                    <div><label style={s.label}>Manager Phone</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.managerPhone || ""} onChange={e => setEditPropForm(f => ({ ...f, managerPhone: e.target.value }))} /></div>
+                    <div><label style={s.label}>Manager Email</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.managerEmail || ""} onChange={e => setEditPropForm(f => ({ ...f, managerEmail: e.target.value }))} /></div>
+                    <div><label style={s.label}>Office Hours</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={editPropForm.officeHours || ""} onChange={e => setEditPropForm(f => ({ ...f, officeHours: e.target.value }))} /></div>
+                  </div>
+                  <button style={{ ...s.mBtn("primary", mobile) }} onClick={async () => {
+                    try {
+                      await updateProperty(p._uuid, { ...editPropForm, totalUnits: parseInt(editPropForm.totalUnits) || 0, totalSF: parseInt(editPropForm.totalSF) || 0, yearBuilt: parseInt(editPropForm.yearBuilt) || null, adaUnits: parseInt(editPropForm.adaUnits) || 0 });
+                      showUnitSuccess("Property updated!");
+                      setShowEditProp(false);
+                      if (onDataRefresh) onDataRefresh();
+                    } catch (err) { showUnitSuccess("Error: " + err.message); }
+                  }}>Save Changes</button>
+                </div>
+              ) : (
+                <div style={{ ...s.grid("1fr 1fr", mobile), gap: 10, fontSize: 13 }}>
+                  <div><span style={{ color: T.muted }}>Address:</span> <strong>{p?.address || "—"}</strong></div>
+                  <div><span style={{ color: T.muted }}>Type:</span> <strong>{p?.type || "—"}</strong></div>
+                  <div><span style={{ color: T.muted }}>Year Built:</span> <strong>{p?.yearBuilt || "—"}</strong></div>
+                  <div><span style={{ color: T.muted }}>Last Renovation:</span> <strong>{p?.lastRenovation || "—"}</strong></div>
+                  <div><span style={{ color: T.muted }}>Total Units:</span> <strong>{p?.totalUnits || 0}</strong></div>
+                  <div><span style={{ color: T.muted }}>Total SF:</span> <strong>{p?.totalSF ? p.totalSF.toLocaleString() : "—"}</strong></div>
+                  <div><span style={{ color: T.muted }}>Lot Size:</span> <strong>{p?.lotSize || "—"}</strong></div>
+                  <div><span style={{ color: T.muted }}>ADA Units:</span> <strong>{p?.adaUnits || 0}</strong></div>
+                  <div><span style={{ color: T.muted }}>Manager:</span> <strong>{p?.manager || "—"}</strong></div>
+                  <div><span style={{ color: T.muted }}>Office Hours:</span> <strong>{p?.officeHours || "—"}</strong></div>
+                  {p?.managerPhone && <div><span style={{ color: T.muted }}>Phone:</span> <strong>{p.managerPhone}</strong></div>}
+                  {p?.managerEmail && <div><span style={{ color: T.muted }}>Email:</span> <strong>{p.managerEmail}</strong></div>}
+                </div>
+              )
+            )}
+
+            {detailsTab === "Documents" && (
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 10 }}>
+                  <div style={{ fontSize: 13, color: T.muted }}>Plans, manuals, regulatory agreements, insurance, inspection reports, etc.</div>
+                  <button style={{ ...s.btn(showAddDoc ? "ghost" : "primary"), fontSize: 13, padding: "4px 12px" }} onClick={() => setShowAddDoc(v => !v)}>{showAddDoc ? "Cancel" : "Upload"}</button>
+                </div>
+                {showAddDoc && (
+                  <div style={{ padding: 14, background: T.bg, borderRadius: T.radiusSm, marginBottom: 14 }}>
+                    <div style={{ ...s.grid("1fr 1fr 1fr", mobile), gap: 10, marginBottom: 10 }}>
+                      <div><label style={s.label}>Type</label>
+                        <select style={{ ...s.mSelect(mobile), width: "100%" }} value={docForm.docType} onChange={e => setDocForm(f => ({ ...f, docType: e.target.value }))}>
+                          <option value="plan">Plan</option>
+                          <option value="manual">Manual</option>
+                          <option value="regulatory_agreement">Regulatory Agreement</option>
+                          <option value="inspection_report">Inspection Report</option>
+                          <option value="insurance">Insurance</option>
+                          <option value="lease_template">Lease Template</option>
+                          <option value="other">Other</option>
+                        </select>
+                      </div>
+                      <div><label style={s.label}>Document Name</label>
+                        <input style={{ ...s.mInput(mobile), width: "100%" }} placeholder="e.g. 2025 Site Plan" value={docForm.name} onChange={e => setDocForm(f => ({ ...f, name: e.target.value }))} />
+                      </div>
+                      <div><label style={s.label}>File</label>
+                        <input type="file" style={{ fontSize: 13 }} onChange={e => setDocForm(f => ({ ...f, file: e.target.files?.[0] || null, name: f.name || e.target.files?.[0]?.name?.replace(/\.[^.]+$/, "") || "" }))} />
+                      </div>
+                    </div>
+                    <div style={{ marginBottom: 10 }}>
+                      <label style={s.label}>Notes (optional)</label>
+                      <input style={{ ...s.mInput(mobile), width: "100%" }} placeholder="Any context for this document" value={docForm.notes} onChange={e => setDocForm(f => ({ ...f, notes: e.target.value }))} />
+                    </div>
+                    <button disabled={!docForm.file || !p?._uuid || docUploading} style={s.btn("primary")} onClick={async () => {
+                      if (!docForm.file || !p?._uuid) return;
+                      setDocUploading(true);
+                      try {
+                        const saved = await uploadPropertyDocument(docForm.file, p._uuid, docForm.docType, docForm.name || docForm.file.name, docForm.notes);
+                        setPropDocs(prev => [saved, ...prev]);
+                        setDocForm({ docType: "plan", name: "", notes: "", file: null });
+                        setShowAddDoc(false);
+                        showUnitSuccess("Document uploaded");
+                      } catch (err) { showUnitSuccess("Upload failed: " + (err.message || "")); }
+                      setDocUploading(false);
+                    }}>{docUploading ? "Uploading…" : "Upload"}</button>
+                  </div>
+                )}
+                {propDocs.length === 0 && !showAddDoc ? (
+                  <div style={{ color: T.dim, fontSize: 13, fontStyle: "italic" }}>No documents yet. Upload plans, manuals, regulatory agreements, etc.</div>
+                ) : propDocs.length > 0 && (
+                  <table style={s.table}>
+                    <thead><tr>{["Name", "Type", "Notes", "Uploaded", ""].map(h => <th key={h} style={s.th}>{h}</th>)}</tr></thead>
+                    <tbody>
+                      {propDocs.map(d => {
+                        const typeLabels = { plan: "Plan", manual: "Manual", regulatory_agreement: "Regulatory Agreement", inspection_report: "Inspection Report", insurance: "Insurance", lease_template: "Lease Template", other: "Other" };
+                        return (
+                          <tr key={d.id}>
+                            <td style={s.td}><span style={{ fontWeight: 600 }}>{d.name}</span></td>
+                            <td style={s.td}><span style={s.badge(T.accentDim, T.accent)}>{typeLabels[d.doc_type] || d.doc_type}</span></td>
+                            <td style={{ ...s.td, color: T.muted, fontSize: 13, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>{d.notes || "—"}</td>
+                            <td style={{ ...s.td, fontSize: 13, color: T.muted }}>{d.uploaded_at ? new Date(d.uploaded_at).toLocaleDateString() : "—"}</td>
+                            <td style={s.td}>
+                              <div style={{ display: "flex", gap: 6 }}>
+                                <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px" }} onClick={async () => {
+                                  try { const url = await getPropertyDocumentUrl(d.path); if (url) window.open(url, "_blank"); else showUnitSuccess("Could not generate link"); }
+                                  catch (err) { showUnitSuccess("Error: " + err.message); }
+                                }}>Open</button>
+                                <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 10px", color: T.danger }} onClick={async () => {
+                                  if (!confirm(`Delete "${d.name}"?`)) return;
+                                  try { await deletePropertyDocument(d.id, d.path); setPropDocs(prev => prev.filter(x => x.id !== d.id)); showUnitSuccess("Deleted"); }
+                                  catch (err) { showUnitSuccess("Error: " + err.message); }
+                                }}></button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+        <div style={{ ...s.card, marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 13, color: T.muted }}>Deleting a property also deletes all of its units. This cannot be undone.</div>
+          <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13 }} onClick={async () => {
+            if (!confirm(`Delete "${p.name}" and all its units? This cannot be undone.`)) return;
+            try {
+              await deleteProperty(p._uuid);
+              if (onDataRefresh) await onDataRefresh();
+              if (onSelectProperty) onSelectProperty("all", "property");
+            } catch (err) { alert("Error: " + err.message); }
+          }}>Delete property</button>
+        </div>
+      </>)}
     </div>
   );
 };
@@ -11111,6 +11132,7 @@ export default function App() {
 
   // Reusable data reload function
   const reloadData = useCallback(async () => {
+    if (DESIGN_PREVIEW_ROLE) return; // invented data: never swap in live records
     try {
       const safe = (fn) => fn().catch(err => { console.warn('Fetch failed:', err.message); return null; });
       const [props, res, resExt, docs, ledger, maint, vend, uInsp, rInsp, thr, msgs, compDocs, onboard, staff, notes, aUnits, checklists, deposits, rentPays, userProfs, emContacts] = await Promise.all([
@@ -11210,6 +11232,7 @@ export default function App() {
     // which drops this branch and the fixtures module entirely.
     if (import.meta.env.DEV && DESIGN_PREVIEW_ROLE) {
       import("./lib/designPreview.js").then(f => {
+        PREVIEW_UNITS = f.unitsByProperty;
         LIVE_PROPERTIES = f.properties; LIVE_RESIDENTS = f.residents; LIVE_RESIDENTS_EXTENDED = f.residentsExtended;
         LIVE_RENT_LEDGER = f.rentLedger; LIVE_RENT_PAYMENTS = f.rentPayments;
         setSbProperties(f.properties); setSbResidents(f.residents); setSbResidentsExt(f.residentsExtended);
