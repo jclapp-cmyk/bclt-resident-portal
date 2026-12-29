@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { QRCodeCanvas } from "qrcode.react";
-import { fetchProperties, fetchResidents, fetchResidentsExtended, fetchLeaseDocsByResident, fetchRentLedger, fetchRentPayments, recordPayment, recordDeposit, fetchMaintenanceRequests, insertMaintenanceRequest, updateMaintenanceRequest, fetchVendors, insertVendor, updateVendor, fetchUnitInspections, insertUnitInspection, updateUnitInspection, deleteUnitInspection, fetchRegInspections, insertRegInspection, updateRegInspection, deleteRegInspection, fetchThreads, fetchMessages, insertThread, insertMessage, updateThread as updateThreadDb, setThreadsArchived, fetchComplianceDocs, fetchOnboardingWorkflows, insertOnboardingWorkflow, updateOnboardingWorkflow, insertResident, insertLease, uploadLeaseFile, getLeaseFileUrl, deleteLeaseFile, uploadInspectionAttachment, getInspectionAttachmentUrl, deleteInspectionAttachment, insertLeaseDocument, deleteLeaseDocument, fetchAuditLog, insertProperty, insertUnit, fetchUnits, updateProperty, updateUnit, deleteUnit, updateResident, updateResidentContact, fetchEmergencyContacts, saveEmergencyContact, deleteEmergencyContact, deleteResident, updateLease, fetchResidentLease, fetchHouseholdMembers, insertHouseholdMember, updateHouseholdMember, deleteHouseholdMember, fetchStaffMembers, insertStaffMember, updateStaffMember, deleteStaffMember, deleteProperty, deleteThread as deleteThreadFromDb, fetchAllUnits, fetchInspectionChecklists, fetchIncomeCertifications, insertIncomeCertification, updateIncomeCertification, fetchTICMembers, insertTICMember, updateTICMember, deleteTICMember, fetchTICIncome, insertTICIncome, updateTICIncome, deleteTICIncome, fetchTICAssets, insertTICAsset, updateTICAsset, deleteTICAsset, fetchAMIReference, fetchRentLimits, uploadTICDocument, getTICDocumentUrl, fetchEmailTemplates, updateEmailTemplate, insertEmailTemplate, deleteEmailTemplate, fetchAllDeposits, fetchTenantDeposits, insertTenantDeposit, updateTenantDeposit, deleteTenantDeposit, fetchAdminNotes, insertAdminNote, deleteAdminNote, uploadMessageAttachment, uploadMaintenancePhoto, fetchPropertyDocuments, uploadPropertyDocument, getPropertyDocumentUrl, deletePropertyDocument } from "./lib/data";
+import { fetchProperties, fetchResidents, fetchResidentsExtended, fetchLeaseDocsByResident, fetchRentLedger, fetchRentPayments, recordPayment, recordDeposit, fetchMaintenanceRequests, insertMaintenanceRequest, updateMaintenanceRequest, fetchVendors, insertVendor, updateVendor, fetchUnitInspections, insertUnitInspection, updateUnitInspection, deleteUnitInspection, fetchRegInspections, insertRegInspection, updateRegInspection, deleteRegInspection, fetchThreads, fetchMessages, insertThread, insertMessage, updateThread as updateThreadDb, setThreadsArchived, fetchComplianceDocs, fetchOnboardingWorkflows, insertOnboardingWorkflow, updateOnboardingWorkflow, insertResident, insertLease, uploadLeaseFile, getLeaseFileUrl, deleteLeaseFile, uploadInspectionAttachment, getInspectionAttachmentUrl, deleteInspectionAttachment, insertLeaseDocument, deleteLeaseDocument, fetchAuditLog, insertProperty, insertUnit, fetchUnits, updateProperty, updateUnit, deleteUnit, updateResident, updateResidentContact, fetchEmergencyContacts, saveEmergencyContact, deleteEmergencyContact, deleteResident, updateLease, fetchResidentLease, fetchHouseholdMembers, fetchHouseholdCounts, insertHouseholdMember, updateHouseholdMember, deleteHouseholdMember, fetchStaffMembers, insertStaffMember, updateStaffMember, deleteStaffMember, deleteProperty, deleteThread as deleteThreadFromDb, fetchAllUnits, fetchInspectionChecklists, fetchIncomeCertifications, insertIncomeCertification, updateIncomeCertification, fetchTICMembers, insertTICMember, updateTICMember, deleteTICMember, fetchTICIncome, insertTICIncome, updateTICIncome, deleteTICIncome, fetchTICAssets, insertTICAsset, updateTICAsset, deleteTICAsset, fetchAMIReference, fetchRentLimits, uploadTICDocument, getTICDocumentUrl, fetchEmailTemplates, updateEmailTemplate, insertEmailTemplate, deleteEmailTemplate, fetchAllDeposits, fetchTenantDeposits, insertTenantDeposit, updateTenantDeposit, deleteTenantDeposit, fetchAdminNotes, insertAdminNote, deleteAdminNote, uploadMessageAttachment, uploadMaintenancePhoto, fetchPropertyDocuments, uploadPropertyDocument, getPropertyDocumentUrl, deletePropertyDocument } from "./lib/data";
 import { signInWithMagicLink, signInWithEmailCode, signOut, onAuthStateChange, getCurrentSession, fetchProfile, fetchUserProfiles, inviteUser, updateUserProfile, deleteUserProfile } from "./lib/auth";
 import { sendNotification, sendSMS, sendBoth, getAuthHeaders } from "./lib/notify";
 import { supabase } from "./lib/supabase";
@@ -1223,6 +1223,18 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
   const regInsp = filterByProperty(LIVE_REG_INSPECTIONS, selectedProperty);
   const propLabel = selectedProperty === "all" ? "All Properties" : getProperty(selectedProperty).name;
   const totalUnits = selectedProperty === "all" ? LIVE_PROPERTIES.reduce((s, p) => s + p.totalUnits, 0) : getProperty(selectedProperty).totalUnits;
+  // Head count: lease holders plus everyone listed in their households.
+  const [household, setHousehold] = useState(null); // null = not available
+  useEffect(() => {
+    if (DESIGN_PREVIEW_ROLE) { setHousehold([["r0", true], ["r0", false], ["r0", false], ["r2", false], ["r4", true], ["r5", true], ["r5", false]].map(([resident_id, is_adult]) => ({ resident_id, is_adult }))); return; }
+    fetchHouseholdCounts().then(setHousehold).catch((err) => { console.warn('Household counts unavailable:', err.message); });
+  }, []);
+  const dashResidents = filterByProperty(LIVE_RESIDENTS, selectedProperty).filter(r => !r.status || r.status === "active");
+  const dashResidentIds = new Set(dashResidents.map(r => r._uuid));
+  const dashHousehold = (household || []).filter(h => dashResidentIds.has(h.resident_id));
+  const occupiedUnits = new Set(dashResidents.map(r => `${r.propertyId}|${r.unit}`)).size;
+  const childCount = dashHousehold.filter(h => h.is_adult === false).length;
+  const peopleCount = dashResidents.length + dashHousehold.length;
   // Financials roll-up scoped to selectedProperty (or all)
   const adjLedger = getAdjustedLedger();
   const finLedger = selectedProperty === "all" ? adjLedger : adjLedger.filter(l => l.propertyId === selectedProperty);
@@ -1255,7 +1267,19 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
   return (
     <div>
       <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26 }}>Admin Dashboard</h1>
-      <p style={s.sectionSub}>{propLabel} — {totalUnits} Units</p>
+      <p style={s.sectionSub}>{propLabel}</p>
+
+      <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap", marginBottom: 8 }}>
+        <StatCard label="Units" value={totalUnits} mobile={mobile} />
+        <StatCard label="Occupied" value={occupiedUnits} accent={T.success} mobile={mobile} />
+        <StatCard label="Vacant" value={Math.max(0, totalUnits - occupiedUnits)} accent={T.warn} mobile={mobile} />
+        <StatCard label="People living here" value={peopleCount} accent={T.info} mobile={mobile} />
+      </div>
+      <p style={{ fontSize: 13, color: T.muted, margin: "0 0 20px" }}>
+        {household
+          ? `${peopleCount} people: ${dashResidents.length} lease holder${dashResidents.length === 1 ? "" : "s"} plus ${dashHousehold.length} household member${dashHousehold.length === 1 ? "" : "s"} (spouses, children and others), ${childCount} of them marked as children.`
+          : `${dashResidents.length} lease holders. Household members could not be loaded, so they are not counted here.`}
+      </p>
 
       <div style={s.card}>
         <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Recent Work Orders</div>

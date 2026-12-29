@@ -1437,6 +1437,14 @@ export async function deleteTenantDeposit(id) {
 
 // ── HOUSEHOLD MEMBERS ──
 
+// Head counts only: which resident each household member belongs to and
+// whether they are an adult. No names leave the database for this.
+export async function fetchHouseholdCounts() {
+  const { data, error } = await supabase.from('household_members').select('resident_id, is_adult');
+  if (error) throw error;
+  return data || [];
+}
+
 export async function fetchHouseholdMembers(residentUuid) {
   const { data, error } = await supabase
     .from('household_members')
