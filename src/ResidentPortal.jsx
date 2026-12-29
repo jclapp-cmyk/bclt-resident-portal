@@ -1325,43 +1325,6 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
           </>);
         })()}
       </div>
-      {/* Per-property performance cards — portfolio view */}
-      {selectedProperty === "all" && (
-        <div style={{ marginBottom: 24 }}>
-          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>Property Performance</div>
-          <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap" }}>
-            {LIVE_PROPERTIES.map(p => {
-              const pMaint = maintenance.filter(m => m.propertyId === p.id);
-              const pOpen = pMaint.filter(m => MAINT_OPEN(m)).length;
-              const pCrit = pMaint.filter(m => m.priority === "critical" && MAINT_OPEN(m)).length;
-              const pRes = LIVE_RESIDENTS.filter(r => r.propertyId === p.id);
-              const pLedger = getAdjustedLedger().filter(r => r.propertyId === p.id);
-              const pRent = pLedger.reduce((s, r) => s + r.rentDue, 0);
-              const pColl = pLedger.reduce((s, r) => s + r.tenantPaid + r.hapReceived, 0);
-              const pRate = pRent ? Math.round((pColl / pRent) * 100) : 0;
-              return (
-                <div key={p.id} onClick={() => onSelectProperty?.(p.id, "property")} style={{ ...s.card, flex: 1, minWidth: mobile ? "100%" : 280, cursor: "pointer" }}>
-                  <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 2 }}>{p.name} <span style={{ fontSize: 14, color: T.accent }}>→</span></div>
-                  <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>{p.totalUnits} units · {pRes.length} residents</div>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    {[
-                      { label: "Open W/O", value: pOpen, color: pOpen > 0 ? T.warn : T.success },
-                      { label: "Critical", value: pCrit, color: pCrit > 0 ? T.danger : T.success },
-                      { label: "Collection", value: `${pRate}%`, color: pRate >= 95 ? T.success : pRate >= 80 ? T.warn : T.danger },
-                    ].map(st => (
-                      <div key={st.label} style={{ flex: 1, minWidth: 70, padding: "12px 10px", background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
-                        <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.01em", fontVariantNumeric: "tabular-nums", color: st.color, lineHeight: 1.1 }}>{st.value}</div>
-                        <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{st.label}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       <div style={s.card}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>Upcoming Inspections</div>
@@ -1425,6 +1388,43 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
           );
         })()}
       </div>
+      {/* Per-property performance cards — portfolio view */}
+      {selectedProperty === "all" && (
+        <div style={{ marginBottom: 24 }}>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>Property Performance</div>
+          <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap" }}>
+            {LIVE_PROPERTIES.map(p => {
+              const pMaint = maintenance.filter(m => m.propertyId === p.id);
+              const pOpen = pMaint.filter(m => MAINT_OPEN(m)).length;
+              const pCrit = pMaint.filter(m => m.priority === "critical" && MAINT_OPEN(m)).length;
+              const pRes = LIVE_RESIDENTS.filter(r => r.propertyId === p.id);
+              const pLedger = getAdjustedLedger().filter(r => r.propertyId === p.id);
+              const pRent = pLedger.reduce((s, r) => s + r.rentDue, 0);
+              const pColl = pLedger.reduce((s, r) => s + r.tenantPaid + r.hapReceived, 0);
+              const pRate = pRent ? Math.round((pColl / pRent) * 100) : 0;
+              return (
+                <div key={p.id} onClick={() => onSelectProperty?.(p.id, "property")} style={{ ...s.card, flex: 1, minWidth: mobile ? "100%" : 280, cursor: "pointer" }}>
+                  <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 2 }}>{p.name} <span style={{ fontSize: 14, color: T.accent }}>→</span></div>
+                  <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>{p.totalUnits} units · {pRes.length} residents</div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {[
+                      { label: "Open W/O", value: pOpen, color: pOpen > 0 ? T.warn : T.success },
+                      { label: "Critical", value: pCrit, color: pCrit > 0 ? T.danger : T.success },
+                      { label: "Collection", value: `${pRate}%`, color: pRate >= 95 ? T.success : pRate >= 80 ? T.warn : T.danger },
+                    ].map(st => (
+                      <div key={st.label} style={{ flex: 1, minWidth: 70, padding: "12px 10px", background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
+                        <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.01em", fontVariantNumeric: "tabular-nums", color: st.color, lineHeight: 1.1 }}>{st.value}</div>
+                        <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{st.label}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Financials roll-up */}
       <div style={{ ...s.card, marginBottom: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
@@ -5306,7 +5306,8 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
   }
 
   if (!p) return <EmptyState icon="🏘️" text="Property not found" />;
-  const propResidents = LIVE_RESIDENTS.filter(r => r.propertyId === selectedProperty);
+  // A resident who has moved out (inactive) no longer occupies their unit.
+  const propResidents = LIVE_RESIDENTS.filter(r => r.propertyId === selectedProperty && (r.status || "active") !== "inactive");
   const openMaint = maintenance.filter(m => m.propertyId === selectedProperty && MAINT_OPEN(m));
   const openMaintCount = openMaint.length;
   const occupiedCount = unitList.filter(u => propResidents.some(r => r.unit === u.number)).length;
