@@ -32,20 +32,12 @@ function esc(text) {
   return (text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\n/g, "<br>");
 }
 
-function generateLetterHtml(resident, property, currentRent, newRent, effectiveDate, noticeDays, tenantPortion, newTenantPortion, hapPayment, newHapPayment, delivery, narrative, signedBy) {
-  const increase = pct(currentRent, newRent);
-  const today = todayPT();
-  const tenantChanged = newTenantPortion !== tenantPortion;
-  const hapChanged = newHapPayment !== hapPayment;
-
-  const narrativeHtml = narrative ? `<div class="narrative">${esc(narrative)}</div>` : "";
-
-  return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Rent Increase Notice — ${resident.name}</title>
-<style>
+const LETTER_CSS = `
   @page { margin: 0.75in 1in; }
-  @media print { body { margin: 0; padding: 0; } }
+  @media print { body { margin: 0; padding: 0; } .no-print { display: none; } }
   body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.55; color: #000; max-width: 7in; margin: 0 auto; padding: 40px; }
+  .letter { page-break-after: always; }
+  .letter:last-child { page-break-after: auto; }
   .letterhead { text-align: center; margin-bottom: 32px; padding-bottom: 16px; border-bottom: 3px solid #1b3a5c; }
   .letterhead img { width: 80px; height: 80px; margin-bottom: 8px; }
   .letterhead h1 { font-size: 18pt; margin: 0 0 2px; letter-spacing: 0.5px; color: #1b3a5c; }
@@ -62,10 +54,14 @@ function generateLetterHtml(resident, property, currentRent, newRent, effectiveD
   .statutory strong { display: block; margin-bottom: 4px; }
   .signature { margin-top: 48px; }
   .sig-line { border-top: 1px solid #000; width: 280px; margin-top: 48px; padding-top: 4px; }
-  @media print { .no-print { display: none; } }
-</style>
-</head><body>
+`;
 
+function generateLetterBody(resident, property, currentRent, newRent, effectiveDate, noticeDays, narrative, signedBy) {
+  const increase = pct(currentRent, newRent);
+  const today = todayPT();
+  const narrativeHtml = narrative ? `<div class="narrative">${esc(narrative)}</div>` : "";
+
+  return `<div class="letter">
 <div class="letterhead">
   <img src="${BCLT_LOGO}" alt="BCLT Logo" />
   <h1>${LANDLORD_NAME}</h1>
@@ -92,8 +88,6 @@ your monthly rent will be adjusted as described below, effective
 <table class="rent-table">
 <tr><th></th><th>Current</th><th>New</th></tr>
 <tr><td><strong>Total Monthly Rent</strong></td><td>${fmtMoney(currentRent)}</td><td>${fmtMoney(newRent)}</td></tr>
-${tenantChanged || hapChanged ? `<tr><td>Tenant Portion</td><td>${fmtMoney(tenantPortion)}</td><td>${fmtMoney(newTenantPortion)}</td></tr>
-<tr><td>Housing Assistance</td><td>${fmtMoney(hapPayment)}</td><td>${fmtMoney(newHapPayment)}</td></tr>` : ""}
 </table>
 
 <p>This represents a ${increase.toFixed(1)}% increase (${fmtMoney(newRent - currentRent)} per month).
@@ -123,8 +117,15 @@ of Consumer Affairs for more information.
 ${signedBy ? `${esc(signedBy)}<br>` : ""}${LANDLORD_NAME}
 </div>
 </div>
+</div>`;
+}
 
-
+function wrapLetters(title, bodies) {
+  return `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>${esc(title)}</title>
+<style>${LETTER_CSS}</style>
+</head><body>
+${bodies.join("\n")}
 </body></html>`;
 }
 
@@ -174,23 +175,29 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
       return;
     }
 
-    const newTenantPortion = parseFloat(edit.newTenantPortion) || (newRent - (resident.hapPayment || 0));
-    const newHapPayment = parseFloat(edit.newHapPayment) || (newRent - newTenantPortion);
     const prop = resident.property || {};
-
-    const html = generateLetterHtml(
-      resident, prop, currentRent, newRent, effectiveDate, noticeDays,
-      resident.tenantPortion || 0, newTenantPortion,
-      resident.hapPayment || 0, newHapPayment,
-      delivery, narrative, signedBy
-    );
-
+    const body = generateLetterBody(resident, prop, currentRent, newRent, effectiveDate, noticeDays, narrative, signedBy);
+    const html = wrapLetters(`Rent Increase Notice — ${resident.name}`, [body]);
     const w = window.open("", "_blank");
-    if (w) {
-      w.document.write(html);
-      w.document.close();
-    }
+    if (w) { w.document.write(html); w.document.close(); }
   }, [edits, effectiveDate, delivery, narrative, signedBy]);
+
+  const openLetters = useCallback((residents) => {
+    const bodies = [];
+    for (const r of residents) {
+      const edit = edits[r.id] || {};
+      const newRent = parseFloat(edit.newRent);
+      if (!newRent || newRent <= 0) continue;
+      const currentRent = r.rentAmount || 0;
+      const noticeDays = requiredNoticeDays(pct(currentRent, newRent));
+      const prop = r.property || {};
+      bodies.push(generateLetterBody(r, prop, currentRent, newRent, effectiveDate, noticeDays, narrative, signedBy));
+    }
+    if (bodies.length === 0) return;
+    const html = wrapLetters("Rent Increase Notices", bodies);
+    const w = window.open("", "_blank");
+    if (w) { w.document.write(html); w.document.close(); }
+  }, [edits, effectiveDate, narrative, signedBy]);
 
   const handleGenerateAll = useCallback(() => {
     if (!effectiveDate) { alert("Set an effective date first."); return; }
@@ -199,17 +206,15 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
       return e && parseFloat(e.newRent) > 0;
     });
     if (withEdits.length === 0) { alert("Enter a rent increase percentage for at least one resident."); return; }
-    withEdits.forEach(r => handleGenerate(r));
-  }, [activeResidents, edits, effectiveDate, handleGenerate]);
+    openLetters(withEdits);
+  }, [activeResidents, edits, effectiveDate, openLetters]);
 
   const applyUniformIncrease = useCallback((pctIncrease) => {
     const newEdits = {};
     activeResidents.forEach(r => {
       const current = r.rentAmount || 0;
       const newRent = Math.round(current * (1 + pctIncrease / 100) * 100) / 100;
-      const hapPortion = r.hapPayment || 0;
-      const newTenant = Math.round((newRent - hapPortion) * 100) / 100;
-      newEdits[r.id] = { pct: String(pctIncrease), newRent: String(newRent), newTenantPortion: String(newTenant), newHapPayment: String(hapPortion) };
+      newEdits[r.id] = { pct: String(pctIncrease), newRent: String(newRent) };
     });
     setEdits(prev => ({ ...prev, ...newEdits }));
   }, [activeResidents]);
@@ -291,7 +296,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr>
-                {["Resident", "Unit", "Current Rent", "Increase %", "New Rent", "Tenant Portion", "HAP", "Notice", ""].map(h =>
+                {["Resident", "Unit", "Current Rent", "Increase %", "New Rent", "Notice", ""].map(h =>
                   <th key={h} style={{ ...s.th, padding: "8px 10px", whiteSpace: "nowrap" }}>{h}</th>
                 )}
               </tr>
@@ -323,10 +328,7 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
                             setEdit(r.id, "pct", val);
                             if (!isNaN(p) && p >= 0 && current > 0) {
                               const nr = Math.round(current * (1 + p / 100) * 100) / 100;
-                              const hap = r.hapPayment || 0;
                               setEdit(r.id, "newRent", String(nr));
-                              setEdit(r.id, "newTenantPortion", String(Math.round((nr - hap) * 100) / 100));
-                              setEdit(r.id, "newHapPayment", String(hap));
                             } else {
                               setEdit(r.id, "newRent", "");
                             }
@@ -336,12 +338,6 @@ export default function RentIncrease({ mobile, T, s, residents, residentsExtende
                     </td>
                     <td style={{ padding: "8px 10px", fontVariantNumeric: "tabular-nums", fontWeight: newRent > 0 ? 600 : 400, color: overCap ? T.danger : T.text }}>
                       {newRent > 0 ? fmtMoney(newRent) : "—"}
-                    </td>
-                    <td style={{ padding: "8px 10px", fontSize: 12, color: T.muted }}>
-                      {newRent > 0 ? fmtMoney(parseFloat(edit.newTenantPortion) || (newRent - (r.hapPayment || 0))) : fmtMoney(r.tenantPortion)}
-                    </td>
-                    <td style={{ padding: "8px 10px", fontSize: 12, color: T.muted }}>
-                      {fmtMoney(r.hapPayment)}
                     </td>
                     <td style={{ padding: "8px 10px", fontSize: 12 }}>
                       {newRent > 0 ? `${noticeDays} days` : "—"}
