@@ -5178,6 +5178,8 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
   const [unitDetailModal, setUnitDetailModal] = useState(null); // { unit, tab, editing?: bool }
   const [propTab, setPropTab] = useState("units");
   const [addResUnit, setAddResUnit] = useState(null);
+  const resFormTop = useRef(null);
+  useEffect(() => { if (addResUnit) resFormTop.current?.scrollIntoView?.({ block: "center", behavior: "smooth" }); }, [addResUnit]);
 
   // Load units for selected property (must be before early return to satisfy hooks rules)
   const p = !isAll ? getProperty(selectedProperty) : null;
@@ -5328,14 +5330,14 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
       {propTab === "units" && (<>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
           <div style={{ fontSize: 13, color: T.muted }}>Click a unit to see its details. Click a name to open the resident.</div>
-          <button style={{ ...s.btn(showAddUnit ? "ghost" : "primary"), fontSize: 13 }} onClick={() => { setShowAddUnit(v => !v); setAddResUnit(null); }}>{showAddUnit ? "Cancel" : "Add unit"}</button>
+          <button style={{ ...s.btn(showAddUnit ? "ghost" : "primary"), fontSize: 13 }} onClick={() => { setShowAddUnit(v => !v); setAddResUnit(null); }}>{showAddUnit ? "Done adding units" : "Add unit"}</button>
         </div>
       {showAddUnit && (
         <div style={{ ...s.card, marginBottom: 16 }}>
           <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Add Unit to {p.name}</div>
           <SuccessMessage message={unitSuccess} />
           <div style={{ ...s.grid("1fr 1fr 1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
-            <div><label style={s.label}>Unit Number *</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={unitForm.number} onChange={e => setUnitForm(u => ({ ...u, number: e.target.value }))} placeholder="e.g. A-101" /></div>
+            <div><label style={s.label}>Unit Number *</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={unitForm.number} onChange={e => setUnitForm(u => ({ ...u, number: e.target.value }))} placeholder="e.g. A-101" autoFocus /></div>
             <div><label style={s.label}>Bedrooms</label><input type="number" min="0" style={{ ...s.mInput(mobile), width: "100%" }} value={unitForm.bedrooms} onChange={e => setUnitForm(u => ({ ...u, bedrooms: e.target.value }))} /></div>
             <div><label style={s.label}>Bathrooms</label><input type="number" min="0" style={{ ...s.mInput(mobile), width: "100%" }} value={unitForm.bathrooms} onChange={e => setUnitForm(u => ({ ...u, bathrooms: e.target.value }))} /></div>
             <div><label style={s.label}>Sqft</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={unitForm.sqft} onChange={e => setUnitForm(u => ({ ...u, sqft: e.target.value }))} /></div>
@@ -5381,18 +5383,19 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
               const previewUnit = DESIGN_PREVIEW_ROLE ? { id: `pv-${p.id}-${unitForm.number}`, _uuid: `pv-${p.id}-${unitForm.number}`, number: unitForm.number.trim(), bedrooms: parseInt(unitForm.bedrooms) || 1, bathrooms: parseInt(unitForm.bathrooms) || 1, sqft: parseInt(unitForm.sqft) || 0, ami_set_aside: unitForm.amiSetAside || null, unit_type: unitForm.unitType || "apartment", is_rv: unitForm.unitType === "rv" } : null;
               if (previewUnit) PREVIEW_UNITS[p._uuid] = [...(PREVIEW_UNITS[p._uuid] || []), previewUnit];
               const newUnit = previewUnit || await insertUnit({ ...unitForm, bedrooms: parseInt(unitForm.bedrooms) || 1, bathrooms: parseInt(unitForm.bathrooms) || 1, sqft: parseInt(unitForm.sqft) || 0, is_rv: unitForm.unitType === "rv", rv_info: unitForm.unitType === "rv" ? unitForm.rvInfo : null, amiSetAside: unitForm.amiSetAside || null, unitType: unitForm.unitType || "apartment" }, p._uuid);
-              showUnitSuccess(`Unit ${unitForm.number} added!`);
+              showUnitSuccess(`Unit ${unitForm.number} added. It is in the list below; add another or click Done.`);
               setUnitList(prev => [...prev, newUnit]);
               // Update property total_units count in global state so sidebar reflects it
               const propIdx = LIVE_PROPERTIES.findIndex(x => x._uuid === p._uuid);
               if (propIdx >= 0) LIVE_PROPERTIES[propIdx] = { ...LIVE_PROPERTIES[propIdx], totalUnits: (LIVE_PROPERTIES[propIdx].totalUnits || 0) + 1 };
               setUnitForm({ number: "", bedrooms: "1", bathrooms: "1", sqft: "", amiSetAside: "", unitType: "apartment", isRv: false, rvInfo: {} });
-              setShowAddUnit(false);
               if (onDataRefresh) onDataRefresh();
             } catch (err) { showUnitSuccess("Error: " + err.message); }
-          }} style={{ ...s.mBtn("primary", mobile) }}>Add Unit</button>
+          }} style={{ ...s.mBtn("primary", mobile), opacity: unitForm.number.trim() ? 1 : 0.5, cursor: unitForm.number.trim() ? "pointer" : "not-allowed" }}>Save unit</button>
+          {!unitForm.number.trim() && <span style={{ fontSize: 13, color: T.muted, marginLeft: 10 }}>Enter a unit number to save.</span>}
         </div>
       )}
+      <div ref={resFormTop} />
       {addResUnit && (
         <NewResidentForm mobile={mobile} defaultPropId={selectedProperty} lockedUnit={addResUnit}
           onCancel={() => setAddResUnit(null)}
@@ -5400,7 +5403,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
       )}
       {/* Always show unit list section */}
       <div style={{ ...s.card, marginBottom: 16 }}>
-        <SuccessMessage message={unitSuccess} />
+        {!showAddUnit && <SuccessMessage message={unitSuccess} />}
       {unitList.length > 0 ? (
         <>
           <table style={s.table}>
@@ -5437,7 +5440,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                     </td>
                     <td style={{ ...s.td, textAlign: "right", whiteSpace: "nowrap" }} onClick={e => e.stopPropagation()}>
                       <div style={{ display: "flex", gap: 4, alignItems: "center", justifyContent: "flex-end" }}>
-                        {!unitResident && <button style={{ ...s.btn(), fontSize: 13, padding: "4px 10px" }} onClick={() => { setAddResUnit(u); setShowAddUnit(false); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Add resident</button>}
+                        {!unitResident && <button style={{ ...s.btn(), fontSize: 13, padding: "4px 10px" }} onClick={() => { setAddResUnit(u); setShowAddUnit(false); }}>Add resident</button>}
                         <button title="QR code for maintenance requests" style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 8px" }} onClick={() => setQrUnit(qrUnit === u.number ? null : u.number)}>QR code</button>
                         {!unitResident && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 8px", color: T.danger }} onClick={async () => {
                           if (!confirm(`Delete unit ${u.number}?`)) return;
@@ -11170,6 +11173,10 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState("all");
+  // The content scrolls inside this frame, not the window, so a new page or
+  // property would otherwise open wherever the last one was scrolled to.
+  const mainRef = useRef(null);
+  useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0; }, [page, selectedProperty]);
   const [pendingResidentView, setPendingResidentView] = useState(null);
   const [pendingMaintenanceId, setPendingMaintenanceId] = useState(null);
   const [pendingThreadId, setPendingThreadId] = useState(null); // thread code, or "compose"
@@ -11962,7 +11969,7 @@ export default function App() {
         </>
       )}
       {/* MAIN CONTENT */}
-      <div style={{ ...s.main, padding: mobile ? 16 : "36px 48px", paddingBottom: mobile ? 100 : 48 }}>
+      <div ref={mainRef} style={{ ...s.main, padding: mobile ? 16 : "36px 48px", paddingBottom: mobile ? 100 : 48 }}>
         <div style={{ maxWidth: 1280, margin: "0 auto" }}>
           <SuccessMessage message={appNotice} />
           {renderPage()}
