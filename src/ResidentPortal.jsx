@@ -355,7 +355,7 @@ const StatCard = ({ label, value, accent = T.accent, mobile, onClick }) => (
 );
 
 const TabBar = ({ tabs, active, onChange, mobile }) => (
-  <div style={{ display: "flex", gap: mobile ? 0 : 6, marginBottom: 28, borderBottom: `1px solid ${T.border}`, paddingBottom: 0, overflowX: mobile ? "auto" : "visible", WebkitOverflowScrolling: "touch" }}>
+  <div style={{ display: "flex", gap: mobile ? 0 : 6, marginBottom: 28, borderBottom: `1px solid ${T.border}`, paddingBottom: 0, overflowX: "auto", overflowY: "hidden", WebkitOverflowScrolling: "touch" }}>
     {tabs.map(tab => {
       // Tab item can be a string (used as both id and label) or { id, label }
       const tid = typeof tab === "string" ? tab : tab.id;
@@ -4002,6 +4002,79 @@ const ResidentProfile = ({ mobile, commPrefs, setCommPrefs, emergencyContacts, o
   );
 };
 
+// Moving a resident out, in one step: end the lease, free the unit, remove
+// portal access, start the move-out checklist and leave a note of what was
+// owed. A future date only records the notice; the rest waits for the day.
+const MOVE_OUT_STEPS = { noticeReceived: true, inspectionScheduled: false, finalWalkthrough: false, depositReview: false, keyReturn: false, unitTurnover: false };
+const MOVE_IN_STEPS = { appReview: true, bgCheck: false, leaseSigning: false, keyHandoff: false, unitWalkthrough: false, utilitySetup: false, welcomePacket: false };
+const dollars = (n) => "$" + (Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const MoveOutPanel = ({ mobile, resident, deposits, users, onAddNote, onDone, onCancel }) => {
+  const [date, setDate] = useState(todayPT());
+  const [revoke, setRevoke] = useState(true);
+  const [checklist, setChecklist] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const future = date > todayPT();
+  const owed = arrearsByResident(getAdjustedLedger().filter(l => l.residentId === resident.id), [resident]).find(a => a.residentId === resident.id)?.balance || 0;
+  const held = (deposits || []).filter(d => d.status === "held" || d.status === "partially_refunded").reduce((t, d) => t + (Number(d.amount) || 0) - (Number(d.refund_amount) || 0), 0);
+  const depositDue = addDays(date, 21);
+  const row = { display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0", borderBottom: `1px solid ${T.borderLight}`, fontSize: 14 };
+  const submit = async () => {
+    setBusy(true); setError("");
+    try {
+      const noteText = future
+        ? `Notice to move out recorded. Move-out date: ${date}.`
+        : `Moved out ${date}. Rent owed at move-out: ${dollars(owed)}. Deposits held: ${dollars(held)}${held > 0 ? ` (return or itemize by ${depositDue})` : ""}.${revoke && users.length ? ` Portal access removed for ${users.length} login${users.length === 1 ? "" : "s"}.` : ""}`;
+      if (DESIGN_PREVIEW_ROLE) {
+        // Invented data: change it in memory only.
+        LIVE_RESIDENTS_EXTENDED = { ...LIVE_RESIDENTS_EXTENDED, [resident.id]: { ...(LIVE_RESIDENTS_EXTENDED[resident.id] || {}), leaseEnd: date, ...(future ? {} : { status: "inactive" }) } };
+        if (!future) LIVE_RESIDENTS = LIVE_RESIDENTS.map(r => r.id === resident.id ? { ...r, status: "inactive" } : r);
+      } else {
+        let lease = null;
+        try { lease = await fetchResidentLease(resident._uuid); } catch {}
+        if (lease?.id) await updateLease(lease.id, { endDate: date });
+        if (checklist) {
+          try { await insertOnboardingWorkflow({ propertyId: resident.propertyId, residentId: resident.id, type: "move-out", status: "in-progress", startDate: todayPT(), targetDate: date, steps: MOVE_OUT_STEPS }); }
+          catch (err) { console.warn("Move-out checklist not created:", err); }
+        }
+        if (!future) {
+          await updateResident(resident._uuid, { status: "inactive" });
+          if (revoke) for (const u of users) { try { await deleteUserProfile(u.id); } catch (err) { console.warn("Portal access not removed:", err); } }
+        }
+      }
+      onAddNote?.(resident.id, { id: `AN-${Date.now()}`, date: todayPT(), by: "Admin", text: noteText });
+      await onDone?.(future ? `Move-out date saved: ${date}. Come back on that day and click Move out to finish.` : `${resident.name} moved out. Unit ${resident.unit} is now vacant.`);
+    } catch (err) { setError(err.message || "Could not record the move-out"); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div style={{ ...s.card, marginBottom: 16, borderLeft: `3px solid ${T.warn}` }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12 }}>
+        <div style={{ fontWeight: 700, fontSize: 15 }}>Move out {resident.name} · Unit {resident.unit}</div>
+        <button style={{ ...s.btn("ghost"), fontSize: 13 }} onClick={onCancel}>Cancel</button>
+      </div>
+      <div style={{ maxWidth: 260, marginBottom: 14 }}>
+        <label style={s.label}>Move-out date</label>
+        <input type="date" style={{ ...s.mInput(mobile), width: "100%" }} value={date} onChange={e => setDate(e.target.value || todayPT())} />
+      </div>
+      <div style={{ marginBottom: 14 }}>
+        <div style={row}><span>Rent owed today</span><b style={{ color: owed > 0 ? T.danger : T.text }}>{dollars(owed)}</b></div>
+        <div style={row}><span>Deposits held</span><b>{dollars(held)}</b></div>
+        <div style={{ ...row, borderBottom: "none" }}><span>Portal logins for this household</span><b>{users.length}</b></div>
+      </div>
+      <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14, marginBottom: 8 }}><input type="checkbox" checked={checklist} onChange={e => setChecklist(e.target.checked)} /> Start a move-out checklist (inspection, final walkthrough, deposit, keys, unit turnover)</label>
+      {!future && <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14, marginBottom: 8 }}><input type="checkbox" checked={revoke} onChange={e => setRevoke(e.target.checked)} /> Remove portal access so they can no longer sign in</label>}
+      <div style={{ fontSize: 13, color: T.muted, margin: "10px 0 14px", lineHeight: 1.5 }}>
+        {future
+          ? <>This date is in the future, so this only records the notice: the lease end date is set to {date} and the checklist starts. The resident stays active and keeps being billed until you come back and complete the move-out.</>
+          : <>This ends the lease on {date}, marks unit {resident.unit} vacant, stops rent from being billed, and saves a note with the rent owed and deposits held. Their history (payments, documents, messages) is kept. {held > 0 ? `California gives 21 days to return the deposit or send an itemized statement: by ${depositDue}.` : ""} You can undo this with Reactivate.</>}
+      </div>
+      {error && <div style={{ color: T.danger, fontSize: 13, marginBottom: 10 }}>Error: {error}</div>}
+      <button disabled={busy} onClick={submit} style={{ ...s.mBtn("primary", mobile), opacity: busy ? 0.6 : 1 }}>{busy ? "Saving..." : future ? "Save move-out date" : "Complete move-out"}</button>
+    </div>
+  );
+};
+
 // --- ADMIN RESIDENTS ---
 // One form for adding a resident, used from the Residents page and from a
 // vacant unit on a property page (lockedUnit fixes the property and unit).
@@ -4022,7 +4095,7 @@ const NewResidentForm = ({ mobile, defaultPropId, lockedUnit, onAdded, onCancel 
   const selUnit = units.find(u => (u._uuid || u.id) === form.unitId);
   const commercial = selUnit?.unit_type === "commercial";
   const name = `${form.firstName} ${form.lastName}`.trim();
-  const ready = form.firstName.trim() && form.lastName.trim() && form.unitId && prop?._uuid;
+  const ready = form.firstName.trim() && form.lastName.trim() && form.unitId && prop?._uuid && form.leaseStart && form.rentAmount !== "";
   const input = { ...s.mInput(mobile), width: "100%" };
   const submit = async () => {
     setAdding(true); setError("");
@@ -4032,14 +4105,14 @@ const NewResidentForm = ({ mobile, defaultPropId, lockedUnit, onAdded, onCancel 
         const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Math.random().toString(36).slice(2, 6);
         LIVE_RESIDENTS = [...LIVE_RESIDENTS, { id: slug, _uuid: "pv-" + slug, propertyId: form.propertyId, name, firstName: form.firstName.trim(), lastName: form.lastName.trim(), unit: selUnit?.number || "", unitId: form.unitId, unitBedrooms: selUnit?.bedrooms, unitType: selUnit?.unit_type || "apartment", phone: form.phone, email: form.email, preferredChannel: "email", status: "active", startingBalance: 0, businessName: form.businessName || "" }];
         LIVE_RESIDENTS_EXTENDED = { ...LIVE_RESIDENTS_EXTENDED, [slug]: { propertyId: form.propertyId, unit: selUnit?.number || "", leaseStart: form.leaseStart || null, leaseEnd: form.leaseEnd || null, leaseType: form.leaseType, rentAmount: parseFloat(form.rentAmount) || 0, tenantPortion: parseFloat(form.tenantPortion) || 0, hapPayment: parseFloat(form.hapPayment) || 0, bedrooms: selUnit?.bedrooms, moveIn: form.leaseStart || null, status: "active" } };
-        onAdded?.(name); return;
+        onAdded?.(name, slug); return;
       }
       const resData = await insertResident({
         name, firstName: form.firstName.trim(), lastName: form.lastName.trim(), phone: form.phone, email: form.email,
         preferredChannel: "email", status: "active", moveInDate: form.leaseStart || null,
         businessName: form.businessName || null,
       }, prop._uuid, form.unitId);
-      if (form.rentAmount && form.leaseStart) {
+      {
         await insertLease({
           startDate: form.leaseStart, endDate: form.leaseType === "fixed" ? (form.leaseEnd || null) : null, leaseType: form.leaseType,
           rentAmount: parseFloat(form.rentAmount) || 0,
@@ -4047,7 +4120,9 @@ const NewResidentForm = ({ mobile, defaultPropId, lockedUnit, onAdded, onCancel 
           hapPayment: parseFloat(form.hapPayment) || 0,
         }, resData.id, form.unitId);
       }
-      onAdded?.(name);
+      try { await insertOnboardingWorkflow({ propertyId: form.propertyId, residentId: resData.slug, type: "move-in", status: "in-progress", startDate: todayPT(), targetDate: form.leaseStart, steps: MOVE_IN_STEPS }); }
+      catch (err) { console.warn("Move-in checklist not created:", err); }
+      onAdded?.(name, resData.slug);
     } catch (err) {
       setError(err.message || "Failed to add resident");
     } finally { setAdding(false); }
@@ -4080,15 +4155,16 @@ const NewResidentForm = ({ mobile, defaultPropId, lockedUnit, onAdded, onCancel 
       </div>
       <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 10, color: T.muted }}>Lease Details</div>
       <div style={{ ...s.grid("1fr 1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
-        <div><label style={s.label}>Monthly Rent</label><input type="number" step="0.01" style={input} value={form.rentAmount} onChange={set("rentAmount")} placeholder="0.00" /></div>
+        <div><label style={s.label}>Monthly Rent *</label><input type="number" step="0.01" style={input} value={form.rentAmount} onChange={set("rentAmount")} placeholder="0.00" /></div>
         <div><label style={s.label}>Tenant Portion</label><input type="number" step="0.01" style={input} value={form.tenantPortion} onChange={set("tenantPortion")} placeholder="0.00" /></div>
         <div><label style={s.label}>HAP Payment</label><input type="number" step="0.01" style={input} value={form.hapPayment} onChange={set("hapPayment")} placeholder="0.00" /></div>
-        <div><label style={s.label}>Lease Start</label><input type="date" style={input} value={form.leaseStart} onChange={set("leaseStart")} /></div>
+        <div><label style={s.label}>Move-in / Lease Start *</label><input type="date" style={input} value={form.leaseStart} onChange={set("leaseStart")} /></div>
         <div><label style={s.label}>Lease Type</label><select style={{ ...s.mSelect(mobile), width: "100%" }} value={form.leaseType} onChange={set("leaseType")}><option value="fixed">Fixed Term</option><option value="month-to-month">Month-to-Month</option></select></div>
         {form.leaseType === "fixed" && <div><label style={s.label}>Lease End</label><input type="date" style={input} value={form.leaseEnd} onChange={set("leaseEnd")} /></div>}
       </div>
       {error && <div style={{ color: T.danger, fontSize: 13, marginBottom: 10 }}>Error: {error}</div>}
       <button disabled={!ready || adding} onClick={submit} style={{ ...s.mBtn("primary", mobile), opacity: !ready || adding ? 0.6 : 1 }}>{adding ? "Adding..." : "Add Resident"}</button>
+      {!ready && <span style={{ fontSize: 13, color: T.muted, marginLeft: 10 }}>Needs first and last name, unit, monthly rent (0 is fine) and the move-in date.</span>}
     </div>
   );
 };
@@ -4124,6 +4200,7 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
   const [selectedDeposit, setSelectedDeposit] = useState(null);
   const [refundForm, setRefundForm] = useState({ refundAmount: "", deductions: [], newDeduction: "", newDeductionAmt: "" });
   const [hideInactive, setHideInactive] = useState(true);
+  const [movingOut, setMovingOut] = useState(false);
   const [residentUsers, setResidentUsers] = useState([]);
   const [inviteResForm, setInviteResForm] = useState({ firstName: "", lastName: "", email: "", phone: "" });
   const [invitingRes, setInvitingRes] = useState(false);
@@ -4193,10 +4270,15 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
           </div>
           <div>
             <h1 style={{ ...s.sectionTitle, fontSize: mobile ? 22 : 26, marginBottom: 2 }}>{selectedResident.name}</h1>
-            <p style={{ ...s.sectionSub, marginBottom: 0 }}>Unit {selectedResident.unit} — {ext.status === "inactive" ? "Inactive" : "Active Resident"}</p>
+            <p style={{ ...s.sectionSub, marginBottom: 0 }}>Unit {selectedResident.unit} — {ext.status === "inactive" ? `Moved out${ext.leaseEnd ? " " + ext.leaseEnd : ""}` : ext.leaseEnd && ext.leaseEnd >= todayPT() && ext.leaseType === "month-to-month" ? `Active Resident · moving out ${ext.leaseEnd}` : "Active Resident"}</p>
           </div>
         </div>
         <SuccessMessage message={success} />
+        {movingOut && ext.status !== "inactive" && (
+          <MoveOutPanel mobile={mobile} resident={selectedResident} deposits={residentDeposits} users={residentUsers} onAddNote={onAddAdminNote}
+            onCancel={() => setMovingOut(false)}
+            onDone={async (msg) => { setMovingOut(false); if (onDataChanged) await onDataChanged(); loadResidentUsers(selectedResident._uuid); showSuccess(msg); }} />
+        )}
         <TabBar tabs={detailTabs} active={tab} onChange={setTab} mobile={mobile} />
 
         {tab === "Overview" && (() => {
@@ -4211,17 +4293,26 @@ const AdminResidents = ({ mobile, maintenance, threads, emergencyContacts, admin
                 }
                 setEditing(!editing);
               }}>{editing ? "Cancel" : "Edit Resident"}</button>
-              <button style={{ ...s.btn("ghost"), color: ext.status === "inactive" ? T.success : T.danger }} onClick={async () => {
-                const newStatus = ext.status === "inactive" ? "active" : "inactive";
-                try {
-                  await updateResident(selectedResident._uuid, { status: newStatus });
-                  if (onDataChanged) await onDataChanged();
-                  showSuccess(`Resident ${newStatus === "active" ? "reactivated" : "deactivated"}`);
-                } catch (err) {
-                  console.warn(err);
-                  showSuccess("Error: " + (err.message || "Failed to update status"));
-                }
-              }}>{ext.status === "inactive" ? "✅ Reactivate" : "Deactivate"}</button>
+              {ext.status === "inactive" ? (
+                <button style={{ ...s.btn("ghost"), color: T.success }} onClick={async () => {
+                  if (!confirm(`Reactivate ${selectedResident.name}? They go back into unit ${selectedResident.unit} and rent is billed again. Portal access is not restored; send a new welcome email if they need it.`)) return;
+                  try {
+                    if (DESIGN_PREVIEW_ROLE) {
+                      LIVE_RESIDENTS = LIVE_RESIDENTS.map(r => r.id === selectedResident.id ? { ...r, status: "active" } : r);
+                      LIVE_RESIDENTS_EXTENDED = { ...LIVE_RESIDENTS_EXTENDED, [selectedResident.id]: { ...ext, status: "active" } };
+                    } else {
+                      await updateResident(selectedResident._uuid, { status: "active" });
+                      if (onDataChanged) await onDataChanged();
+                    }
+                    showSuccess("Resident reactivated. Check the lease end date on this page.");
+                  } catch (err) {
+                    console.warn(err);
+                    showSuccess("Error: " + (err.message || "Failed to update status"));
+                  }
+                }}>Reactivate</button>
+              ) : (
+                <button style={{ ...s.btn("ghost"), color: T.danger }} onClick={() => setMovingOut(v => !v)}>{movingOut ? "Cancel move-out" : "Move out"}</button>
+              )}
               {selectedResident.email && (
                 <button style={s.btn("ghost")} onClick={async () => {
                   if (!selectedResident.email) { showSuccess("No email address on file"); return; }
@@ -5202,6 +5293,7 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
   const [unitDetailModal, setUnitDetailModal] = useState(null); // { unit, tab, editing?: bool }
   const [propTab, setPropTab] = useState("units");
   const [addResUnit, setAddResUnit] = useState(null);
+  const [movedIn, setMovedIn] = useState(null);
   const resFormTop = useRef(null);
   useEffect(() => { if (addResUnit) resFormTop.current?.scrollIntoView?.({ block: "center", behavior: "smooth" }); }, [addResUnit]);
 
@@ -5421,10 +5513,25 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
         </div>
       )}
       <div ref={resFormTop} />
+      {movedIn && (
+        <div style={{ ...s.card, marginBottom: 16, borderLeft: `3px solid ${T.success}` }}>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>{movedIn.name} added to unit {movedIn.unit}</div>
+          <div style={{ fontSize: 14, color: T.muted, marginBottom: 10 }}>The lease is recorded and a move-in checklist has been started. Still to do, all on the resident's page:</div>
+          <ol style={{ margin: "0 0 14px 18px", padding: 0, fontSize: 14, lineHeight: 1.7 }}>
+            <li>Send the welcome email so they can sign in to the portal (Overview)</li>
+            <li>Record the security deposit (Payments)</li>
+            <li>Upload the signed lease (Lease &amp; Docs)</li>
+            <li>Add spouse, children and other household members (Household)</li>
+            <li>Do the move-in walkthrough and hand over keys (Onboarding checklist)</li>
+          </ol>
+          <button style={s.btn()} onClick={() => { const slug = movedIn.slug; setMovedIn(null); onSelectProperty?.(selectedProperty, "residents", slug); }}>Open {movedIn.name}</button>
+          <button style={{ ...s.btn("ghost"), marginLeft: 8 }} onClick={() => setMovedIn(null)}>Done</button>
+        </div>
+      )}
       {addResUnit && (
         <NewResidentForm mobile={mobile} defaultPropId={selectedProperty} lockedUnit={addResUnit}
           onCancel={() => setAddResUnit(null)}
-          onAdded={(name) => { showUnitSuccess(`Added ${name} to unit ${addResUnit.number}`); setAddResUnit(null); if (onDataRefresh) onDataRefresh(); }} />
+          onAdded={(name, slug) => { setMovedIn({ name, slug, unit: addResUnit.number }); setAddResUnit(null); if (onDataRefresh) onDataRefresh(); }} />
       )}
       {/* Always show unit list section */}
       <div style={{ ...s.card, marginBottom: 16 }}>
