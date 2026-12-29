@@ -1325,22 +1325,6 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
           </>);
         })()}
       </div>
-      <div style={s.card}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>Upcoming Inspections</div>
-          {onNavigateTo && <button onClick={() => onNavigateTo("inspections")} style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px" }}>View all →</button>}
-        </div>
-        {/* Due within the next 12 months (overdue ones included), soonest first. */}
-        {regInsp.filter(i => i.nextDue && i.nextDue < addDays(todayPT(), 365)).sort((a, b) => a.nextDue.localeCompare(b.nextDue)).slice(0, 3).map(i => (
-          <div key={i.id} onClick={() => onNavigateTo && onNavigateTo("inspections")} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${T.borderLight}`, cursor: onNavigateTo ? "pointer" : "default" }}>
-            <div>
-              <span style={{ fontWeight: 600 }}>{i.type}</span>
-              <span style={{ color: T.muted, fontSize: 13, marginLeft: 10 }}>{i.authority}</span>
-            </div>
-            <span style={{ color: T.muted, fontSize: 13 }}>Due: {i.nextDue}</span>
-          </div>
-        ))}
-      </div>
       {/* Per-property performance cards — portfolio view */}
       {selectedProperty === "all" && (
         <div style={{ marginBottom: 24 }}>
@@ -1378,6 +1362,22 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
         </div>
       )}
 
+      <div style={s.card}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Upcoming Inspections</div>
+          {onNavigateTo && <button onClick={() => onNavigateTo("inspections")} style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px" }}>View all →</button>}
+        </div>
+        {/* Due within the next 12 months (overdue ones included), soonest first. */}
+        {regInsp.filter(i => i.nextDue && i.nextDue < addDays(todayPT(), 365)).sort((a, b) => a.nextDue.localeCompare(b.nextDue)).slice(0, 3).map(i => (
+          <div key={i.id} onClick={() => onNavigateTo && onNavigateTo("inspections")} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${T.borderLight}`, cursor: onNavigateTo ? "pointer" : "default" }}>
+            <div>
+              <span style={{ fontWeight: 600 }}>{i.type}</span>
+              <span style={{ color: T.muted, fontSize: 13, marginLeft: 10 }}>{i.authority}</span>
+            </div>
+            <span style={{ color: T.muted, fontSize: 13 }}>Due: {i.nextDue}</span>
+          </div>
+        ))}
+      </div>
       <div style={s.card}>
         <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Recertifications</div>
         {(() => {
