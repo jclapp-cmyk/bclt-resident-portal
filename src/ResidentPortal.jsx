@@ -1281,6 +1281,79 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
           </tbody>
         </table>
       </div>
+      <div style={{ ...s.grid("1fr 1fr", mobile), marginBottom: 24 }}>
+        {(() => {
+          const active = maintenance.filter(m => m.status !== "rejected");
+          const openCount = active.filter(m => MAINT_OPEN(m)).length;
+          return (<>
+            <div style={s.card}>
+              <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Work Order Status</div>
+              <DonutChart segments={[
+                { value: active.filter(m => MAINT_AWAITING(m)).length, color: T.info, label: "New / Submitted" },
+                { value: active.filter(m => MAINT_ACTIVE_WO(m)).length, color: T.warn, label: "To Do / In Progress" },
+                { value: active.filter(m => MAINT_DONE(m)).length, color: T.success, label: "Completed" },
+              ]} size={120} centerValue={String(openCount)} centerLabel="Open" mobile={mobile} />
+            </div>
+            <div style={s.card}>
+              <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Orders by Category</div>
+              <MiniBarChart bars={Object.entries(active.filter(m => MAINT_OPEN(m)).reduce((acc, m) => ({ ...acc, [m.category]: (acc[m.category] || 0) + 1 }), {})).map(([label, value]) => ({ label, value, color: T.accent }))} mobile={mobile} />
+            </div>
+          </>);
+        })()}
+      </div>
+      <div style={s.card}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Upcoming Inspections</div>
+          {onNavigateTo && <button onClick={() => onNavigateTo("inspections")} style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px" }}>View all →</button>}
+        </div>
+        {/* Due within the next 12 months (overdue ones included), soonest first. */}
+        {regInsp.filter(i => i.nextDue && i.nextDue < addDays(todayPT(), 365)).sort((a, b) => a.nextDue.localeCompare(b.nextDue)).slice(0, 3).map(i => (
+          <div key={i.id} onClick={() => onNavigateTo && onNavigateTo("inspections")} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${T.borderLight}`, cursor: onNavigateTo ? "pointer" : "default" }}>
+            <div>
+              <span style={{ fontWeight: 600 }}>{i.type}</span>
+              <span style={{ color: T.muted, fontSize: 13, marginLeft: 10 }}>{i.authority}</span>
+            </div>
+            <span style={{ color: T.muted, fontSize: 13 }}>Due: {i.nextDue}</span>
+          </div>
+        ))}
+      </div>
+      {/* Per-property performance cards — portfolio view */}
+      {selectedProperty === "all" && (
+        <div style={{ marginBottom: 24 }}>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>Property Performance</div>
+          <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap" }}>
+            {LIVE_PROPERTIES.map(p => {
+              const pMaint = maintenance.filter(m => m.propertyId === p.id);
+              const pOpen = pMaint.filter(m => MAINT_OPEN(m)).length;
+              const pCrit = pMaint.filter(m => m.priority === "critical" && MAINT_OPEN(m)).length;
+              const pRes = LIVE_RESIDENTS.filter(r => r.propertyId === p.id);
+              const pLedger = getAdjustedLedger().filter(r => r.propertyId === p.id);
+              const pRent = pLedger.reduce((s, r) => s + r.rentDue, 0);
+              const pColl = pLedger.reduce((s, r) => s + r.tenantPaid + r.hapReceived, 0);
+              const pRate = pRent ? Math.round((pColl / pRent) * 100) : 0;
+              return (
+                <div key={p.id} onClick={() => onSelectProperty?.(p.id, "property")} style={{ ...s.card, flex: 1, minWidth: mobile ? "100%" : 280, cursor: "pointer" }}>
+                  <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 2 }}>{p.name} <span style={{ fontSize: 14, color: T.accent }}>→</span></div>
+                  <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>{p.totalUnits} units · {pRes.length} residents</div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {[
+                      { label: "Open W/O", value: pOpen, color: pOpen > 0 ? T.warn : T.success },
+                      { label: "Critical", value: pCrit, color: pCrit > 0 ? T.danger : T.success },
+                      { label: "Collection", value: `${pRate}%`, color: pRate >= 95 ? T.success : pRate >= 80 ? T.warn : T.danger },
+                    ].map(st => (
+                      <div key={st.label} style={{ flex: 1, minWidth: 70, padding: "12px 10px", background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
+                        <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.01em", fontVariantNumeric: "tabular-nums", color: st.color, lineHeight: 1.1 }}>{st.value}</div>
+                        <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{st.label}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div style={s.card}>
         <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Recertifications</div>
         {(() => {
@@ -1328,79 +1401,6 @@ const AdminDashboard = ({ mobile, maintenance, vendors: vendorData, notification
           );
         })()}
       </div>
-      <div style={s.card}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 14 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>Upcoming Inspections</div>
-          {onNavigateTo && <button onClick={() => onNavigateTo("inspections")} style={{ ...s.btn("ghost"), fontSize: 13, padding: "2px 8px" }}>View all →</button>}
-        </div>
-        {/* Due within the next 12 months (overdue ones included), soonest first. */}
-        {regInsp.filter(i => i.nextDue && i.nextDue < addDays(todayPT(), 365)).sort((a, b) => a.nextDue.localeCompare(b.nextDue)).slice(0, 3).map(i => (
-          <div key={i.id} onClick={() => onNavigateTo && onNavigateTo("inspections")} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${T.borderLight}`, cursor: onNavigateTo ? "pointer" : "default" }}>
-            <div>
-              <span style={{ fontWeight: 600 }}>{i.type}</span>
-              <span style={{ color: T.muted, fontSize: 13, marginLeft: 10 }}>{i.authority}</span>
-            </div>
-            <span style={{ color: T.muted, fontSize: 13 }}>Due: {i.nextDue}</span>
-          </div>
-        ))}
-      </div>
-      <div style={{ ...s.grid("1fr 1fr", mobile), marginBottom: 24 }}>
-        {(() => {
-          const active = maintenance.filter(m => m.status !== "rejected");
-          const openCount = active.filter(m => MAINT_OPEN(m)).length;
-          return (<>
-            <div style={s.card}>
-              <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Work Order Status</div>
-              <DonutChart segments={[
-                { value: active.filter(m => MAINT_AWAITING(m)).length, color: T.info, label: "New / Submitted" },
-                { value: active.filter(m => MAINT_ACTIVE_WO(m)).length, color: T.warn, label: "To Do / In Progress" },
-                { value: active.filter(m => MAINT_DONE(m)).length, color: T.success, label: "Completed" },
-              ]} size={120} centerValue={String(openCount)} centerLabel="Open" mobile={mobile} />
-            </div>
-            <div style={s.card}>
-              <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>Orders by Category</div>
-              <MiniBarChart bars={Object.entries(active.filter(m => MAINT_OPEN(m)).reduce((acc, m) => ({ ...acc, [m.category]: (acc[m.category] || 0) + 1 }), {})).map(([label, value]) => ({ label, value, color: T.accent }))} mobile={mobile} />
-            </div>
-          </>);
-        })()}
-      </div>
-      {/* Per-property performance cards — portfolio view */}
-      {selectedProperty === "all" && (
-        <div style={{ marginBottom: 24 }}>
-          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>Property Performance</div>
-          <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap" }}>
-            {LIVE_PROPERTIES.map(p => {
-              const pMaint = maintenance.filter(m => m.propertyId === p.id);
-              const pOpen = pMaint.filter(m => MAINT_OPEN(m)).length;
-              const pCrit = pMaint.filter(m => m.priority === "critical" && MAINT_OPEN(m)).length;
-              const pRes = LIVE_RESIDENTS.filter(r => r.propertyId === p.id);
-              const pLedger = getAdjustedLedger().filter(r => r.propertyId === p.id);
-              const pRent = pLedger.reduce((s, r) => s + r.rentDue, 0);
-              const pColl = pLedger.reduce((s, r) => s + r.tenantPaid + r.hapReceived, 0);
-              const pRate = pRent ? Math.round((pColl / pRent) * 100) : 0;
-              return (
-                <div key={p.id} onClick={() => onSelectProperty?.(p.id, "property")} style={{ ...s.card, flex: 1, minWidth: mobile ? "100%" : 280, cursor: "pointer" }}>
-                  <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 2 }}>{p.name} <span style={{ fontSize: 14, color: T.accent }}>→</span></div>
-                  <div style={{ fontSize: 13, color: T.muted, marginBottom: 14 }}>{p.totalUnits} units · {pRes.length} residents</div>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    {[
-                      { label: "Open W/O", value: pOpen, color: pOpen > 0 ? T.warn : T.success },
-                      { label: "Critical", value: pCrit, color: pCrit > 0 ? T.danger : T.success },
-                      { label: "Collection", value: `${pRate}%`, color: pRate >= 95 ? T.success : pRate >= 80 ? T.warn : T.danger },
-                    ].map(st => (
-                      <div key={st.label} style={{ flex: 1, minWidth: 70, padding: "12px 10px", background: T.bg, borderRadius: T.radiusSm, textAlign: "center" }}>
-                        <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.01em", fontVariantNumeric: "tabular-nums", color: st.color, lineHeight: 1.1 }}>{st.value}</div>
-                        <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{st.label}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* Financials roll-up */}
       <div style={{ ...s.card, marginBottom: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
@@ -4003,7 +4003,13 @@ const NewResidentForm = ({ mobile, defaultPropId, lockedUnit, onAdded, onCancel 
   const submit = async () => {
     setAdding(true); setError("");
     try {
-      if (DESIGN_PREVIEW_ROLE) { onAdded?.(name); return; } // invented data: nothing to save
+      if (DESIGN_PREVIEW_ROLE) {
+        // Invented data: keep the new resident in memory only.
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Math.random().toString(36).slice(2, 6);
+        LIVE_RESIDENTS = [...LIVE_RESIDENTS, { id: slug, _uuid: "pv-" + slug, propertyId: form.propertyId, name, firstName: form.firstName.trim(), lastName: form.lastName.trim(), unit: selUnit?.number || "", unitId: form.unitId, unitBedrooms: selUnit?.bedrooms, unitType: selUnit?.unit_type || "apartment", phone: form.phone, email: form.email, preferredChannel: "email", status: "active", startingBalance: 0, businessName: form.businessName || "" }];
+        LIVE_RESIDENTS_EXTENDED = { ...LIVE_RESIDENTS_EXTENDED, [slug]: { propertyId: form.propertyId, unit: selUnit?.number || "", leaseStart: form.leaseStart || null, leaseEnd: form.leaseEnd || null, leaseType: form.leaseType, rentAmount: parseFloat(form.rentAmount) || 0, tenantPortion: parseFloat(form.tenantPortion) || 0, hapPayment: parseFloat(form.hapPayment) || 0, bedrooms: selUnit?.bedrooms, moveIn: form.leaseStart || null, status: "active" } };
+        onAdded?.(name); return;
+      }
       const resData = await insertResident({
         name, firstName: form.firstName.trim(), lastName: form.lastName.trim(), phone: form.phone, email: form.email,
         preferredChannel: "email", status: "active", moveInDate: form.leaseStart || null,
@@ -5151,7 +5157,9 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
   const totalResidents = LIVE_RESIDENTS.length;
   const totalSF = LIVE_PROPERTIES.reduce((s, p) => s + p.totalSF, 0);
   const [showAddProp, setShowAddProp] = useState(false);
-  const [propForm, setPropForm] = useState({ name: "", address: "", type: "", totalUnits: "", totalSF: "" });
+  const [propForm, setPropForm] = useState({ name: "", street: "", city: "", state: "CA", zip: "", type: "" });
+  const [newUnits, setNewUnits] = useState([{ number: "", bedrooms: "1", unitType: "apartment" }]);
+  const [creatingProp, setCreatingProp] = useState(false);
   const [propSuccess, showPropSuccess] = useSuccess();
   const [showAddUnit, setShowAddUnit] = useState(false);
   const [unitForm, setUnitForm] = useState({ number: "", bedrooms: "1", bathrooms: "1", sqft: "", amiSetAside: "", unitType: "apartment", isRv: false, rvInfo: {} });
@@ -5191,33 +5199,74 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
             {showAddProp ? "Cancel" : "Add Property"}
           </button>
         </div>
-        {showAddProp && (
+        {showAddProp && (() => {
+          const input = { ...s.mInput(mobile), width: "100%" };
+          const setP = (k) => (e) => setPropForm(f => ({ ...f, [k]: e.target.value }));
+          const setU = (i, k, v) => setNewUnits(list => list.map((u, j) => j === i ? { ...u, [k]: v } : u));
+          const named = newUnits.filter(u => u.number.trim());
+          const create = async () => {
+            const numbers = named.map(u => u.number.trim().toLowerCase());
+            if (new Set(numbers).size !== numbers.length) { showPropSuccess("Error: two units have the same number"); return; }
+            setCreatingProp(true);
+            try {
+              const fields = { name: propForm.name.trim(), street: propForm.street || "", city: propForm.city || "", state: propForm.state || "CA", zip: propForm.zip || "", type: propForm.type || "", totalUnits: named.length, totalSF: 0 };
+              const unitFields = named.map(u => ({ number: u.number.trim(), bedrooms: parseInt(u.bedrooms) || 1, bathrooms: 1, sqft: 0, unitType: u.unitType, is_rv: u.unitType === "rv", amiSetAside: null }));
+              let created;
+              if (DESIGN_PREVIEW_ROLE) {
+                // Invented data: keep the new property in memory only.
+                const slug = fields.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Math.random().toString(36).slice(2, 6);
+                created = { ...fields, id: slug, _uuid: "pv-" + slug, address: [fields.street, fields.city, fields.state, fields.zip].filter(Boolean).join(", "), documents: [], appliances: [], finishes: [] };
+                LIVE_PROPERTIES = [...LIVE_PROPERTIES, created];
+                PREVIEW_UNITS[created._uuid] = unitFields.map(u => ({ id: `pv-${slug}-${u.number}`, _uuid: `pv-${slug}-${u.number}`, number: u.number, bedrooms: u.bedrooms, bathrooms: 1, sqft: 0, ami_set_aside: null, unit_type: u.unitType, is_rv: u.is_rv }));
+              } else {
+                created = await insertProperty(fields);
+                for (const u of unitFields) await insertUnit(u, created._uuid);
+                if (onDataRefresh) await onDataRefresh();
+              }
+              setPropForm({ name: "", street: "", city: "", state: "CA", zip: "", type: "" });
+              setNewUnits([{ number: "", bedrooms: "1", unitType: "apartment" }]);
+              setShowAddProp(false);
+              onSelectProperty?.(created.id, "property");
+            } catch (err) { showPropSuccess("Error: " + err.message); }
+            finally { setCreatingProp(false); }
+          };
+          return (
           <div style={{ ...s.card, marginBottom: 16 }}>
-            <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>New Property</div>
+            <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>New property</div>
             <SuccessMessage message={propSuccess} />
-            <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 14 }}>
-              <div><label style={s.label}>Property Name *</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.name} onChange={e => setPropForm(p => ({ ...p, name: e.target.value }))} placeholder="e.g. Wharf Road Apartments" /></div>
-              <div><label style={s.label}>Street Address</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.street || ""} onChange={e => setPropForm(p => ({ ...p, street: e.target.value }))} placeholder="123 Main St" /></div>
-              <div><label style={s.label}>City</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.city || ""} onChange={e => setPropForm(p => ({ ...p, city: e.target.value }))} placeholder="Bolinas" /></div>
+            <div style={{ ...s.grid("1fr 1fr", mobile), gap: 14, marginBottom: 18 }}>
+              <div><label style={s.label}>Property Name *</label><input style={input} value={propForm.name} onChange={setP("name")} placeholder="e.g. Wharf Road Apartments" autoFocus /></div>
+              <div><label style={s.label}>Street Address</label><input style={input} value={propForm.street || ""} onChange={setP("street")} placeholder="123 Main St" /></div>
+              <div><label style={s.label}>City</label><input style={input} value={propForm.city || ""} onChange={setP("city")} placeholder="Bolinas" /></div>
               <div style={{ display: "flex", gap: 10 }}>
-                <div style={{ flex: 1 }}><label style={s.label}>State</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.state || "CA"} onChange={e => setPropForm(p => ({ ...p, state: e.target.value }))} placeholder="CA" maxLength={2} /></div>
-                <div style={{ flex: 1 }}><label style={s.label}>Zip</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.zip || ""} onChange={e => setPropForm(p => ({ ...p, zip: e.target.value }))} placeholder="94924" maxLength={10} /></div>
+                <div style={{ flex: 1 }}><label style={s.label}>State</label><input style={input} value={propForm.state ?? "CA"} onChange={setP("state")} placeholder="CA" maxLength={2} /></div>
+                <div style={{ flex: 1 }}><label style={s.label}>Zip</label><input style={input} value={propForm.zip || ""} onChange={setP("zip")} placeholder="94924" maxLength={10} /></div>
               </div>
-              <div><label style={s.label}>Type</label><input style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.type} onChange={e => setPropForm(p => ({ ...p, type: e.target.value }))} placeholder="e.g. Garden-Style Apartments" /></div>
-              <div><label style={s.label}>Total Units</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.totalUnits} onChange={e => setPropForm(p => ({ ...p, totalUnits: e.target.value }))} /></div>
-              <div><label style={s.label}>Total SF</label><input type="number" style={{ ...s.mInput(mobile), width: "100%" }} value={propForm.totalSF} onChange={e => setPropForm(p => ({ ...p, totalSF: e.target.value }))} /></div>
+              <div><label style={s.label}>Type</label><input style={input} value={propForm.type || ""} onChange={setP("type")} placeholder="e.g. Garden-Style Apartments" /></div>
             </div>
-            <button disabled={!propForm.name.trim()} onClick={async () => {
-              try {
-                await insertProperty({ ...propForm, totalUnits: parseInt(propForm.totalUnits) || 0, totalSF: parseInt(propForm.totalSF) || 0 });
-                showPropSuccess(`Property "${propForm.name}" created!`);
-                setPropForm({ name: "", street: "", city: "", state: "CA", zip: "", type: "", totalUnits: "", totalSF: "" });
-                if (onDataRefresh) onDataRefresh();
-                setTimeout(() => setShowAddProp(false), 1500);
-              } catch (err) { showPropSuccess("Error: " + err.message); }
-            }} style={{ ...s.mBtn("primary", mobile) }}>Create Property</button>
+            <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>Units</div>
+            <div style={{ fontSize: 13, color: T.muted, marginBottom: 10 }}>List the units now, or leave this blank and add them later. Residents are added to a unit on the next screen.</div>
+            {newUnits.map((u, i) => (
+              <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-end", marginBottom: 8, flexWrap: "wrap" }}>
+                <div style={{ flex: "1 1 140px" }}>{i === 0 && <label style={s.label}>Unit number</label>}<input style={input} value={u.number} onChange={e => setU(i, "number", e.target.value)} placeholder="e.g. A or 101" /></div>
+                <div style={{ flex: "1 1 160px" }}>{i === 0 && <label style={s.label}>Type</label>}
+                  <select style={{ ...s.mSelect(mobile), width: "100%" }} value={u.unitType} onChange={e => setU(i, "unitType", e.target.value)}>
+                    <option value="apartment">Apartment</option><option value="house">House</option><option value="sro">SRO</option><option value="rv">RV</option><option value="commercial">Commercial Space</option>
+                  </select>
+                </div>
+                <div style={{ flex: "0 0 110px" }}>{i === 0 && <label style={s.label}>Bedrooms</label>}<input type="number" min="0" style={input} value={u.bedrooms} onChange={e => setU(i, "bedrooms", e.target.value)} /></div>
+                <button style={{ ...s.btn("ghost"), fontSize: 13, visibility: newUnits.length > 1 ? "visible" : "hidden" }} onClick={() => setNewUnits(list => list.filter((_, j) => j !== i))}>Remove</button>
+              </div>
+            ))}
+            <button style={{ ...s.btn("ghost"), fontSize: 13, marginBottom: 18 }} onClick={() => setNewUnits(list => [...list, { number: "", bedrooms: list[list.length - 1]?.bedrooms || "1", unitType: list[list.length - 1]?.unitType || "apartment" }])}>+ Add another unit</button>
+            <div>
+              <button disabled={!propForm.name.trim() || creatingProp} onClick={create} style={{ ...s.mBtn("primary", mobile), opacity: !propForm.name.trim() || creatingProp ? 0.6 : 1 }}>
+                {creatingProp ? "Creating..." : named.length ? `Create property with ${named.length} unit${named.length === 1 ? "" : "s"}` : "Create property"}
+              </button>
+            </div>
           </div>
-        )}
+          );
+        })()}
         <div style={{ display: "flex", gap: mobile ? 10 : 14, flexWrap: "wrap", marginBottom: 20 }}>
           <StatCard label="Properties" value={LIVE_PROPERTIES.length} mobile={mobile} />
           <StatCard label="Total Units" value={totalUnits} accent={T.accent} mobile={mobile} />
@@ -5329,7 +5378,9 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
           )}
           <button disabled={!unitForm.number.trim()} onClick={async () => {
             try {
-              const newUnit = await insertUnit({ ...unitForm, bedrooms: parseInt(unitForm.bedrooms) || 1, bathrooms: parseInt(unitForm.bathrooms) || 1, sqft: parseInt(unitForm.sqft) || 0, is_rv: unitForm.unitType === "rv", rv_info: unitForm.unitType === "rv" ? unitForm.rvInfo : null, amiSetAside: unitForm.amiSetAside || null, unitType: unitForm.unitType || "apartment" }, p._uuid);
+              const previewUnit = DESIGN_PREVIEW_ROLE ? { id: `pv-${p.id}-${unitForm.number}`, _uuid: `pv-${p.id}-${unitForm.number}`, number: unitForm.number.trim(), bedrooms: parseInt(unitForm.bedrooms) || 1, bathrooms: parseInt(unitForm.bathrooms) || 1, sqft: parseInt(unitForm.sqft) || 0, ami_set_aside: unitForm.amiSetAside || null, unit_type: unitForm.unitType || "apartment", is_rv: unitForm.unitType === "rv" } : null;
+              if (previewUnit) PREVIEW_UNITS[p._uuid] = [...(PREVIEW_UNITS[p._uuid] || []), previewUnit];
+              const newUnit = previewUnit || await insertUnit({ ...unitForm, bedrooms: parseInt(unitForm.bedrooms) || 1, bathrooms: parseInt(unitForm.bathrooms) || 1, sqft: parseInt(unitForm.sqft) || 0, is_rv: unitForm.unitType === "rv", rv_info: unitForm.unitType === "rv" ? unitForm.rvInfo : null, amiSetAside: unitForm.amiSetAside || null, unitType: unitForm.unitType || "apartment" }, p._uuid);
               showUnitSuccess(`Unit ${unitForm.number} added!`);
               setUnitList(prev => [...prev, newUnit]);
               // Update property total_units count in global state so sidebar reflects it
@@ -5391,7 +5442,8 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
                         {!unitResident && <button style={{ ...s.btn("ghost"), fontSize: 13, padding: "4px 8px", color: T.danger }} onClick={async () => {
                           if (!confirm(`Delete unit ${u.number}?`)) return;
                           try {
-                            await deleteUnit(uid);
+                            if (DESIGN_PREVIEW_ROLE) PREVIEW_UNITS[p._uuid] = (PREVIEW_UNITS[p._uuid] || []).filter(x => x._uuid !== uid);
+                            else await deleteUnit(uid);
                             setUnitList(prev => prev.filter(x => (x._uuid || x.id) !== uid));
                             const propIdx = LIVE_PROPERTIES.findIndex(x => x._uuid === p._uuid);
                             if (propIdx >= 0) LIVE_PROPERTIES[propIdx] = { ...LIVE_PROPERTIES[propIdx], totalUnits: Math.max(0, (LIVE_PROPERTIES[propIdx].totalUnits || 1) - 1) };
@@ -5967,7 +6019,8 @@ const PropertyDetails = ({ leaseDocs, setLeaseDocs, mobile, selectedProperty, on
           <button style={{ ...s.btn("ghost"), color: T.danger, fontSize: 13 }} onClick={async () => {
             if (!confirm(`Delete "${p.name}" and all its units? This cannot be undone.`)) return;
             try {
-              await deleteProperty(p._uuid);
+              if (DESIGN_PREVIEW_ROLE) LIVE_PROPERTIES = LIVE_PROPERTIES.filter(x => x._uuid !== p._uuid);
+              else await deleteProperty(p._uuid);
               if (onDataRefresh) await onDataRefresh();
               if (onSelectProperty) onSelectProperty("all", "property");
             } catch (err) { alert("Error: " + err.message); }
