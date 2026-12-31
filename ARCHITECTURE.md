@@ -650,3 +650,22 @@ Supabase SQL editor (no automated migration pipeline yet). The
 auth schema, RLS policies, storage buckets, and seed data are all
 shipped as separate `.sql` files that are intended to be applied
 in roughly file-date order.
+
+---
+
+## Daily units file for the Financial Dashboard (added 2026-12-31)
+
+`api/units-export.js` runs once a day from Vercel Cron (`vercel.json`, 08:00 UTC)
+and emails `HomeBase Units <date>.csv` to reports@bolinaslandtrust.org, where the
+Financial Dashboard (a separate app, `bclt-reports`) picks it up. Nothing else
+connects the two apps.
+
+- One row per unit: property, unit, type, beds, AMI limit, rent as a percent of
+  AMI, the household's percent of AMI (from its latest approved certification).
+- **No names**, phone, email, income in dollars or rent in dollars. The rows are
+  built field by field in `api/_lib/units-export.js`, and each query names its
+  columns, so a new column can't leak into the file.
+- Only the scheduler can run it: it requires `CRON_SECRET`, which Vercel sends
+  with each cron call. With no secret set it refuses everyone.
+- Env: `CRON_SECRET`, `RESEND_API_KEY`; optional `UNITS_EXPORT_TO`, `FROM_EMAIL`.
+
