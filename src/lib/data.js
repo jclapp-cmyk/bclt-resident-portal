@@ -424,8 +424,12 @@ export async function updateLease(leaseUuid, changes) {
 }
 
 export async function fetchResidentLease(residentUuid) {
-  const { data } = await supabase.from('leases').select('*').eq('resident_id', residentUuid).eq('status', 'active').single();
-  return data;
+  // Newest active lease. A resident with two active rows (a renewal entered
+  // before the old lease was closed) still gets an answer instead of nothing.
+  const { data, error } = await supabase.from('leases').select('*').eq('resident_id', residentUuid).eq('status', 'active')
+    .order('start_date', { ascending: false, nullsFirst: false }).limit(1);
+  if (error) throw error;
+  return data?.[0] || null;
 }
 
 export async function insertLease(lease, residentUuid, unitUuid) {
@@ -1557,7 +1561,13 @@ export async function fetchIncomeCertifications(propertyFilter) {
   let q = supabase.from('income_certifications').select('*, residents(name, slug, units(number), properties(name, slug))').order('created_at', { ascending: false });
   const { data, error } = await q;
   if (error) throw error;
-  return (data || []).map(c => ({
+  return (data || []).map(mapIncomeCert);
+}
+
+// One shape for a certification everywhere in the app, whether it was just
+// created or loaded from the list. Screens read residentId, certType, etc.
+function mapIncomeCert(c) {
+  return {
     id: c.id, residentId: c.resident_id,
     residentName: c.residents?.name, residentSlug: c.residents?.slug,
     unit: c.residents?.units?.number, propertyName: c.residents?.properties?.name, propertySlug: c.residents?.properties?.slug,
@@ -1577,7 +1587,7 @@ export async function fetchIncomeCertifications(propertyFilter) {
     rejectionReason: c.rejection_reason || null,
     infoRequest: c.info_request || null,
     lastNotifiedAt: c.last_notified_at || null,
-  }));
+  };
 }
 
 export async function insertIncomeCertification(cert) {
@@ -1586,9 +1596,9 @@ export async function insertIncomeCertification(cert) {
     effective_date: cert.effectiveDate || todayPT(),
     deadline: cert.deadline || null,
     status: cert.status || 'draft', steps_completed: cert.stepsCompleted || {},
-  }).select().single();
+  }).select('*, residents(name, slug, units(number), properties(name, slug))').single();
   if (error) throw error;
-  return data;
+  return mapIncomeCert(data);
 }
 
 export async function updateIncomeCertification(id, changes) {

@@ -3050,9 +3050,10 @@ const IncomeCertification = ({ role, mobile, selectedProperty, rc, pushNotif }) 
           const residentRec = LIVE_RESIDENTS.find(r => r._uuid === activeCert.residentId);
           const unitAmi = residentRec?.unitAmiSetAside || null;
           const pullFromLease = async () => {
-            if (!activeCert.residentId) return;
+            const resId = activeCert.residentId || LIVE_RESIDENTS.find(r => r.name === activeCert.residentName)?._uuid;
+            if (!resId) { showSuccess("Couldn't tell which resident this certification belongs to."); return; }
             try {
-              const lease = await fetchResidentLease(activeCert.residentId);
+              const lease = await fetchResidentLease(resId);
               if (!lease) { showSuccess("No active lease on file for this resident."); return; }
               const tp = Number(lease.tenant_portion || 0);
               const hap = Number(lease.hap_payment || 0);
